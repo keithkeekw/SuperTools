@@ -334,6 +334,7 @@ export const emsTool: ToolModule = {
             query: body.query,
             noteTypeId: body.noteTypeId,
             sentiment: body.sentiment,
+            status: body.status,
             hasAttachments: body.hasAttachments,
             dateFrom: body.dateFrom,
             dateTo: body.dateTo,

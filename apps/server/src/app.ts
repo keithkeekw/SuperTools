@@ -15,7 +15,9 @@ import type {
   RetrieveAiModelsRequest,
   UpdateCheckResponse,
   UpdateInstallRequest,
+  UpdateLoginBackgroundRequest,
   UpdateShortcutSettingsRequest,
+  UpdateWorldClockSettingsRequest,
   TestAiChatSettingsRequest,
   TestAiChatSettingsResponse,
   TestAiSettingsRequest,
@@ -73,6 +75,19 @@ import {
   getShortcutSettings,
   saveShortcutSettings,
 } from './settings/shortcuts.ts';
+import {
+  WorldClockSettingsError,
+  getWorldClockSettings,
+  saveWorldClockSettings,
+} from './settings/world-clocks.ts';
+import {
+  LOGIN_BACKGROUND_BODY_LIMIT,
+  LoginBackgroundError,
+  deleteLoginBackground,
+  getLoginBackgroundImage,
+  getLoginBackgroundSettings,
+  saveLoginBackground,
+} from './settings/login-background.ts';
 import { UpdateError } from './update/github.ts';
 import {
   UpdateService,
@@ -318,6 +333,69 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       }
     },
   );
+
+  app.get('/api/settings/world-clocks', async () =>
+    getWorldClockSettings(app.db),
+  );
+
+  app.put<{ Body: UpdateWorldClockSettingsRequest }>(
+    '/api/settings/world-clocks',
+    async (request, reply) => {
+      try {
+        return saveWorldClockSettings(app.db, request.body);
+      } catch (error) {
+        if (error instanceof WorldClockSettingsError) {
+          return reply.code(error.status).send({
+            error: 'Bad Request',
+            message: error.message,
+          });
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.get('/api/settings/login-background', async () =>
+    getLoginBackgroundSettings(app.db),
+  );
+
+  app.put<{ Body: UpdateLoginBackgroundRequest }>(
+    '/api/settings/login-background',
+    { bodyLimit: LOGIN_BACKGROUND_BODY_LIMIT },
+    async (request, reply) => {
+      try {
+        return saveLoginBackground(app.db, request.body);
+      } catch (error) {
+        if (error instanceof LoginBackgroundError) {
+          return reply.code(error.status).send({
+            error: 'Bad Request',
+            message: error.message,
+          });
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.delete('/api/settings/login-background', async () =>
+    deleteLoginBackground(app.db),
+  );
+
+  app.get('/api/login/background', async (_request, reply) => {
+    const image = getLoginBackgroundImage(app.db);
+    if (!image) {
+      return reply.code(404).send({
+        error: 'Not Found',
+        message: 'No custom login image is configured.',
+      });
+    }
+    return reply
+      .header('Content-Type', image.mimeType)
+      .header('Content-Length', String(image.data.length))
+      .header('Cache-Control', 'no-cache')
+      .header('X-Content-Type-Options', 'nosniff')
+      .send(image.data);
+  });
 
   app.get<{ Querystring: { force?: string } }>(
     '/api/updates/check',

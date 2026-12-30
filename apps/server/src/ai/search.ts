@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type {
   EmsNoteSentiment,
+  EmsNoteStatus,
   SemanticSearchResult,
 } from '@supertools/shared';
 import { cosineSimilarity, decodeVector } from './vectors.ts';
@@ -12,6 +13,7 @@ export interface SemanticSearchOptions {
   query: unknown;
   noteTypeId?: unknown;
   sentiment?: unknown;
+  status?: unknown;
   hasAttachments?: unknown;
   dateFrom?: unknown;
   dateTo?: unknown;
@@ -93,6 +95,19 @@ export async function semanticSearchNotes(
     }
     sentiment = normalized;
   }
+  let status: EmsNoteStatus | null = null;
+  if (typeof options.status === 'string' && options.status.length > 0) {
+    const normalized = options.status.trim().toLowerCase();
+    if (
+      normalized !== 'backlog' &&
+      normalized !== 'ongoing' &&
+      normalized !== 'pending' &&
+      normalized !== 'completed'
+    ) {
+      throw new AiError(400, 'Status filter is invalid.');
+    }
+    status = normalized;
+  }
   const noteTypeId =
     typeof options.noteTypeId === 'string' && options.noteTypeId.trim().length > 0
       ? options.noteTypeId.trim()
@@ -119,6 +134,10 @@ export async function semanticSearchNotes(
   if (sentiment !== null) {
     conditions.push('n.sentiment = ?');
     params.push(sentiment);
+  }
+  if (status !== null) {
+    conditions.push('n.status = ?');
+    params.push(status);
   }
   if (hasAttachments === true) {
     conditions.push(

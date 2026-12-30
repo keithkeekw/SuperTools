@@ -9,8 +9,10 @@ import type {
   DeepSeekSettings,
   ShortcutBindings,
   UpdateInstallPhase,
+  LoginBackgroundSettings,
   UpdateShortcutSettingsRequest,
   UpdateStatusResponse,
+  WorldClockInput,
 } from '@supertools/shared';
 import {
   DndContext,
@@ -33,21 +35,25 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   CircleAlertIcon,
   CircleCheckIcon,
+  ClockIcon,
   CloudDownloadIcon,
   CommandIcon,
   DatabaseBackupIcon,
   DownloadIcon,
   ExternalLinkIcon,
   GripVerticalIcon,
+  ImageIcon,
   KeyboardIcon,
   KeyRoundIcon,
   LoaderCircleIcon,
   PackageIcon,
   PanelLeftIcon,
+  PlusIcon,
   RefreshCwIcon,
   SaveIcon,
   SparklesIcon,
   SunMoonIcon,
+  Trash2Icon,
   UploadIcon,
 } from 'lucide-react';
 import {
@@ -57,8 +63,11 @@ import {
   getAiChatSettings,
   getAiSettings,
   getDeepSeekSettings,
+  getLoginBackgroundSettings,
   getUpdateStatus,
+  getWorldClockSettings,
   reembedAllNotes,
+  resetLoginBackground,
   restoreBackup,
   retrieveAiModels,
   startUpdateInstall,
@@ -68,6 +77,8 @@ import {
   updateAiChatSettings,
   updateAiSettings,
   updateDeepSeekSettings,
+  updateLoginBackground,
+  updateWorldClockSettings,
 } from '@/api';
 import {
   Alert,
@@ -101,6 +112,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { MarkdownContent } from '@/components/markdown-content';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import {
   Select,
@@ -124,12 +136,20 @@ import {
   normalizeShortcutKey,
 } from '@/commands/platform';
 import { cn } from '@/lib/utils';
+import loginHero from '@/assets/login-hero.webp';
 import { useAppSettings } from '@/settings/AppSettingsContext';
 import {
   DEFAULT_SHORTCUT_BINDINGS,
   useShortcutSettings,
 } from '@/settings/ShortcutSettingsContext';
 import { useUpdateCheck } from '@/settings/UpdateCheckContext';
+import {
+  DEFAULT_WORLD_CLOCKS,
+  MAX_WORLD_CLOCKS,
+  getTimeZoneOptions,
+  isValidTimeZone,
+  suggestClockLabel,
+} from '@/settings/world-clock-utils';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -336,6 +356,317 @@ function ChangePasswordCard() {
             </div>
           </FieldGroup>
         </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+const MAX_LOGIN_IMAGE_BYTES = 10 * 1024 * 1024;
+const LOGIN_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]);
+
+function isSupportedLoginImage(file: File): boolean {
+  const type = file.type.toLowerCase();
+  if (LOGIN_IMAGE_TYPES.has(type)) {
+    return true;
+  }
+  if (type.length > 0) {
+    return false;
+  }
+  return /\.(png|jpe?g|webp|gif)$/i.test(file.name);
+}
+
+function readLoginImageBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatLoginImageSize(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function LoginBackgroundCard() {
+  const [settings, setSettings] = useState<LoginBackgroundSettings | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSettings(null);
+    setLoadError(null);
+    getLoginBackgroundSettings().then(
+      (next) => {
+        if (!cancelled) {
+          setSettings(next);
+        }
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setLoadError(errorMessage(error));
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(selectedFile);
+    setPreviewUrl(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [selectedFile]);
+
+  const currentImageUrl =
+    settings?.custom && settings.url
+      ? `${settings.url}?v=${encodeURIComponent(settings.updatedAt ?? '')}`
+      : loginHero;
+  const previewSrc = previewUrl ?? currentImageUrl;
+  const busy = saving || resetting;
+
+  function handleFileSelection(file: File | null) {
+    setFormError(null);
+    setSuccess(null);
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+    if (!isSupportedLoginImage(file)) {
+      setSelectedFile(null);
+      setFormError('Choose a PNG, JPEG, WebP, or GIF image.');
+      return;
+    }
+    if (file.size > MAX_LOGIN_IMAGE_BYTES) {
+      setSelectedFile(null);
+      setFormError('Login image must be 10 MB or smaller.');
+      return;
+    }
+    setSelectedFile(file);
+  }
+
+  async function handleSaveImage() {
+    if (!selectedFile || busy) {
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
+    setSuccess(null);
+    try {
+      const dataBase64 = await readLoginImageBase64(selectedFile);
+      const saved = await updateLoginBackground(dataBase64);
+      setSettings(saved);
+      setSelectedFile(null);
+      setSuccess('Login image updated.');
+    } catch (error) {
+      setFormError(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleResetImage() {
+    if (busy) {
+      return;
+    }
+    setResetting(true);
+    setFormError(null);
+    setSuccess(null);
+    try {
+      const saved = await resetLoginBackground();
+      setSettings(saved);
+      setSelectedFile(null);
+      setSuccess('Login image reset to the default.');
+    } catch (error) {
+      setFormError(errorMessage(error));
+    } finally {
+      setResetting(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="gap-1">
+        <div className="flex items-center gap-2">
+          <ImageIcon
+            aria-hidden="true"
+            className="size-4 text-muted-foreground"
+          />
+          <CardTitle>Login Image</CardTitle>
+        </div>
+        <CardDescription>
+          Change the background image shown on the Sign In page. The image is
+          stored locally in SQLite.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {settings === null && loadError === null ? (
+          <div role="status" className="flex flex-col gap-3">
+            <span className="sr-only">Loading Login Image…</span>
+            <Skeleton className="aspect-[4/3] w-full rounded-xl" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : settings === null ? (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>Unable to Load Login Image</AlertTitle>
+            <AlertDescription>
+              {loadError ?? 'Unable to load login image settings.'}
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                title="Retry loading login image settings"
+                onClick={() => setReloadToken((token) => token + 1)}
+              >
+                Retry
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : (
+          <>
+            <div className="flex flex-col gap-2">
+              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-border bg-muted">
+                <img
+                  src={previewSrc}
+                  alt="Login page image preview"
+                  className="size-full object-cover object-[65%_50%]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-linear-to-t from-slate-950/80 via-slate-950/25 to-slate-900/5"
+                />
+                <span className="absolute bottom-2 left-3 rounded-full bg-slate-950/65 px-2 py-0.5 text-[11px] font-medium text-slate-50">
+                  {previewUrl
+                    ? 'New Image Preview'
+                    : settings.custom
+                      ? 'Custom Login Image'
+                      : 'Default Login Image'}
+                </span>
+              </div>
+              <p className="m-0 text-xs text-muted-foreground">
+                {selectedFile
+                  ? `Selected: ${selectedFile.name} (${formatLoginImageSize(selectedFile.size)})`
+                  : settings.custom && settings.size !== null
+                    ? `Current custom image (${formatLoginImageSize(settings.size)})`
+                    : 'Using the default image.'}
+              </p>
+            </div>
+
+            <Field>
+              <FieldLabel htmlFor="login-background-file">
+                Choose Image
+              </FieldLabel>
+              <Input
+                id="login-background-file"
+                name="loginBackgroundFile"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                disabled={busy}
+                title="Choose a new image for the Sign In page"
+                className="h-auto py-1.5 file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1 file:text-sm file:font-medium file:text-secondary-foreground hover:file:bg-secondary/80"
+                onChange={(event) => {
+                  handleFileSelection(event.target.files?.[0] ?? null);
+                  event.target.value = '';
+                }}
+              />
+              <FieldDescription>
+                Recommended minimum resolution is{' '}
+                <strong>1600 × 1200 px</strong> for the best fit (landscape or
+                4:3 works best; the image is cropped to fill the Sign In
+                panel). PNG, JPEG, WebP, or GIF up to 10 MB.
+              </FieldDescription>
+            </Field>
+
+            {formError && (
+              <Alert variant="destructive">
+                <CircleAlertIcon />
+                <AlertTitle>Unable to Save Login Image</AlertTitle>
+                <AlertDescription>{formError}</AlertDescription>
+              </Alert>
+            )}
+
+            {success && (
+              <Alert>
+                <CircleCheckIcon />
+                <AlertTitle>Login Image Updated</AlertTitle>
+                <AlertDescription>{success}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                disabled={!selectedFile || busy}
+                title={
+                  selectedFile
+                    ? 'Save the selected login image'
+                    : 'Choose an image first'
+                }
+                onClick={() => void handleSaveImage()}
+              >
+                <SaveIcon data-icon="inline-start" />
+                {saving ? 'Saving…' : 'Save Image'}
+              </Button>
+              {selectedFile && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  title="Discard the selected image"
+                  onClick={() => {
+                    setSelectedFile(null);
+                    setFormError(null);
+                    setSuccess(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!settings.custom || busy}
+                title={
+                  settings.custom
+                    ? 'Restore the bundled default login image'
+                    : 'Already using the default login image'
+                }
+                onClick={() => void handleResetImage()}
+              >
+                <RefreshCwIcon data-icon="inline-start" />
+                {resetting ? 'Resetting…' : 'Reset to Default'}
+              </Button>
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );
@@ -620,6 +951,7 @@ function ModelField({
   value,
   onChange,
   models,
+  presetModels = [],
   retrieving,
   retrieveError,
   canRetrieve,
@@ -633,12 +965,33 @@ function ModelField({
   value: string;
   onChange: (value: string) => void;
   models: string[];
+  presetModels?: string[];
   retrieving: boolean;
   retrieveError: string | null;
   canRetrieve: boolean;
   onRetrieve: () => void;
 }) {
-  const selectedValue = models.includes(value) ? value : undefined;
+  const selectableModels: string[] = [];
+  const seenModels = new Set<string>();
+  const addModel = (model: string) => {
+    if (model.length > 0 && !seenModels.has(model)) {
+      seenModels.add(model);
+      selectableModels.push(model);
+    }
+  };
+  const trimmedValue = value.trim();
+  if (trimmedValue.length > 0 && !models.includes(trimmedValue)) {
+    addModel(trimmedValue);
+  }
+  for (const model of models) {
+    addModel(model);
+  }
+  for (const model of presetModels) {
+    addModel(model);
+  }
+  const selectedValue = selectableModels.includes(value)
+    ? value
+    : undefined;
   return (
     <Field data-invalid={retrieveError ? true : undefined}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -665,14 +1018,12 @@ function ModelField({
           {retrieving ? 'Retrieving…' : 'Retrieve Models'}
         </Button>
       </div>
-      {retrieveError ? (
-        <FieldError>{retrieveError}</FieldError>
-      ) : (
-        <FieldDescription>{description}</FieldDescription>
-      )}
-      {models.length > 0 && (
+      {selectableModels.length > 0 && (
         <Select
-          items={models.map((model) => ({ value: model, label: model }))}
+          items={selectableModels.map((model) => ({
+            value: model,
+            label: model,
+          }))}
           value={selectedValue}
           onValueChange={(next) => {
             if (typeof next === 'string') {
@@ -681,24 +1032,25 @@ function ModelField({
           }}
         >
           <SelectTrigger
-            aria-label={`Select ${label}`}
-            title={`Choose ${label} from the retrieved models`}
+            aria-label={`Pick ${label}`}
+            title={`Pick ${label} from the available models`}
             className="h-9 w-full"
           >
-            <SelectValue
-              placeholder={`Select from ${models.length} retrieved model${
-                models.length === 1 ? '' : 's'
-              }`}
-            />
+            <SelectValue placeholder={`Pick a ${label}`} />
           </SelectTrigger>
           <SelectContent>
-            {models.map((model) => (
+            {selectableModels.map((model) => (
               <SelectItem key={model} value={model}>
                 {model}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+      )}
+      {retrieveError ? (
+        <FieldError>{retrieveError}</FieldError>
+      ) : (
+        <FieldDescription>{description}</FieldDescription>
       )}
     </Field>
   );
@@ -989,6 +1341,7 @@ function ChatProviderCard() {
                       setSuccess(null);
                     }}
                     models={modelRetrieval.models}
+                    presetModels={['gpt-4o-mini', 'gpt-4o']}
                     retrieving={modelRetrieval.loading}
                     retrieveError={modelRetrieval.error}
                     canRetrieve={canRetrieveModels}
@@ -1277,8 +1630,8 @@ function AiSettingsCard() {
               <ModelField
                 id="ai-embedding-model"
                 name="embeddingModel"
-                label="Embedding Model"
-                description="Changing the model makes existing embeddings incompatible; notes are marked as needing re-embed. Use Re-embed All Notes after changing models."
+                label="Model"
+                description="Embedding model used for semantic search and note indexing. Changing the model makes existing embeddings incompatible; notes are marked as needing re-embed. Use Re-embed All Notes after changing models."
                 placeholder="text-embedding-3-small"
                 value={embeddingModel}
                 onChange={(value) => {
@@ -1287,6 +1640,11 @@ function AiSettingsCard() {
                   setSuccess(null);
                 }}
                 models={modelRetrieval.models}
+                presetModels={[
+                  'text-embedding-3-small',
+                  'text-embedding-3-large',
+                  'text-embedding-ada-002',
+                ]}
                 retrieving={modelRetrieval.loading}
                 retrieveError={modelRetrieval.error}
                 canRetrieve={canRetrieveModels}
@@ -1570,6 +1928,7 @@ function DeepSeekSettingsCard() {
                   setSuccess(null);
                 }}
                 models={modelRetrieval.models}
+                presetModels={['deepseek-chat', 'deepseek-reasoner']}
                 retrieving={modelRetrieval.loading}
                 retrieveError={modelRetrieval.error}
                 canRetrieve={canRetrieveModels}
@@ -1886,6 +2245,424 @@ function BackupCard() {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+interface WorldClockDraft {
+  key: string;
+  label: string;
+  timeZone: string;
+}
+
+let worldClockDraftCounter = 0;
+
+function makeWorldClockDraftKey(): string {
+  worldClockDraftCounter += 1;
+  return `world-clock-draft-${worldClockDraftCounter}`;
+}
+
+function clocksToDrafts(clocks: WorldClockInput[]): WorldClockDraft[] {
+  return clocks.map((clock) => ({
+    key: makeWorldClockDraftKey(),
+    label: clock.label,
+    timeZone: clock.timeZone,
+  }));
+}
+
+function WorldClocksCard() {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    'loading',
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [savedClocks, setSavedClocks] = useState<WorldClockInput[]>([]);
+  const [drafts, setDrafts] = useState<WorldClockDraft[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [action, setAction] = useState<'save' | 'reset' | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setLoadError(null);
+    getWorldClockSettings().then(
+      (settings) => {
+        if (cancelled) {
+          return;
+        }
+        const clocks = settings.clocks.map((clock) => ({
+          label: clock.label,
+          timeZone: clock.timeZone,
+        }));
+        setSavedClocks(clocks);
+        setDrafts(clocksToDrafts(clocks));
+        setStatus('ready');
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setLoadError(errorMessage(error));
+          setStatus('error');
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
+  const timeZoneOptions = useMemo(
+    () => getTimeZoneOptions(drafts.map((draft) => draft.timeZone)),
+    [drafts],
+  );
+  const timeZoneItems = useMemo(
+    () =>
+      timeZoneOptions.map((timeZone) => ({
+        value: timeZone,
+        label: timeZone,
+      })),
+    [timeZoneOptions],
+  );
+
+  const normalizedDrafts = drafts.map((draft) => ({
+    label: draft.label.trim(),
+    timeZone: draft.timeZone,
+  }));
+  const hasBlankLabel = drafts.some((draft) => draft.label.trim().length === 0);
+  const atLimit = drafts.length >= MAX_WORLD_CLOCKS;
+  const isDirty =
+    JSON.stringify(normalizedDrafts) !==
+    JSON.stringify(
+      savedClocks.map((clock) => ({
+        label: clock.label.trim(),
+        timeZone: clock.timeZone,
+      })),
+    );
+  const isDefault =
+    normalizedDrafts.length === DEFAULT_WORLD_CLOCKS.length &&
+    normalizedDrafts.every((clock, index) => {
+      const defaultClock = DEFAULT_WORLD_CLOCKS[index];
+      return (
+        defaultClock !== undefined &&
+        clock.label === defaultClock.label &&
+        clock.timeZone === defaultClock.timeZone
+      );
+    });
+  const canSave =
+    status === 'ready' && !saving && !hasBlankLabel && isDirty;
+
+  function applySavedClocks(clocks: WorldClockInput[]) {
+    const next = clocks.map((clock) => ({
+      label: clock.label,
+      timeZone: clock.timeZone,
+    }));
+    setSavedClocks(next);
+    setDrafts(clocksToDrafts(next));
+  }
+
+  function handleAddClock() {
+    if (drafts.length >= MAX_WORLD_CLOCKS) {
+      return;
+    }
+    const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const timeZone =
+      detected && isValidTimeZone(detected) ? detected : 'UTC';
+    const label = suggestClockLabel(
+      timeZone,
+      drafts.map((draft) => draft.label),
+    );
+    setDrafts((current) =>
+      current.length >= MAX_WORLD_CLOCKS
+        ? current
+        : [
+            ...current,
+            { key: makeWorldClockDraftKey(), label, timeZone },
+          ],
+    );
+    setSaveError(null);
+    setSuccess(null);
+  }
+
+  function updateDraft(
+    index: number,
+    changes: Partial<Pick<WorldClockDraft, 'label' | 'timeZone'>>,
+  ) {
+    setDrafts((current) =>
+      current.map((draft, draftIndex) =>
+        draftIndex === index ? { ...draft, ...changes } : draft,
+      ),
+    );
+    setSaveError(null);
+    setSuccess(null);
+  }
+
+  function removeDraft(index: number) {
+    setDrafts((current) =>
+      current.filter((_, draftIndex) => draftIndex !== index),
+    );
+    setSaveError(null);
+    setSuccess(null);
+  }
+
+  async function handleSave() {
+    if (!canSave) {
+      return;
+    }
+    setSaving(true);
+    setAction('save');
+    setSaveError(null);
+    setSuccess(null);
+    try {
+      const result = await updateWorldClockSettings({
+        clocks: normalizedDrafts,
+      });
+      applySavedClocks(result.clocks);
+      setSuccess('World Clocks saved.');
+    } catch (error) {
+      setSaveError(errorMessage(error));
+    } finally {
+      setSaving(false);
+      setAction(null);
+    }
+  }
+
+  async function handleReset() {
+    if (saving) {
+      return;
+    }
+    setSaving(true);
+    setAction('reset');
+    setSaveError(null);
+    setSuccess(null);
+    try {
+      const result = await updateWorldClockSettings({
+        clocks: DEFAULT_WORLD_CLOCKS,
+      });
+      applySavedClocks(result.clocks);
+      setSuccess('World Clocks reset to defaults.');
+    } catch (error) {
+      setSaveError(errorMessage(error));
+    } finally {
+      setSaving(false);
+      setAction(null);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="gap-1">
+        <div className="flex items-center gap-2">
+          <ClockIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          <CardTitle>World Clocks</CardTitle>
+        </div>
+        <CardDescription>
+          Choose up to {MAX_WORLD_CLOCKS} timezones to show on the Dashboard.
+          Changes apply after saving.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {status === 'loading' ? (
+          <div role="status" className="flex flex-col gap-3">
+            <span className="sr-only">Loading World Clocks…</span>
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        ) : status === 'error' ? (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>Unable to Load World Clocks</AlertTitle>
+            <AlertDescription>
+              {loadError ?? 'Unable to load world clock settings.'}
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                title="Retry loading world clock settings"
+                onClick={() => setReloadToken((token) => token + 1)}
+              >
+                Retry
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="m-0 text-xs font-medium text-muted-foreground">
+                {drafts.length} of {MAX_WORLD_CLOCKS} timezones
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={atLimit || saving}
+                title={
+                  atLimit
+                    ? `You can configure up to ${MAX_WORLD_CLOCKS} timezones. Remove one to add another.`
+                    : 'Add a timezone to the Dashboard'
+                }
+                onClick={handleAddClock}
+              >
+                <PlusIcon aria-hidden="true" className="size-4" />
+                Add Timezone
+              </Button>
+            </div>
+
+            {drafts.length === 0 ? (
+              <p className="m-0 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-4 text-sm text-muted-foreground">
+                No world clocks configured. Add up to {MAX_WORLD_CLOCKS}{' '}
+                timezones to show them on the Dashboard.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {drafts.map((draft, index) => (
+                  <div
+                    key={draft.key}
+                    className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:flex-nowrap"
+                  >
+                    <div className="flex min-w-0 flex-1 basis-28 flex-col gap-1.5">
+                      <label
+                        htmlFor={`world-clock-label-${draft.key}`}
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Label
+                      </label>
+                      <Input
+                        id={`world-clock-label-${draft.key}`}
+                        value={draft.label}
+                        maxLength={32}
+                        placeholder="e.g. PST"
+                        className="h-9"
+                        aria-invalid={
+                          draft.label.trim().length === 0 ? true : undefined
+                        }
+                        title="Display label shown on the clock"
+                        onChange={(event) =>
+                          updateDraft(index, { label: event.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="flex min-w-0 flex-1 basis-52 flex-col gap-1.5">
+                      <label
+                        htmlFor={`world-clock-zone-${draft.key}`}
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Time Zone
+                      </label>
+                      <Select
+                        items={timeZoneItems}
+                        value={draft.timeZone}
+                        onValueChange={(value) => {
+                          if (typeof value === 'string') {
+                            updateDraft(index, { timeZone: value });
+                          }
+                        }}
+                      >
+                        <SelectTrigger
+                          id={`world-clock-zone-${draft.key}`}
+                          aria-label={`Time zone for ${draft.label.trim() || 'world clock'}`}
+                          title="Select the IANA time zone"
+                          className="h-9 w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {timeZoneOptions.map((timeZone) => (
+                            <SelectItem key={timeZone} value={timeZone}>
+                              {timeZone}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="size-9 shrink-0"
+                      disabled={saving}
+                      aria-label={`Remove ${draft.label.trim() || 'world clock'}`}
+                      title={`Remove ${draft.label.trim() || 'world clock'}`}
+                      onClick={() => removeDraft(index)}
+                    >
+                      <Trash2Icon aria-hidden="true" className="size-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {hasBlankLabel && (
+              <p className="m-0 text-xs text-destructive" role="alert">
+                Each world clock needs a label.
+              </p>
+            )}
+
+            {saveError && (
+              <Alert variant="destructive">
+                <CircleAlertIcon />
+                <AlertTitle>Unable to Save World Clocks</AlertTitle>
+                <AlertDescription>{saveError}</AlertDescription>
+              </Alert>
+            )}
+
+            {success && (
+              <Alert>
+                <CircleCheckIcon />
+                <AlertTitle>World Clocks Updated</AlertTitle>
+                <AlertDescription>{success}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="m-0 max-w-lg text-xs text-muted-foreground">
+                Up to {MAX_WORLD_CLOCKS} timezones. Defaults are PST, EST, GMT,
+                and GMT+8.
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saving || isDefault}
+                  title={
+                    isDefault
+                      ? 'World Clocks already match the defaults'
+                      : 'Restore PST, EST, GMT, and GMT+8'
+                  }
+                  onClick={() => void handleReset()}
+                >
+                  {action === 'reset' ? 'Resetting…' : 'Reset to Defaults'}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!canSave}
+                  title={
+                    hasBlankLabel
+                      ? 'Each world clock needs a label'
+                      : isDirty
+                        ? 'Save World Clock changes'
+                        : 'No changes to save'
+                  }
+                  onClick={() => void handleSave()}
+                >
+                  {action === 'save' ? (
+                    'Saving…'
+                  ) : (
+                    <>
+                      <SaveIcon aria-hidden="true" className="size-4" />
+                      Save Changes
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -2617,10 +3394,14 @@ function UpdatesCard() {
                 <p className="m-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Release Notes
                 </p>
-                <div className="mt-1 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-md border border-border bg-muted/30 p-3 text-sm text-foreground">
-                  {release.notes.trim().length > 0
-                    ? release.notes
-                    : 'No release notes were provided.'}
+                <div className="mt-1 max-h-56 overflow-y-auto rounded-md border border-border bg-muted/30 p-3 text-sm text-foreground">
+                  {release.notes.trim().length > 0 ? (
+                    <MarkdownContent content={release.notes} />
+                  ) : (
+                    <p className="m-0 text-muted-foreground">
+                      No release notes were provided.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -2699,14 +3480,16 @@ type SettingsTab =
   | 'ai'
   | 'backup'
   | 'shortcuts'
-  | 'updates';
+  | 'updates'
+  | 'world-clocks';
 
 function parseSettingsTab(value: string | null): SettingsTab {
   return value === 'ai' ||
     value === 'apps' ||
     value === 'backup' ||
     value === 'shortcuts' ||
-    value === 'updates'
+    value === 'updates' ||
+    value === 'world-clocks'
     ? value
     : 'my-settings';
 }
@@ -2771,6 +3554,15 @@ export default function SettingsPage() {
           run: () => openSettingsTab('shortcuts'),
         },
         {
+          id: 'settings-tab-world-clocks',
+          group: 'Settings',
+          label: 'World Clocks',
+          description: 'Choose up to 5 timezones for the Dashboard',
+          icon: ClockIcon,
+          keywords: ['time', 'timezone', 'clocks', 'pst', 'est', 'gmt'],
+          run: () => openSettingsTab('world-clocks'),
+        },
+        {
           id: 'settings-tab-updates',
           group: 'Settings',
           label: 'Updates',
@@ -2818,52 +3610,60 @@ export default function SettingsPage() {
         onValueChange={handleTabChange}
         className="max-w-2xl gap-5"
       >
-        <TabsList className="h-9 w-full max-w-xl p-1">
+        <TabsList className="h-9 w-full max-w-2xl overflow-x-auto p-1">
           <TabsTrigger
             value="my-settings"
-            className="px-4"
+            className="px-3"
             title="Change the admin password"
           >
             My Settings
           </TabsTrigger>
           <TabsTrigger
             value="apps"
-            className="px-4"
+            className="px-3"
             title="Enable, disable, and reorder apps"
           >
             Apps
           </TabsTrigger>
           <TabsTrigger
             value="ai"
-            className="px-4"
+            className="px-3"
             title="Configure chat provider, embeddings, and DeepSeek"
           >
             AI
           </TabsTrigger>
           <TabsTrigger
             value="shortcuts"
-            className="px-4"
+            className="px-3"
             title="Customize keyboard shortcuts"
           >
             Shortcuts
           </TabsTrigger>
           <TabsTrigger
+            value="world-clocks"
+            className="px-3"
+            title="Choose up to 5 timezones for the Dashboard"
+          >
+            World Clocks
+          </TabsTrigger>
+          <TabsTrigger
             value="updates"
-            className="px-4"
+            className="px-3"
             title="Check for and install app updates"
           >
             Updates
           </TabsTrigger>
           <TabsTrigger
             value="backup"
-            className="px-4"
+            className="px-3"
             title="Download or restore a database backup"
           >
             Backup
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="my-settings">
+        <TabsContent value="my-settings" className="flex flex-col gap-4">
           <ChangePasswordCard />
+          <LoginBackgroundCard />
         </TabsContent>
         <TabsContent value="apps">
           <AppsSettingsCard />
@@ -2875,6 +3675,9 @@ export default function SettingsPage() {
         </TabsContent>
         <TabsContent value="shortcuts">
           <ShortcutsCard />
+        </TabsContent>
+        <TabsContent value="world-clocks">
+          <WorldClocksCard />
         </TabsContent>
         <TabsContent value="updates">
           <UpdatesCard />

@@ -59,9 +59,12 @@ import type {
   UpdateEmsNoteRequest,
   UpdateNoteRequest,
   UpdateTodoRequest,
+  UpdateWorldClockSettingsRequest,
   VerifyCredentialsRequest,
   VerifyCredentialsResponse,
   ReorderAppSettingsRequest,
+  WorldClockSettings,
+  LoginBackgroundSettings,
 } from '@supertools/shared';
 
 export class ApiError extends Error {
@@ -171,6 +174,38 @@ export function changeAdminPassword(
 
 export function getShortcutSettings(): Promise<ShortcutSettings> {
   return requestJson<ShortcutSettings>('/api/settings/shortcuts');
+}
+
+export function getLoginBackgroundSettings(): Promise<LoginBackgroundSettings> {
+  return requestJson<LoginBackgroundSettings>('/api/settings/login-background');
+}
+
+export function updateLoginBackground(
+  dataBase64: string,
+): Promise<LoginBackgroundSettings> {
+  return requestJson<LoginBackgroundSettings>('/api/settings/login-background', {
+    method: 'PUT',
+    body: JSON.stringify({ dataBase64 }),
+  });
+}
+
+export function resetLoginBackground(): Promise<LoginBackgroundSettings> {
+  return requestJson<LoginBackgroundSettings>('/api/settings/login-background', {
+    method: 'DELETE',
+  });
+}
+
+export function getWorldClockSettings(): Promise<WorldClockSettings> {
+  return requestJson<WorldClockSettings>('/api/settings/world-clocks');
+}
+
+export function updateWorldClockSettings(
+  input: UpdateWorldClockSettingsRequest,
+): Promise<WorldClockSettings> {
+  return requestJson<WorldClockSettings>('/api/settings/world-clocks', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
 }
 
 export function updateShortcutSettings(

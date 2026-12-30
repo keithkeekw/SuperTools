@@ -171,6 +171,8 @@ describe('database migrations', () => {
       '0019_shortcut_settings.sql',
       '0020_bookmark_login_type.sql',
       '0021_ems_pip_status.sql',
+      '0022_world_clocks.sql',
+      '0023_login_background.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -205,6 +207,8 @@ describe('database migrations', () => {
       '0019_shortcut_settings.sql',
       '0020_bookmark_login_type.sql',
       '0021_ems_pip_status.sql',
+      '0022_world_clocks.sql',
+      '0023_login_background.sql',
     ]);
     second.close();
   });
@@ -455,6 +459,204 @@ describe('shortcut settings', () => {
         theme: { primary: true, shift: false, alt: false, key: 'd' },
         commandMenu: { primary: true, shift: false, alt: false, key: 'p' },
       });
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('world clock settings', () => {
+  it('seeds PST, EST, GMT, and GMT+8, limits clocks to five, and persists changes', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    let app = await buildApp({ dbPath, logger: false });
+
+    try {
+      const defaults = await app.inject({
+        method: 'GET',
+        url: '/api/settings/world-clocks',
+      });
+      expect(defaults.statusCode).toBe(200);
+      expect(defaults.json().clocks).toMatchObject([
+        { label: 'PST', timeZone: 'America/Los_Angeles' },
+        { label: 'EST', timeZone: 'America/New_York' },
+        { label: 'GMT', timeZone: 'Europe/London' },
+        { label: 'GMT+8', timeZone: 'Asia/Singapore' },
+      ]);
+      expect(defaults.json().clocks).toHaveLength(4);
+      expect(typeof defaults.json().updatedAt).toBe('string');
+
+      const sixClocks = [
+        { label: 'A', timeZone: 'UTC' },
+        { label: 'B', timeZone: 'Europe/London' },
+        { label: 'C', timeZone: 'America/New_York' },
+        { label: 'D', timeZone: 'America/Los_Angeles' },
+        { label: 'E', timeZone: 'Asia/Singapore' },
+        { label: 'F', timeZone: 'Asia/Tokyo' },
+      ];
+      const tooMany = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/world-clocks',
+        payload: { clocks: sixClocks },
+      });
+      expect(tooMany.statusCode).toBe(400);
+      expect(tooMany.json().message).toContain('up to 5');
+
+      const invalidZone = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/world-clocks',
+        payload: { clocks: [{ label: 'Mars', timeZone: 'Mars/Olympus' }] },
+      });
+      expect(invalidZone.statusCode).toBe(400);
+      expect(invalidZone.json().message).toContain('invalid time zone');
+
+      const blankLabel = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/world-clocks',
+        payload: { clocks: [{ label: '  ', timeZone: 'UTC' }] },
+      });
+      expect(blankLabel.statusCode).toBe(400);
+      expect(blankLabel.json().message).toContain('needs a label');
+
+      const fiveClocks = sixClocks.slice(0, 5).map((clock) => ({
+        ...clock,
+        label: `  ${clock.label} `,
+      }));
+      const saved = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/world-clocks',
+        payload: { clocks: fiveClocks },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json().clocks.map((clock: { label: string }) => clock.label)).toEqual([
+        'A',
+        'B',
+        'C',
+        'D',
+        'E',
+      ]);
+      expect(
+        saved.json().clocks.map((clock: { timeZone: string }) => clock.timeZone),
+      ).toEqual([
+        'UTC',
+        'Europe/London',
+        'America/New_York',
+        'America/Los_Angeles',
+        'Asia/Singapore',
+      ]);
+      expect(typeof saved.json().updatedAt).toBe('string');
+
+      await app.close();
+      app = await buildApp({ dbPath, logger: false });
+      const persisted = await app.inject({
+        method: 'GET',
+        url: '/api/settings/world-clocks',
+      });
+      expect(persisted.statusCode).toBe(200);
+      expect(persisted.json().clocks).toHaveLength(5);
+      expect(
+        persisted
+          .json()
+          .clocks.map((clock: { label: string }) => clock.label),
+      ).toEqual(['A', 'B', 'C', 'D', 'E']);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('login background image', () => {
+  it('returns the default, accepts a validated image, persists it, and resets', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    let app = await buildApp({ dbPath, logger: false });
+
+    try {
+      const initial = await app.inject({
+        method: 'GET',
+        url: '/api/settings/login-background',
+      });
+      expect(initial.statusCode).toBe(200);
+      expect(initial.json()).toEqual({
+        custom: false,
+        mimeType: null,
+        size: null,
+        updatedAt: null,
+        url: '/api/login/background',
+      });
+
+      const missingImage = await app.inject({
+        method: 'GET',
+        url: '/api/login/background',
+      });
+      expect(missingImage.statusCode).toBe(404);
+
+      const invalid = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/login-background',
+        payload: {
+          dataBase64: Buffer.from('not an image').toString('base64'),
+        },
+      });
+      expect(invalid.statusCode).toBe(400);
+      expect(invalid.json().message).toContain('PNG, JPEG, WebP, or GIF');
+
+      const empty = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/login-background',
+        payload: { dataBase64: '' },
+      });
+      expect(empty.statusCode).toBe(400);
+
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      );
+      const saved = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/login-background',
+        payload: { dataBase64: png.toString('base64') },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json()).toMatchObject({
+        custom: true,
+        mimeType: 'image/png',
+        size: png.length,
+        url: '/api/login/background',
+      });
+      expect(typeof saved.json().updatedAt).toBe('string');
+
+      const image = await app.inject({
+        method: 'GET',
+        url: '/api/login/background',
+      });
+      expect(image.statusCode).toBe(200);
+      expect(image.headers['content-type']).toContain('image/png');
+      expect(image.rawPayload.equals(png)).toBe(true);
+
+      await app.close();
+      app = await buildApp({ dbPath, logger: false });
+      const persisted = await app.inject({
+        method: 'GET',
+        url: '/api/settings/login-background',
+      });
+      expect(persisted.json()).toMatchObject({
+        custom: true,
+        mimeType: 'image/png',
+        size: png.length,
+      });
+
+      const reset = await app.inject({
+        method: 'DELETE',
+        url: '/api/settings/login-background',
+      });
+      expect(reset.statusCode).toBe(200);
+      expect(reset.json()).toMatchObject({ custom: false, mimeType: null });
+      const afterReset = await app.inject({
+        method: 'GET',
+        url: '/api/login/background',
+      });
+      expect(afterReset.statusCode).toBe(404);
     } finally {
       await app.close();
     }
@@ -4089,6 +4291,7 @@ describe('AI settings and EMS notes', () => {
           title: 'Beta project',
           body: 'Beta note body about support.',
           sentiment: 'negative',
+          status: 'pending',
         },
       });
       expect(betaNote.statusCode).toBe(201);
@@ -4174,6 +4377,35 @@ describe('AI settings and EMS notes', () => {
           .json()
           .results.map((result: { noteId: string }) => result.noteId),
       ).toEqual([betaId]);
+
+      const statusSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', status: 'pending' },
+      });
+      expect(
+        statusSearch
+          .json()
+          .results.map((result: { noteId: string }) => result.noteId),
+      ).toEqual([betaId]);
+
+      const backlogSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', status: 'backlog' },
+      });
+      expect(
+        backlogSearch
+          .json()
+          .results.map((result: { noteId: string }) => result.noteId),
+      ).toEqual([alphaId]);
+
+      const invalidStatusSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', status: 'archived' },
+      });
+      expect(invalidStatusSearch.statusCode).toBe(400);
 
       const attachmentSearch = await app.inject({
         method: 'POST',

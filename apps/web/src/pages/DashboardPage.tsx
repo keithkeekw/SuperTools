@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Bookmark, HealthResponse, Todo } from '@supertools/shared';
+import type {
+  Bookmark,
+  HealthResponse,
+  Todo,
+  WorldClock as WorldClockSetting,
+} from '@supertools/shared';
 import {
   BookmarkIcon,
   CircleAlertIcon,
@@ -12,9 +17,10 @@ import {
   SunIcon,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getBookmarks, getHealth, getTodos } from '@/api';
+import { getBookmarks, getHealth, getTodos, getWorldClockSettings } from '@/api';
 import { DashboardSkeleton } from '@/components/page-skeleton';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -23,6 +29,11 @@ import {
   type ScreenCommand,
 } from '@/commands/command-context';
 import { useAppSettings } from '@/settings/AppSettingsContext';
+import {
+  hasDaylightSavingRule,
+  isDaylightSaving,
+  timeZoneAbbreviation,
+} from '@/settings/world-clock-utils';
 import { BookmarkFavicon } from '@/tools/bookmarks/BookmarkFavicon';
 import {
   bookmarkTypeBadgeClass,
@@ -45,56 +56,9 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-const WORLD_CLOCKS: { label: string; timeZone: string; hasDstRule: boolean }[] = [
-  { label: 'PST', timeZone: 'America/Los_Angeles', hasDstRule: true },
-  { label: 'EST', timeZone: 'America/New_York', hasDstRule: true },
-  { label: 'GMT', timeZone: 'Europe/London', hasDstRule: true },
-  { label: 'GMT+8', timeZone: 'Asia/Singapore', hasDstRule: false },
-];
-
-function zoneOffsetMinutes(date: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(date);
-  const values: Record<string, number> = {};
-  for (const part of parts) {
-    if (part.type !== 'literal') {
-      values[part.type] = Number(part.value);
-    }
-  }
-  const asUtc = Date.UTC(
-    values.year ?? 0,
-    (values.month ?? 1) - 1,
-    values.day ?? 1,
-    values.hour ?? 0,
-    values.minute ?? 0,
-    values.second ?? 0,
-  );
-  return Math.round((asUtc - date.getTime()) / 60_000);
-}
-
-function isDaylightSaving(date: Date, timeZone: string): boolean {
-  const year = date.getUTCFullYear();
-  const january = zoneOffsetMinutes(new Date(Date.UTC(year, 0, 15)), timeZone);
-  const july = zoneOffsetMinutes(new Date(Date.UTC(year, 6, 15)), timeZone);
-  if (january === july) {
-    return false;
-  }
-  const current = zoneOffsetMinutes(date, timeZone);
-  return current > Math.min(january, july);
-}
-
-function WorldClock({ label, timeZone, hasDstRule, now }: {
+function WorldClock({ label, timeZone, now }: {
   label: string;
   timeZone: string;
-  hasDstRule: boolean;
   now: Date;
 }) {
   const time = new Intl.DateTimeFormat('en-US', {
@@ -110,10 +74,11 @@ function WorldClock({ label, timeZone, hasDstRule, now }: {
     day: '2-digit',
     month: 'short',
   }).format(now);
-  const abbreviation =
-    new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
-      .formatToParts(now)
-      .find((part) => part.type === 'timeZoneName')?.value ?? label;
+  const abbreviation = timeZoneAbbreviation(now, timeZone);
+  const hasDstRule = useMemo(
+    () => hasDaylightSavingRule(timeZone),
+    [timeZone],
+  );
   const dstActive = hasDstRule && isDaylightSaving(now, timeZone);
 
   return (
@@ -456,15 +421,60 @@ function DashboardFavoriteBookmarksCard() {
   );
 }
 
+type WorldClocksState =
+  | { status: 'loading' }
+  | { status: 'ready'; clocks: WorldClockSetting[] }
+  | { status: 'error'; message: string };
+
+function worldClockGridClass(count: number): string {
+  if (count <= 1) {
+    return 'grid-cols-1';
+  }
+  if (count === 2) {
+    return 'grid-cols-1 sm:grid-cols-2';
+  }
+  if (count === 3) {
+    return 'grid-cols-1 sm:grid-cols-3';
+  }
+  if (count === 4) {
+    return 'grid-cols-2 lg:grid-cols-4';
+  }
+  return 'grid-cols-2 md:grid-cols-3 xl:grid-cols-5';
+}
+
 function WorldClocks() {
   const [now, setNow] = useState(() => new Date());
+  const [clocksState, setClocksState] = useState<WorldClocksState>({
+    status: 'loading',
+  });
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
-  const clocks = useMemo(() => WORLD_CLOCKS, []);
+  useEffect(() => {
+    let cancelled = false;
+    setClocksState({ status: 'loading' });
+    getWorldClockSettings().then(
+      (settings) => {
+        if (!cancelled) {
+          setClocksState({ status: 'ready', clocks: settings.clocks });
+        }
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setClocksState({ status: 'error', message: errorMessage(error) });
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
+  const clocks = clocksState.status === 'ready' ? clocksState.clocks : [];
 
   return (
     <Card className="py-0">
@@ -473,17 +483,59 @@ function WorldClocks() {
           <ClockIcon aria-hidden="true" className="size-4 text-muted-foreground" />
           <h2 className="m-0 text-sm font-medium text-foreground">World Clocks</h2>
         </div>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {clocks.map((zone) => (
-            <WorldClock
-              key={zone.label}
-              label={zone.label}
-              timeZone={zone.timeZone}
-              hasDstRule={zone.hasDstRule}
-              now={now}
-            />
-          ))}
-        </div>
+        {clocksState.status === 'loading' ? (
+          <div
+            role="status"
+            className="grid grid-cols-2 gap-2 lg:grid-cols-4"
+          >
+            <span className="sr-only">Loading World Clocks…</span>
+            <Skeleton className="h-[74px] w-full" />
+            <Skeleton className="h-[74px] w-full" />
+            <Skeleton className="h-[74px] w-full" />
+            <Skeleton className="h-[74px] w-full" />
+          </div>
+        ) : clocksState.status === 'error' ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CircleAlertIcon
+                aria-hidden="true"
+                className="size-4 shrink-0 text-destructive"
+              />
+              Unable to load World Clocks: {clocksState.message}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              title="Retry loading world clocks"
+              onClick={() => setReloadToken((token) => token + 1)}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : clocks.length === 0 ? (
+          <p className="m-0 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-4 text-sm text-muted-foreground">
+            No world clocks configured. Add up to 5 timezones in{' '}
+            <Link
+              to="/settings?tab=world-clocks"
+              className="font-medium text-primary hover:underline"
+            >
+              Settings → World Clocks
+            </Link>
+            .
+          </p>
+        ) : (
+          <div className={cn('grid gap-2', worldClockGridClass(clocks.length))}>
+            {clocks.map((clock) => (
+              <WorldClock
+                key={clock.id}
+                label={clock.label}
+                timeZone={clock.timeZone}
+                now={now}
+              />
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

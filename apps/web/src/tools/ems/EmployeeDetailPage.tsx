@@ -5,6 +5,7 @@ import type {
   EmsDepartment,
   EmsNote,
   EmsNoteSentiment,
+  EmsNoteStatus,
   Employee,
   SemanticSearchResult,
   UpdateEmsNoteRequest,
@@ -64,7 +65,9 @@ import { NoteCard } from './NoteCard';
 import { NoteDeleteDialog } from './NoteDeleteDialog';
 import { NoteFormDialog } from './NoteFormDialog';
 import {
+  NOTE_STATUS_OPTIONS,
   SENTIMENT_OPTIONS,
+  noteStatusLabel,
   sentimentLabel,
 } from './ems-note-utils';
 import {
@@ -153,6 +156,7 @@ export default function EmployeeDetailPage() {
   const [searchMode, setSearchMode] = useState<SearchMode>('keyword');
   const [filterType, setFilterType] = useState('all');
   const [filterSentiment, setFilterSentiment] = useState<'all' | EmsNoteSentiment>('all');
+  const [filterStatus, setFilterStatus] = useState<'all' | EmsNoteStatus>('all');
   const [filterAttachments, setFilterAttachments] = useState<AttachmentFilter>('all');
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [filterDateTo, setFilterDateTo] = useState('');
@@ -206,6 +210,9 @@ export default function EmployeeDetailPage() {
       if (filterSentiment !== 'all' && note.sentiment !== filterSentiment) {
         return false;
       }
+      if (filterStatus !== 'all' && note.status !== filterStatus) {
+        return false;
+      }
       if (filterAttachments === 'with' && note.attachments.length === 0) {
         return false;
       }
@@ -224,6 +231,7 @@ export default function EmployeeDetailPage() {
           note.body,
           note.noteTypeName,
           sentimentLabel(note.sentiment),
+          noteStatusLabel(note.status),
           note.noteDate,
           ...note.attachments.map((attachment) => attachment.name),
         ]
@@ -239,6 +247,7 @@ export default function EmployeeDetailPage() {
     notes,
     filterType,
     filterSentiment,
+    filterStatus,
     filterAttachments,
     filterDateFrom,
     filterDateTo,
@@ -261,6 +270,7 @@ export default function EmployeeDetailPage() {
       query,
       noteTypeId: filterType === 'all' ? null : filterType,
       sentiment: filterSentiment === 'all' ? null : filterSentiment,
+      status: filterStatus === 'all' ? null : filterStatus,
       hasAttachments:
         filterAttachments === 'all' ? null : filterAttachments === 'with',
       dateFrom: filterDateFrom.length > 0 ? filterDateFrom : null,
@@ -291,6 +301,7 @@ export default function EmployeeDetailPage() {
     submittedSemanticQuery,
     filterType,
     filterSentiment,
+    filterStatus,
     filterAttachments,
     filterDateFrom,
     filterDateTo,
@@ -320,6 +331,7 @@ export default function EmployeeDetailPage() {
     searchQuery.trim().length > 0 ||
     filterType !== 'all' ||
     filterSentiment !== 'all' ||
+    filterStatus !== 'all' ||
     filterAttachments !== 'all' ||
     filterDateFrom.length > 0 ||
     filterDateTo.length > 0 ||
@@ -334,6 +346,7 @@ export default function EmployeeDetailPage() {
     setSubmittedSemanticQuery('');
     setFilterType('all');
     setFilterSentiment('all');
+    setFilterStatus('all');
     setFilterAttachments('all');
     setFilterDateFrom('');
     setFilterDateTo('');
@@ -598,6 +611,13 @@ export default function EmployeeDetailPage() {
   const sentimentFilterItems = [
     { value: 'all', label: 'All Sentiments' },
     ...SENTIMENT_OPTIONS.map((option) => ({
+      value: option.value,
+      label: option.label,
+    })),
+  ];
+  const statusFilterItems = [
+    { value: 'all', label: 'All Statuses' },
+    ...NOTE_STATUS_OPTIONS.map((option) => ({
       value: option.value,
       label: option.label,
     })),
@@ -930,6 +950,37 @@ export default function EmployeeDetailPage() {
               </SelectTrigger>
               <SelectContent>
                 {sentimentFilterItems.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              items={statusFilterItems}
+              value={filterStatus}
+              onValueChange={(value) => {
+                if (
+                  value === 'all' ||
+                  value === 'backlog' ||
+                  value === 'ongoing' ||
+                  value === 'pending' ||
+                  value === 'completed'
+                ) {
+                  setFilterStatus(value);
+                }
+              }}
+            >
+              <SelectTrigger
+                aria-label="Filter Notes by Status"
+                title="Filter notes by status"
+                className="h-9 w-40"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {statusFilterItems.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>

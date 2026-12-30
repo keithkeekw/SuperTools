@@ -70,6 +70,38 @@ export interface ShortcutSettings extends ShortcutBindings {
 
 export interface UpdateShortcutSettingsRequest extends ShortcutBindings {}
 
+export interface WorldClock {
+  id: string;
+  label: string;
+  timeZone: string;
+}
+
+export interface WorldClockInput {
+  label: string;
+  timeZone: string;
+}
+
+export interface WorldClockSettings {
+  clocks: WorldClock[];
+  updatedAt: string | null;
+}
+
+export interface UpdateWorldClockSettingsRequest {
+  clocks: WorldClockInput[];
+}
+
+export interface LoginBackgroundSettings {
+  custom: boolean;
+  mimeType: string | null;
+  size: number | null;
+  updatedAt: string | null;
+  url: string;
+}
+
+export interface UpdateLoginBackgroundRequest {
+  dataBase64: string;
+}
+
 export interface BookmarkType {
   id: string;
   name: string;
@@ -383,6 +415,7 @@ export interface SemanticSearchRequest {
   query: string;
   noteTypeId?: string | null;
   sentiment?: EmsNoteSentiment | null;
+  status?: EmsNoteStatus | null;
   hasAttachments?: boolean | null;
   dateFrom?: string | null;
   dateTo?: string | null;

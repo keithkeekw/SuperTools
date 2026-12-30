@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { CircleAlertIcon } from 'lucide-react';
 import loginHero from '@/assets/login-hero.webp';
+import { getLoginBackgroundSettings } from '@/api';
 import {
   forgetUsername,
   getRememberedUsername,
@@ -52,6 +53,31 @@ export function LoginPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [backgroundSrc, setBackgroundSrc] = useState(loginHero);
+
+  useEffect(() => {
+    let cancelled = false;
+    getLoginBackgroundSettings().then(
+      (settings) => {
+        if (cancelled) {
+          return;
+        }
+        if (settings.custom) {
+          setBackgroundSrc(
+            `${settings.url}?v=${encodeURIComponent(
+              settings.updatedAt ?? String(Date.now()),
+            )}`,
+          );
+        }
+      },
+      () => {
+        // Keep the bundled image when the setting cannot be loaded.
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const destination = destinationFromState(location.state);
 
@@ -117,9 +143,15 @@ export function LoginPage() {
     <div className="min-h-svh bg-background p-3 sm:p-4 lg:grid lg:grid-cols-2 lg:p-6">
       <section className="relative flex min-h-[42svh] overflow-hidden rounded-4xl lg:min-h-[calc(100svh-3rem)]">
         <img
-          src={loginHero}
+          key={backgroundSrc}
+          src={backgroundSrc}
           alt=""
           className="absolute inset-0 size-full object-cover object-[65%_50%]"
+          onError={() => {
+            if (backgroundSrc !== loginHero) {
+              setBackgroundSrc(loginHero);
+            }
+          }}
         />
         <div
           aria-hidden="true"
