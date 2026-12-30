@@ -1,0 +1,805 @@
+import type {
+  AiChatSettings,
+  AiSettings,
+  AppSetting,
+  AppSettingsResponse,
+  AskStreamEvent,
+  AskThread,
+  AskThreadSummary,
+  Bookmark,
+  BookmarkCategory,
+  BookmarkType,
+  BulkImportEmployeeError,
+  BulkImportEmployeesResponse,
+  ChangePasswordRequest,
+  ChangePasswordResponse,
+  CreateAskThreadRequest,
+  CreateBookmarkCategoryRequest,
+  CreateBookmarkRequest,
+  CreateBookmarkTypeRequest,
+  CreateEmployeeRequest,
+  CreateEmsNoteRequest,
+  CreateNoteRequest,
+  CreateTodoRequest,
+  DeepSeekSettings,
+  EmsDepartment,
+  EmsNote,
+  EmsNoteType,
+  EmsTeam,
+  Employee,
+  HealthResponse,
+  Note,
+  ReembedAllResponse,
+  ReorderTodosRequest,
+  RestoreBackupResponse,
+  RetrieveAiModelsRequest,
+  RetrieveAiModelsResponse,
+  ShortcutSettings,
+  UpdateCheckResponse,
+  UpdateInstallRequest,
+  UpdateInstallStartResponse,
+  UpdateShortcutSettingsRequest,
+  UpdateStatusResponse,
+  SemanticSearchRequest,
+  SemanticSearchResponse,
+  TestAiChatSettingsRequest,
+  TestAiChatSettingsResponse,
+  TestAiSettingsRequest,
+  TestAiSettingsResponse,
+  TestDeepSeekSettingsRequest,
+  TestDeepSeekSettingsResponse,
+  Todo,
+  ToolSummary,
+  UpdateAiChatSettingsRequest,
+  UpdateAiSettingsRequest,
+  UpdateAppSettingRequest,
+  UpdateDeepSeekSettingsRequest,
+  UpdateBookmarkRequest,
+  UpdateEmployeeRequest,
+  UpdateEmsNoteRequest,
+  UpdateNoteRequest,
+  UpdateTodoRequest,
+  VerifyCredentialsRequest,
+  VerifyCredentialsResponse,
+  ReorderAppSettingsRequest,
+} from '@supertools/shared';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly errors?: BulkImportEmployeeError[];
+
+  constructor(status: number, message: string, errors?: BulkImportEmployeeError[]) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errors = errors;
+  }
+}
+
+async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json');
+  if (init.body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetch(path, { ...init, headers });
+  let body: unknown = null;
+
+  if ((response.headers.get('content-type') ?? '').includes('application/json')) {
+    body = await response.json().catch(() => null);
+  }
+
+  if (!response.ok) {
+    let message = `Request failed: ${response.status} ${response.statusText}`;
+    let errors: BulkImportEmployeeError[] | undefined;
+    if (body && typeof body === 'object') {
+      if ('message' in body && typeof (body as { message?: unknown }).message === 'string') {
+        message = (body as { message: string }).message;
+      }
+      if ('errors' in body && Array.isArray((body as { errors?: unknown }).errors)) {
+        const parsed = (body as { errors: unknown[] }).errors
+          .filter(
+            (item): item is BulkImportEmployeeError =>
+              typeof item === 'object' &&
+              item !== null &&
+              'row' in item &&
+              typeof (item as { row?: unknown }).row === 'number' &&
+              'message' in item &&
+              typeof (item as { message?: unknown }).message === 'string',
+          )
+          .map((item) => ({ row: item.row, message: item.message }));
+        if (parsed.length > 0) {
+          errors = parsed;
+        }
+      }
+    }
+    throw new ApiError(response.status, message, errors);
+  }
+
+  return body as T;
+}
+
+async function apiErrorFromResponse(response: Response): Promise<ApiError> {
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  let message = `Request failed: ${response.status} ${response.statusText}`;
+  if (
+    body &&
+    typeof body === 'object' &&
+    'message' in body &&
+    typeof (body as { message?: unknown }).message === 'string'
+  ) {
+    message = (body as { message: string }).message;
+  }
+  return new ApiError(response.status, message);
+}
+
+export function getHealth(): Promise<HealthResponse> {
+  return requestJson<HealthResponse>('/api/health');
+}
+
+export function getTools(): Promise<ToolSummary[]> {
+  return requestJson<ToolSummary[]>('/api/tools');
+}
+
+export function verifyCredentials(
+  username: string,
+  password: string,
+): Promise<VerifyCredentialsResponse> {
+  const payload: VerifyCredentialsRequest = { username, password };
+  return requestJson<VerifyCredentialsResponse>('/api/auth/verify', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function changeAdminPassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<ChangePasswordResponse> {
+  const payload: ChangePasswordRequest = { currentPassword, newPassword };
+  return requestJson<ChangePasswordResponse>('/api/settings/password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getShortcutSettings(): Promise<ShortcutSettings> {
+  return requestJson<ShortcutSettings>('/api/settings/shortcuts');
+}
+
+export function updateShortcutSettings(
+  input: UpdateShortcutSettingsRequest,
+): Promise<ShortcutSettings> {
+  return requestJson<ShortcutSettings>('/api/settings/shortcuts', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export function checkForUpdates(force = false): Promise<UpdateCheckResponse> {
+  return requestJson<UpdateCheckResponse>(
+    `/api/updates/check${force ? '?force=1' : ''}`,
+  );
+}
+
+export function startUpdateInstall(
+  version: string,
+): Promise<UpdateInstallStartResponse> {
+  const payload: UpdateInstallRequest = { version };
+  return requestJson<UpdateInstallStartResponse>('/api/updates/install', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getUpdateStatus(): Promise<UpdateStatusResponse> {
+  return requestJson<UpdateStatusResponse>('/api/updates/status');
+}
+
+export async function downloadBackup(): Promise<{
+  blob: Blob;
+  filename: string;
+}> {
+  const response = await fetch('/api/settings/backup', {
+    headers: { Accept: 'application/vnd.sqlite3, application/octet-stream' },
+  });
+  if (!response.ok) {
+    throw await apiErrorFromResponse(response);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const filenameMatch = /filename="([^"]+)"/.exec(disposition);
+  return {
+    blob: await response.blob(),
+    filename: filenameMatch?.[1] ?? 'supertools-backup.db',
+  };
+}
+
+export async function restoreBackup(file: File): Promise<RestoreBackupResponse> {
+  const response = await fetch('/api/settings/restore', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/octet-stream',
+    },
+    body: await file.arrayBuffer(),
+  });
+  if (!response.ok) {
+    throw await apiErrorFromResponse(response);
+  }
+  return (await response.json()) as RestoreBackupResponse;
+}
+
+export function getAppSettings(): Promise<AppSettingsResponse> {
+  return requestJson<AppSettingsResponse>('/api/settings/apps');
+}
+
+export function updateAppSettingsOrder(ids: string[]): Promise<AppSettingsResponse> {
+  const payload: ReorderAppSettingsRequest = { ids };
+  return requestJson<AppSettingsResponse>('/api/settings/apps/order', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateAppSetting(toolId: string, enabled: boolean): Promise<AppSetting> {
+  const payload: UpdateAppSettingRequest = { enabled };
+  return requestJson<AppSetting>(`/api/settings/apps/${encodeURIComponent(toolId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getTodos(emsNoteId?: string): Promise<Todo[]> {
+  const query =
+    typeof emsNoteId === 'string' && emsNoteId.length > 0
+      ? `?emsNoteId=${encodeURIComponent(emsNoteId)}`
+      : '';
+  return requestJson<Todo[]>(`/api/tools/todos${query}`);
+}
+
+export function createTodo(input: CreateTodoRequest): Promise<Todo> {
+  return requestJson<Todo>('/api/tools/todos', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateTodo(id: string, input: UpdateTodoRequest): Promise<Todo> {
+  return requestJson<Todo>(`/api/tools/todos/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteTodo(id: string): Promise<void> {
+  return requestJson<void>(`/api/tools/todos/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function reorderTodos(ids: string[]): Promise<Todo[]> {
+  const payload: ReorderTodosRequest = { ids };
+  return requestJson<Todo[]>('/api/tools/todos/reorder', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getNotes(): Promise<Note[]> {
+  return requestJson<Note[]>('/api/tools/notes');
+}
+
+export function createNote(input: CreateNoteRequest = {}): Promise<Note> {
+  return requestJson<Note>('/api/tools/notes', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateNote(id: string, input: UpdateNoteRequest): Promise<Note> {
+  return requestJson<Note>(`/api/tools/notes/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteNote(id: string): Promise<void> {
+  return requestJson<void>(`/api/tools/notes/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function getBookmarks(): Promise<Bookmark[]> {
+  return requestJson<Bookmark[]>('/api/tools/bookmarks');
+}
+
+export function createBookmark(input: CreateBookmarkRequest): Promise<Bookmark> {
+  return requestJson<Bookmark>('/api/tools/bookmarks', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateBookmark(
+  id: string,
+  input: UpdateBookmarkRequest,
+): Promise<Bookmark> {
+  return requestJson<Bookmark>(`/api/tools/bookmarks/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteBookmark(id: string): Promise<void> {
+  return requestJson<void>(`/api/tools/bookmarks/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function getBookmarkCategories(): Promise<BookmarkCategory[]> {
+  return requestJson<BookmarkCategory[]>('/api/tools/bookmarks/categories');
+}
+
+export function createBookmarkCategory(
+  name: string,
+): Promise<BookmarkCategory> {
+  const payload: CreateBookmarkCategoryRequest = { name };
+  return requestJson<BookmarkCategory>('/api/tools/bookmarks/categories', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteBookmarkCategory(id: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/bookmarks/categories/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function getBookmarkTypes(): Promise<BookmarkType[]> {
+  return requestJson<BookmarkType[]>('/api/tools/bookmarks/types');
+}
+
+export function createBookmarkType(name: string): Promise<BookmarkType> {
+  const payload: CreateBookmarkTypeRequest = { name };
+  return requestJson<BookmarkType>('/api/tools/bookmarks/types', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteBookmarkType(id: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/bookmarks/types/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function getEmsEmployees(): Promise<Employee[]> {
+  return requestJson<Employee[]>('/api/tools/ems/employees');
+}
+
+export function getEmsEmployee(id: string): Promise<Employee> {
+  return requestJson<Employee>(`/api/tools/ems/employees/${encodeURIComponent(id)}`);
+}
+
+export function createEmsEmployee(input: CreateEmployeeRequest): Promise<Employee> {
+  return requestJson<Employee>('/api/tools/ems/employees', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateEmsEmployee(
+  id: string,
+  input: UpdateEmployeeRequest,
+): Promise<Employee> {
+  return requestJson<Employee>(`/api/tools/ems/employees/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function archiveEmsEmployee(id: string): Promise<Employee> {
+  return requestJson<Employee>(
+    `/api/tools/ems/employees/${encodeURIComponent(id)}/archive`,
+    { method: 'POST' },
+  );
+}
+
+export function restoreEmsEmployee(id: string): Promise<Employee> {
+  return requestJson<Employee>(
+    `/api/tools/ems/employees/${encodeURIComponent(id)}/restore`,
+    { method: 'POST' },
+  );
+}
+
+export function deleteEmsEmployee(id: string): Promise<void> {
+  return requestJson<void>(`/api/tools/ems/employees/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function bulkImportEmsEmployees(
+  csv: string,
+): Promise<BulkImportEmployeesResponse> {
+  return requestJson<BulkImportEmployeesResponse>('/api/tools/ems/employees/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ csv }),
+  });
+}
+
+export function getEmsDepartments(): Promise<EmsDepartment[]> {
+  return requestJson<EmsDepartment[]>('/api/tools/ems/departments');
+}
+
+export function createEmsDepartment(name: string): Promise<EmsDepartment> {
+  return requestJson<EmsDepartment>('/api/tools/ems/departments', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function renameEmsDepartment(id: string, name: string): Promise<EmsDepartment> {
+  return requestJson<EmsDepartment>(
+    `/api/tools/ems/departments/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    },
+  );
+}
+
+export function deleteEmsDepartment(id: string): Promise<void> {
+  return requestJson<void>(`/api/tools/ems/departments/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function createEmsTeam(departmentId: string, name: string): Promise<EmsTeam> {
+  return requestJson<EmsTeam>(
+    `/api/tools/ems/departments/${encodeURIComponent(departmentId)}/teams`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    },
+  );
+}
+
+export function renameEmsTeam(id: string, name: string): Promise<EmsTeam> {
+  return requestJson<EmsTeam>(`/api/tools/ems/teams/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function deleteEmsTeam(id: string): Promise<void> {
+  return requestJson<void>(`/api/tools/ems/teams/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function getEmsNoteTypes(): Promise<EmsNoteType[]> {
+  return requestJson<EmsNoteType[]>('/api/tools/ems/note-types');
+}
+
+export function createEmsNoteType(name: string): Promise<EmsNoteType> {
+  return requestJson<EmsNoteType>('/api/tools/ems/note-types', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function renameEmsNoteType(id: string, name: string): Promise<EmsNoteType> {
+  return requestJson<EmsNoteType>(
+    `/api/tools/ems/note-types/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    },
+  );
+}
+
+export function deleteEmsNoteType(id: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/ems/note-types/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function getEmsEmployeeNotes(employeeId: string): Promise<EmsNote[]> {
+  return requestJson<EmsNote[]>(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/notes`,
+  );
+}
+
+export function createEmsEmployeeNote(
+  employeeId: string,
+  input: CreateEmsNoteRequest,
+): Promise<EmsNote> {
+  return requestJson<EmsNote>(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/notes`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function updateEmsNote(
+  noteId: string,
+  input: UpdateEmsNoteRequest,
+): Promise<EmsNote> {
+  return requestJson<EmsNote>(
+    `/api/tools/ems/notes/${encodeURIComponent(noteId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteEmsNote(noteId: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/ems/notes/${encodeURIComponent(noteId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function retryEmsNote(noteId: string): Promise<EmsNote> {
+  return requestJson<EmsNote>(
+    `/api/tools/ems/notes/${encodeURIComponent(noteId)}/retry`,
+    { method: 'POST' },
+  );
+}
+
+export function searchEmsNotes(
+  employeeId: string,
+  input: SemanticSearchRequest,
+): Promise<SemanticSearchResponse> {
+  return requestJson<SemanticSearchResponse>(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/notes/search`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function getEmsNotesForEmployees(
+  employeeIds: readonly string[],
+): Promise<EmsNote[]> {
+  if (employeeIds.length === 0) {
+    return Promise.resolve([]);
+  }
+  const query = encodeURIComponent(employeeIds.join(','));
+  return requestJson<EmsNote[]>(`/api/tools/ems/notes?employeeIds=${query}`);
+}
+
+export function emsNoteAttachmentUrl(noteId: string, attachmentId: string): string {
+  return `/api/tools/ems/notes/${encodeURIComponent(noteId)}/attachments/${encodeURIComponent(attachmentId)}`;
+}
+
+export function getAiSettings(): Promise<AiSettings> {
+  return requestJson<AiSettings>('/api/ai/settings');
+}
+
+export function updateAiSettings(
+  input: UpdateAiSettingsRequest,
+): Promise<AiSettings> {
+  return requestJson<AiSettings>('/api/ai/settings', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export function testAiSettings(
+  input: TestAiSettingsRequest = {},
+): Promise<TestAiSettingsResponse> {
+  return requestJson<TestAiSettingsResponse>('/api/ai/test', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function reembedAllNotes(): Promise<ReembedAllResponse> {
+  return requestJson<ReembedAllResponse>('/api/ai/reembed', {
+    method: 'POST',
+  });
+}
+
+export function getDeepSeekSettings(): Promise<DeepSeekSettings> {
+  return requestJson<DeepSeekSettings>('/api/ai/deepseek/settings');
+}
+
+export function updateDeepSeekSettings(
+  input: UpdateDeepSeekSettingsRequest,
+): Promise<DeepSeekSettings> {
+  return requestJson<DeepSeekSettings>('/api/ai/deepseek/settings', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export function testDeepSeekSettings(
+  input: TestDeepSeekSettingsRequest = {},
+): Promise<TestDeepSeekSettingsResponse> {
+  return requestJson<TestDeepSeekSettingsResponse>('/api/ai/deepseek/test', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function retrieveAiModels(
+  input: RetrieveAiModelsRequest,
+): Promise<RetrieveAiModelsResponse> {
+  return requestJson<RetrieveAiModelsResponse>('/api/ai/models', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function getAiChatSettings(): Promise<AiChatSettings> {
+  return requestJson<AiChatSettings>('/api/ai/chat/settings');
+}
+
+export function updateAiChatSettings(
+  input: UpdateAiChatSettingsRequest,
+): Promise<AiChatSettings> {
+  return requestJson<AiChatSettings>('/api/ai/chat/settings', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export function testAiChatSettings(
+  input: TestAiChatSettingsRequest = {},
+): Promise<TestAiChatSettingsResponse> {
+  return requestJson<TestAiChatSettingsResponse>('/api/ai/chat/test', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function getAskThreads(
+  employeeId: string,
+): Promise<AskThreadSummary[]> {
+  return requestJson<AskThreadSummary[]>(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/ask/threads`,
+  );
+}
+
+export function createAskThread(
+  employeeId: string,
+  title?: string,
+): Promise<AskThread> {
+  const payload: CreateAskThreadRequest =
+    title !== undefined ? { title } : {};
+  return requestJson<AskThread>(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/ask/threads`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function getAskThread(
+  employeeId: string,
+  threadId: string,
+): Promise<AskThread> {
+  return requestJson<AskThread>(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/ask/threads/${encodeURIComponent(threadId)}`,
+  );
+}
+
+export function deleteAskThread(
+  employeeId: string,
+  threadId: string,
+): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/ask/threads/${encodeURIComponent(threadId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export async function streamAskMessage(
+  employeeId: string,
+  threadId: string,
+  message: string,
+  options: {
+    signal?: AbortSignal;
+    onEvent: (event: AskStreamEvent) => void;
+  },
+): Promise<void> {
+  const response = await fetch(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/ask/threads/${encodeURIComponent(threadId)}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'text/event-stream',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message }),
+      signal: options.signal,
+    },
+  );
+
+  if (!response.ok) {
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    let errorMessage = `Request failed: ${response.status} ${response.statusText}`;
+    if (
+      body &&
+      typeof body === 'object' &&
+      'message' in body &&
+      typeof (body as { message?: unknown }).message === 'string'
+    ) {
+      errorMessage = (body as { message: string }).message;
+    }
+    throw new ApiError(response.status, errorMessage);
+  }
+
+  if (!response.body) {
+    throw new ApiError(502, 'The Ask response stream was empty.');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  const processBlock = (block: string) => {
+    for (const rawLine of block.split('\n')) {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) {
+        continue;
+      }
+      const data = line.slice(5).trim();
+      if (data.length === 0) {
+        continue;
+      }
+      try {
+        options.onEvent(JSON.parse(data) as AskStreamEvent);
+      } catch {
+        // Ignore malformed stream events.
+      }
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      let separator = buffer.indexOf('\n\n');
+      while (separator !== -1) {
+        processBlock(buffer.slice(0, separator));
+        buffer = buffer.slice(separator + 2);
+        separator = buffer.indexOf('\n\n');
+      }
+    }
+    buffer += decoder.decode().replace(/\r\n/g, '\n');
+    if (buffer.trim().length > 0) {
+      processBlock(buffer);
+    }
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // Ignore cancellation errors.
+    }
+  }
+}

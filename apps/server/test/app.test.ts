@@ -1,0 +1,4692 @@
+import { createHash } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { strToU8, zipSync } from 'fflate';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildApp, APP_VERSION } from '../src/app.ts';
+import { openDatabase } from '../src/db/open.ts';
+import { tools, type ToolModule } from '../src/tools/registry.ts';
+import { extractReleaseZip } from '../src/update/archive.ts';
+import {
+  UpdateError,
+  compareVersions,
+  parseReleaseVersion,
+} from '../src/update/github.ts';
+import type { PendingRestartPayload } from '../src/update/service.ts';
+
+const tempDirs: string[] = [];
+
+function makeTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'supertools-test-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+async function waitFor(
+  check: () => boolean | Promise<boolean>,
+  timeoutMs = 3000,
+): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await check()) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('Timed out waiting for condition.');
+}
+
+describe('buildApp', () => {
+  it('responds to GET /api/health', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const response = await app.inject({ method: 'GET', url: '/api/health' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ status: 'ok', version: APP_VERSION });
+
+    await app.close();
+  });
+
+  it('lists registered tools', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const response = await app.inject({ method: 'GET', url: '/api/tools' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual([
+      { id: 'todos', name: 'Tasks', description: 'Capture, organize, and track tasks.' },
+      { id: 'notes', name: 'Notes', description: 'Write and organize Markdown notes.' },
+      { id: 'ems', name: 'EMS', description: 'Employee Management System.' },
+      {
+        id: 'bookmarks',
+        name: 'Bookmarks',
+        description: 'Consolidate links to tools, Confluence articles, and websites.',
+      },
+    ]);
+
+    await app.close();
+  });
+
+  it('returns a JSON 404 for unknown API routes and non-GET requests', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const missingApi = await app.inject({ method: 'GET', url: '/api/nope' });
+    expect(missingApi.statusCode).toBe(404);
+    expect(missingApi.json()).toMatchObject({ error: 'Not Found' });
+
+    const post = await app.inject({ method: 'POST', url: '/api/health', payload: {} });
+    expect(post.statusCode).toBe(404);
+
+    await app.close();
+  });
+
+  it('serves the built web app with SPA fallback when webDistDir is provided', async () => {
+    const dir = makeTempDir();
+    const webDist = join(dir, 'dist');
+    mkdirSync(webDist, { recursive: true });
+    writeFileSync(
+      join(webDist, 'index.html'),
+      '<!doctype html><html><body><div id="root">SuperTools</div></body></html>',
+    );
+    writeFileSync(join(webDist, 'asset.txt'), 'asset-content');
+
+    const app = await buildApp({
+      dbPath: join(dir, 'test.db'),
+      logger: false,
+      webDistDir: webDist,
+    });
+
+    const root = await app.inject({ method: 'GET', url: '/' });
+    expect(root.statusCode).toBe(200);
+    expect(root.body).toContain('id="root"');
+
+    const asset = await app.inject({ method: 'GET', url: '/asset.txt' });
+    expect(asset.statusCode).toBe(200);
+    expect(asset.body).toBe('asset-content');
+
+    const deepLink = await app.inject({ method: 'GET', url: '/tools/example/deep?tab=1' });
+    expect(deepLink.statusCode).toBe(200);
+    expect(deepLink.body).toContain('id="root"');
+
+    const missingApi = await app.inject({ method: 'GET', url: '/api/does-not-exist' });
+    expect(missingApi.statusCode).toBe(404);
+    expect(missingApi.json()).toMatchObject({ error: 'Not Found' });
+
+    const post = await app.inject({ method: 'POST', url: '/tools/example', payload: {} });
+    expect(post.statusCode).toBe(404);
+
+    await app.close();
+  });
+});
+
+describe('database migrations', () => {
+  it('applies migrations once and records them in schema_migrations', () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+
+    const first = openDatabase({ dbPath });
+    const applied = first.prepare('SELECT name FROM schema_migrations').all() as {
+      name: string;
+    }[];
+    expect(applied.map((row) => row.name)).toEqual([
+      '0001_init.sql',
+      '0002_auth_and_app_settings.sql',
+      '0003_todos.sql',
+      '0004_todo_attachments.sql',
+      '0005_todo_progress.sql',
+      '0006_notes.sql',
+      '0007_ems.sql',
+      '0008_ems_probation_status.sql',
+      '0009_ems_notes.sql',
+      '0010_ai_settings.sql',
+      '0011_ems_note_status.sql',
+      '0012_todo_ems_note.sql',
+      '0013_tool_settings_position.sql',
+      '0014_bookmarks.sql',
+      '0015_bookmark_types.sql',
+      '0016_deepseek_settings.sql',
+      '0017_ai_chat_settings.sql',
+      '0018_ems_ask.sql',
+      '0019_shortcut_settings.sql',
+    ]);
+
+    const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
+      | { value: string }
+      | undefined;
+    expect(meta?.value).toBeTruthy();
+    first.close();
+
+    const second = openDatabase({ dbPath });
+    const reapplied = second.prepare('SELECT name FROM schema_migrations').all() as {
+      name: string;
+    }[];
+    expect(reapplied.map((row) => row.name)).toEqual([
+      '0001_init.sql',
+      '0002_auth_and_app_settings.sql',
+      '0003_todos.sql',
+      '0004_todo_attachments.sql',
+      '0005_todo_progress.sql',
+      '0006_notes.sql',
+      '0007_ems.sql',
+      '0008_ems_probation_status.sql',
+      '0009_ems_notes.sql',
+      '0010_ai_settings.sql',
+      '0011_ems_note_status.sql',
+      '0012_todo_ems_note.sql',
+      '0013_tool_settings_position.sql',
+      '0014_bookmarks.sql',
+      '0015_bookmark_types.sql',
+      '0016_deepseek_settings.sql',
+      '0017_ai_chat_settings.sql',
+      '0018_ems_ask.sql',
+      '0019_shortcut_settings.sql',
+    ]);
+    second.close();
+  });
+
+  it('migrates existing bookmarks and tags to managed bookmark types', () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    const partialMigrations = join(dir, 'migrations');
+    const sourceMigrations = join(import.meta.dirname, '../src/db/migrations');
+    mkdirSync(partialMigrations, { recursive: true });
+    for (const file of readdirSync(sourceMigrations)) {
+      if (file.endsWith('.sql') && file <= '0014_bookmarks.sql') {
+        copyFileSync(join(sourceMigrations, file), join(partialMigrations, file));
+      }
+    }
+
+    const oldDb = openDatabase({ dbPath, migrationsDir: partialMigrations });
+    oldDb
+      .prepare(
+        `INSERT INTO bookmarks
+           (id, title, url, url_key, type, category_id, favorite, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        'legacy-bookmark',
+        'Legacy Wiki',
+        'https://confluence.example.com/legacy',
+        'https://confluence.example.com/legacy',
+        'confluence',
+        'bookmark-category-general',
+        1,
+        '2026-01-01T00:00:00.000Z',
+        '2026-01-01T00:00:00.000Z',
+      );
+    oldDb
+      .prepare(
+        'INSERT INTO bookmark_tags (bookmark_id, tag, position) VALUES (?, ?, ?)',
+      )
+      .run('legacy-bookmark', 'legacy', 0);
+    oldDb
+      .prepare(
+        'INSERT INTO bookmark_tags (bookmark_id, tag, position) VALUES (?, ?, ?)',
+      )
+      .run('legacy-bookmark', 'wiki', 1);
+    oldDb.close();
+
+    const migrated = openDatabase({ dbPath });
+    const row = migrated
+      .prepare(
+        `SELECT b.title, b.type_id, t.name AS type_name
+         FROM bookmarks b
+         JOIN bookmark_types t ON t.id = b.type_id
+         WHERE b.id = ?`,
+      )
+      .get('legacy-bookmark') as
+      | { title: string; type_id: string; type_name: string }
+      | undefined;
+    expect(row).toEqual({
+      title: 'Legacy Wiki',
+      type_id: 'bookmark-type-confluence',
+      type_name: 'Confluence',
+    });
+    const tags = migrated
+      .prepare(
+        'SELECT tag FROM bookmark_tags WHERE bookmark_id = ? ORDER BY position ASC',
+      )
+      .all('legacy-bookmark') as { tag: string }[];
+    expect(tags.map((tag) => tag.tag)).toEqual(['legacy', 'wiki']);
+    const fkErrors = migrated.prepare('PRAGMA foreign_key_check').all();
+    expect(fkErrors).toEqual([]);
+    migrated.close();
+  });
+});
+
+describe('shortcut settings', () => {
+  it('returns defaults, validates bindings, and persists custom shortcuts', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    let app = await buildApp({ dbPath, logger: false });
+
+    try {
+      const defaults = await app.inject({
+        method: 'GET',
+        url: '/api/settings/shortcuts',
+      });
+      expect(defaults.statusCode).toBe(200);
+      expect(defaults.json()).toEqual({
+        sidebar: { primary: true, shift: false, alt: false, key: 'b' },
+        theme: { primary: true, shift: true, alt: false, key: 'l' },
+        commandMenu: { primary: true, shift: false, alt: false, key: 'k' },
+        updatedAt: null,
+      });
+
+      const noModifier = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/shortcuts',
+        payload: {
+          sidebar: { primary: false, shift: false, alt: false, key: 'b' },
+          theme: { primary: true, shift: true, alt: false, key: 'l' },
+          commandMenu: { primary: true, shift: false, alt: false, key: 'k' },
+        },
+      });
+      expect(noModifier.statusCode).toBe(400);
+      expect(noModifier.json().message).toContain('Ctrl/Cmd or Alt');
+
+      const duplicate = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/shortcuts',
+        payload: {
+          sidebar: { primary: true, shift: false, alt: false, key: 'k' },
+          theme: { primary: true, shift: true, alt: false, key: 'l' },
+          commandMenu: { primary: true, shift: false, alt: false, key: 'k' },
+        },
+      });
+      expect(duplicate.statusCode).toBe(400);
+      expect(duplicate.json().message).toContain('unique');
+
+      const invalidKey = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/shortcuts',
+        payload: {
+          sidebar: { primary: true, shift: false, alt: false, key: 'Escape' },
+          theme: { primary: true, shift: true, alt: false, key: 'l' },
+          commandMenu: { primary: true, shift: false, alt: false, key: 'k' },
+        },
+      });
+      expect(invalidKey.statusCode).toBe(400);
+
+      const saved = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/shortcuts',
+        payload: {
+          sidebar: { primary: true, shift: false, alt: true, key: 's' },
+          theme: { primary: true, shift: false, alt: false, key: 'd' },
+          commandMenu: { primary: true, shift: false, alt: false, key: 'p' },
+        },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json()).toMatchObject({
+        sidebar: { primary: true, shift: false, alt: true, key: 's' },
+        theme: { primary: true, shift: false, alt: false, key: 'd' },
+        commandMenu: { primary: true, shift: false, alt: false, key: 'p' },
+      });
+      expect(typeof saved.json().updatedAt).toBe('string');
+
+      await app.close();
+      app = await buildApp({ dbPath, logger: false });
+      const persisted = await app.inject({
+        method: 'GET',
+        url: '/api/settings/shortcuts',
+      });
+      expect(persisted.statusCode).toBe(200);
+      expect(persisted.json()).toMatchObject({
+        sidebar: { primary: true, shift: false, alt: true, key: 's' },
+        theme: { primary: true, shift: false, alt: false, key: 'd' },
+        commandMenu: { primary: true, shift: false, alt: false, key: 'p' },
+      });
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+function makeReleaseZip(version: string): Buffer {
+  const files: Record<string, string> = {
+    'package.json': JSON.stringify({ name: 'supertools', version }),
+    'package-lock.json': JSON.stringify({ lockfileVersion: 3 }),
+    'apps/server/package.json': JSON.stringify({
+      name: '@supertools/server',
+      version,
+    }),
+    'apps/server/src/server.ts': '// server entry',
+    'apps/server/src/update/restart-helper.mjs': '// helper',
+    'apps/web/package.json': JSON.stringify({
+      name: '@supertools/web',
+      version,
+    }),
+    'apps/web/dist/index.html': '<!doctype html><div id="root"></div>',
+    'packages/shared/package.json': JSON.stringify({
+      name: '@supertools/shared',
+      version,
+    }),
+    'packages/shared/src/index.ts': 'export {};',
+  };
+  const entries: Record<string, Uint8Array> = {
+    [`supertools-${version}/`]: new Uint8Array(0),
+  };
+  for (const [name, content] of Object.entries(files)) {
+    entries[`supertools-${version}/${name}`] = strToU8(content);
+  }
+  return Buffer.from(zipSync(entries));
+}
+
+function makeUpdateFetch(
+  version: string,
+  archive: Buffer,
+  options: { wrongChecksum?: boolean; noRelease?: boolean } = {},
+) {
+  const assetName = `supertools-${version}.zip`;
+  const assetUrl = `https://downloads.test/${assetName}`;
+  const checksumUrl = `https://downloads.test/${assetName}.sha256`;
+  const checksum = options.wrongChecksum
+    ? '0'.repeat(64)
+    : createHash('sha256').update(archive).digest('hex');
+  const release = {
+    tag_name: `v${version}`,
+    name: `SuperTools v${version}`,
+    body: `Release notes for ${version}`,
+    html_url: `https://github.com/keithkeekw/SuperTools/releases/tag/v${version}`,
+    published_at: '2026-12-30T10:00:00Z',
+    draft: false,
+    prerelease: false,
+    assets: [
+      {
+        name: assetName,
+        size: archive.length,
+        browser_download_url: assetUrl,
+        digest: `sha256:${createHash('sha256').update(archive).digest('hex')}`,
+      },
+      {
+        name: `${assetName}.sha256`,
+        size: 80,
+        browser_download_url: checksumUrl,
+      },
+    ],
+  };
+  const calls: Record<string, number> = {};
+  const fetchImpl: typeof fetch = async (input) => {
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+    calls[url] = (calls[url] ?? 0) + 1;
+    if (options.noRelease) {
+      return new Response('not found', { status: 404 });
+    }
+    if (url.endsWith('/releases/latest')) {
+      return new Response(JSON.stringify(release), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (url === assetUrl) {
+      return new Response(archive, {
+        status: 200,
+        headers: { 'content-type': 'application/octet-stream' },
+      });
+    }
+    if (url === checksumUrl) {
+      return new Response(`${checksum}  ${assetName}\n`, {
+        status: 200,
+        headers: { 'content-type': 'text/plain' },
+      });
+    }
+    return new Response('not found', { status: 404 });
+  };
+  return { fetchImpl, calls };
+}
+
+describe('app updates', () => {
+  it('compares release versions and parses tags', () => {
+    expect(parseReleaseVersion('v0.2.0')).toBe('0.2.0');
+    expect(parseReleaseVersion('1.2.3-beta.1')).toBe('1.2.3-beta.1');
+    expect(parseReleaseVersion('not-a-version')).toBeNull();
+    expect(compareVersions('0.2.0', '0.1.9')).toBe(1);
+    expect(compareVersions('0.1.0', '0.1.0')).toBe(0);
+    expect(compareVersions('0.1.0-beta.1', '0.1.0')).toBe(-1);
+  });
+
+  it('checks GitHub Releases, returns release metadata, and caches checks', async () => {
+    const dir = makeTempDir();
+    const archive = makeReleaseZip('9.9.9');
+    const { fetchImpl, calls } = makeUpdateFetch('9.9.9', archive);
+    const app = await buildApp({
+      dbPath: join(dir, 'test.db'),
+      logger: false,
+      update: { fetchImpl },
+    });
+
+    try {
+      const first = await app.inject({
+        method: 'GET',
+        url: '/api/updates/check',
+      });
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toMatchObject({
+        currentVersion: APP_VERSION,
+        latestVersion: '9.9.9',
+        updateAvailable: true,
+        release: {
+          version: '9.9.9',
+          tag: 'v9.9.9',
+          notes: 'Release notes for 9.9.9',
+          assetName: 'supertools-9.9.9.zip',
+          assetSize: archive.length,
+        },
+        cached: false,
+      });
+      expect(typeof first.json().checkedAt).toBe('string');
+      const checkUrl = Object.keys(calls).find((url) =>
+        url.endsWith('/releases/latest'),
+      );
+      expect(checkUrl).toBeTruthy();
+      expect(calls[checkUrl ?? '']).toBe(1);
+
+      const second = await app.inject({
+        method: 'GET',
+        url: '/api/updates/check',
+      });
+      expect(second.statusCode).toBe(200);
+      expect(second.json().cached).toBe(true);
+      expect(calls[checkUrl ?? '']).toBe(1);
+
+      const forced = await app.inject({
+        method: 'GET',
+        url: '/api/updates/check?force=1',
+      });
+      expect(forced.statusCode).toBe(200);
+      expect(forced.json().cached).toBe(false);
+      expect(calls[checkUrl ?? '']).toBe(2);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('reports no releases without failing the check route', async () => {
+    const dir = makeTempDir();
+    const { fetchImpl } = makeUpdateFetch('9.9.9', makeReleaseZip('9.9.9'), {
+      noRelease: true,
+    });
+    const app = await buildApp({
+      dbPath: join(dir, 'test.db'),
+      logger: false,
+      update: { fetchImpl },
+    });
+
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/updates/check',
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        currentVersion: APP_VERSION,
+        latestVersion: null,
+        updateAvailable: false,
+        release: null,
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('stages, verifies, backs up, and schedules an update install', async () => {
+    const dir = makeTempDir();
+    const version = '9.9.9';
+    const archive = makeReleaseZip(version);
+    const { fetchImpl } = makeUpdateFetch(version, archive);
+    const restartCalls: {
+      pendingPath: string;
+      payload: PendingRestartPayload;
+    }[] = [];
+    const installedDirs: string[] = [];
+    const app = await buildApp({
+      dbPath: join(dir, 'test.db'),
+      logger: false,
+      update: {
+        fetchImpl,
+        installDependencies: async (stagingDir) => {
+          installedDirs.push(stagingDir);
+          writeFileSync(join(stagingDir, 'node_modules-marker'), 'ok');
+        },
+        restartApp: (pendingPath, payload) => {
+          restartCalls.push({ pendingPath, payload });
+        },
+      },
+    });
+
+    try {
+      await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: { title: 'Saved before update' },
+      });
+
+      const wrongVersion = await app.inject({
+        method: 'POST',
+        url: '/api/updates/install',
+        payload: { version: '8.0.0' },
+      });
+      expect(wrongVersion.statusCode).toBe(409);
+
+      const started = await app.inject({
+        method: 'POST',
+        url: '/api/updates/install',
+        payload: { version },
+      });
+      expect(started.statusCode).toBe(202);
+      expect(started.json()).toEqual({ started: true, version });
+
+      await waitFor(() => restartCalls.length === 1);
+      expect(installedDirs).toHaveLength(1);
+
+      const status = await app.inject({
+        method: 'GET',
+        url: '/api/updates/status',
+      });
+      expect(status.statusCode).toBe(200);
+      expect(status.json()).toMatchObject({
+        phase: 'restarting',
+        version,
+        error: null,
+      });
+      expect(status.json().backupFile).toMatch(
+        /^backups\/pre-update-9\.9\.9-.*\.db$/,
+      );
+
+      const concurrent = await app.inject({
+        method: 'POST',
+        url: '/api/updates/install',
+        payload: { version },
+      });
+      expect(concurrent.statusCode).toBe(409);
+
+      const restart = restartCalls[0];
+      expect(restart).toBeTruthy();
+      const pendingPath = restart?.pendingPath ?? '';
+      expect(existsSync(pendingPath)).toBe(true);
+      const pending = JSON.parse(
+        readFileSync(pendingPath, 'utf8'),
+      ) as PendingRestartPayload;
+      expect(pending).toMatchObject({
+        version,
+        activeDir: `versions/${version}`,
+        oldPid: process.pid,
+        previousVersion: APP_VERSION,
+      });
+      expect(pending.previousEntry).toMatch(
+        /apps[\\/]server[\\/]src[\\/]server\.ts$/,
+      );
+      expect(pending.backupPath).toBeTruthy();
+      expect(existsSync(pending.backupPath ?? '')).toBe(true);
+
+      const backupDb = new DatabaseSync(pending.backupPath ?? '', {
+        readOnly: true,
+      });
+      const backupTitles = backupDb
+        .prepare('SELECT title FROM todos WHERE title = ?')
+        .all('Saved before update') as { title: string }[];
+      expect(backupTitles).toHaveLength(1);
+      backupDb.close();
+
+      const installedDir = join(dir, 'updates', 'versions', version);
+      expect(existsSync(join(installedDir, 'node_modules-marker'))).toBe(true);
+      const installedServerPackage = JSON.parse(
+        readFileSync(
+          join(installedDir, 'apps', 'server', 'package.json'),
+          'utf8',
+        ),
+      ) as { version: string };
+      expect(installedServerPackage.version).toBe(version);
+      const installedRootPackage = JSON.parse(
+        readFileSync(join(installedDir, 'package.json'), 'utf8'),
+      ) as { version: string };
+      expect(installedRootPackage.version).toBe(version);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('rejects an update package with a bad checksum without scheduling restart', async () => {
+    const dir = makeTempDir();
+    const version = '9.9.9';
+    const archive = makeReleaseZip(version);
+    const { fetchImpl } = makeUpdateFetch(version, archive, {
+      wrongChecksum: true,
+    });
+    let installCalled = false;
+    let restartCalled = false;
+    const app = await buildApp({
+      dbPath: join(dir, 'test.db'),
+      logger: false,
+      update: {
+        fetchImpl,
+        installDependencies: async () => {
+          installCalled = true;
+        },
+        restartApp: () => {
+          restartCalled = true;
+        },
+      },
+    });
+
+    try {
+      const started = await app.inject({
+        method: 'POST',
+        url: '/api/updates/install',
+        payload: { version },
+      });
+      expect(started.statusCode).toBe(202);
+      await waitFor(async () => {
+        const status = await app.inject({
+          method: 'GET',
+          url: '/api/updates/status',
+        });
+        return status.json().phase === 'error';
+      });
+      const status = await app.inject({
+        method: 'GET',
+        url: '/api/updates/status',
+      });
+      expect(status.json().error).toContain('checksum');
+      expect(installCalled).toBe(false);
+      expect(restartCalled).toBe(false);
+      expect(
+        existsSync(join(dir, 'updates', 'versions', version)),
+      ).toBe(false);
+      expect(existsSync(join(dir, 'updates', 'pending.json'))).toBe(false);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('rejects unsafe archive paths and mismatched package versions', () => {
+    const dir = makeTempDir();
+    const traversalZip = Buffer.from(
+      zipSync({
+        'supertools-9.9.9/../escape.txt': strToU8('nope'),
+      }),
+    );
+    expect(() =>
+      extractReleaseZip(traversalZip, '9.9.9', join(dir, 'staging-one')),
+    ).toThrow(UpdateError);
+
+    const mismatchZip = makeReleaseZip('9.9.9');
+    expect(() =>
+      extractReleaseZip(mismatchZip, '8.8.8', join(dir, 'staging-two')),
+    ).toThrow(/version does not match/);
+  });
+});
+
+describe('backup and restore', () => {
+  it('downloads a consistent SQLite backup of the current database', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: { title: 'Backup task' },
+      });
+      expect(created.statusCode).toBe(201);
+
+      const download = await app.inject({
+        method: 'GET',
+        url: '/api/settings/backup',
+      });
+      expect(download.statusCode).toBe(200);
+      expect(download.headers['content-type']).toContain(
+        'application/vnd.sqlite3',
+      );
+      expect(download.headers['content-disposition']).toMatch(
+        /attachment; filename="supertools-backup-.*\.db"/,
+      );
+      expect(download.rawPayload.subarray(0, 16).toString('utf8')).toBe(
+        'SQLite format 3\u0000',
+      );
+
+      const backupPath = join(dir, 'downloaded-backup.db');
+      writeFileSync(backupPath, download.rawPayload);
+      const backupDb = new DatabaseSync(backupPath, { readOnly: true });
+      const todo = backupDb
+        .prepare('SELECT title FROM todos WHERE title = ?')
+        .get('Backup task') as { title: string } | undefined;
+      expect(todo?.title).toBe('Backup task');
+      const migrations = backupDb
+        .prepare('SELECT name FROM schema_migrations')
+        .all() as { name: string }[];
+      expect(migrations.map((row) => row.name)).toContain('0018_ems_ask.sql');
+      backupDb.close();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('restores a backup, creates a safety backup, and keeps the server usable', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    const app = await buildApp({ dbPath, logger: false });
+
+    try {
+      await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: { title: 'Before Restore' },
+      });
+      const backup = await app.inject({
+        method: 'GET',
+        url: '/api/settings/backup',
+      });
+      expect(backup.statusCode).toBe(200);
+
+      await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: { title: 'After Backup' },
+      });
+      const beforeRestore = await app.inject({
+        method: 'GET',
+        url: '/api/tools/todos',
+      });
+      expect(
+        beforeRestore.json().map((todo: { title: string }) => todo.title),
+      ).toEqual(expect.arrayContaining(['Before Restore', 'After Backup']));
+
+      const restored = await app.inject({
+        method: 'POST',
+        url: '/api/settings/restore',
+        headers: { 'content-type': 'application/octet-stream' },
+        payload: backup.rawPayload,
+      });
+      expect(restored.statusCode).toBe(200);
+      const restoreBody = restored.json() as {
+        ok: boolean;
+        safetyBackup: string;
+        restoredAt: string;
+      };
+      expect(restoreBody.ok).toBe(true);
+      expect(restoreBody.safetyBackup).toMatch(
+        /^backups\/pre-restore-.*\.db$/,
+      );
+      expect(typeof restoreBody.restoredAt).toBe('string');
+
+      const safetyPath = join(dir, restoreBody.safetyBackup);
+      expect(existsSync(safetyPath)).toBe(true);
+      const safetyDb = new DatabaseSync(safetyPath, { readOnly: true });
+      const safetyTitles = safetyDb
+        .prepare('SELECT title FROM todos ORDER BY title')
+        .all() as { title: string }[];
+      expect(safetyTitles.map((row) => row.title)).toEqual(
+        expect.arrayContaining(['Before Restore', 'After Backup']),
+      );
+      safetyDb.close();
+
+      const afterRestore = await app.inject({
+        method: 'GET',
+        url: '/api/tools/todos',
+      });
+      const titlesAfterRestore = afterRestore
+        .json()
+        .map((todo: { title: string }) => todo.title);
+      expect(titlesAfterRestore).toContain('Before Restore');
+      expect(titlesAfterRestore).not.toContain('After Backup');
+
+      const newTodo = await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: { title: 'After Restore' },
+      });
+      expect(newTodo.statusCode).toBe(201);
+      const finalList = await app.inject({
+        method: 'GET',
+        url: '/api/tools/todos',
+      });
+      expect(
+        finalList.json().map((todo: { title: string }) => todo.title),
+      ).toEqual(expect.arrayContaining(['Before Restore', 'After Restore']));
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('rejects invalid restore files without changing the current database', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({
+      dbPath: join(dir, 'test.db'),
+      logger: false,
+    });
+
+    try {
+      await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: { title: 'Keep Me' },
+      });
+
+      const notSqlite = await app.inject({
+        method: 'POST',
+        url: '/api/settings/restore',
+        headers: { 'content-type': 'application/octet-stream' },
+        payload: Buffer.from('not a sqlite backup'),
+      });
+      expect(notSqlite.statusCode).toBe(400);
+      expect(notSqlite.json().message).toContain('valid SuperTools SQLite');
+
+      const plainPath = join(dir, 'plain.db');
+      const plainDb = new DatabaseSync(plainPath);
+      plainDb.exec('CREATE TABLE unrelated (id INTEGER PRIMARY KEY)');
+      plainDb.close();
+      const unrelated = await app.inject({
+        method: 'POST',
+        url: '/api/settings/restore',
+        headers: { 'content-type': 'application/octet-stream' },
+        payload: readFileSync(plainPath),
+      });
+      expect(unrelated.statusCode).toBe(400);
+      expect(unrelated.json().message).toContain('not a valid SuperTools backup');
+
+      const empty = await app.inject({
+        method: 'POST',
+        url: '/api/settings/restore',
+        headers: { 'content-type': 'application/octet-stream' },
+        payload: Buffer.alloc(0),
+      });
+      expect(empty.statusCode).toBe(400);
+
+      const list = await app.inject({ method: 'GET', url: '/api/tools/todos' });
+      expect(list.json().map((todo: { title: string }) => todo.title)).toEqual([
+        'Keep Me',
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('admin password settings', () => {
+  const strongPassword = 'NewPassword1!';
+
+  it('verifies the default credentials and rejects invalid ones', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const defaultLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify',
+      payload: { username: 'admin', password: 'supertools@2810' },
+    });
+    expect(defaultLogin.statusCode).toBe(200);
+    expect(defaultLogin.json()).toEqual({ ok: true });
+
+    const wrongPassword = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify',
+      payload: { username: 'admin', password: 'wrong-password' },
+    });
+    expect(wrongPassword.statusCode).toBe(401);
+    expect(wrongPassword.json()).toMatchObject({ message: 'Invalid username or password.' });
+
+    const wrongUsername = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify',
+      payload: { username: 'not-admin', password: 'supertools@2810' },
+    });
+    expect(wrongUsername.statusCode).toBe(401);
+
+    await app.close();
+  });
+
+  it('enforces password rules, verifies the current password, and persists the change', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    let app = await buildApp({ dbPath, logger: false });
+
+    const invalidPasswords = [
+      { password: 'Abcdefg1!', message: 'Password must be at least 12 characters long.' },
+      { password: '123456789012!', message: 'Password must include at least one letter.' },
+      { password: 'abcdefghijkl!', message: 'Password must include at least one number.' },
+      { password: 'abcdefghijk1', message: 'Password must include at least one special character.' },
+    ];
+
+    for (const { password, message } of invalidPasswords) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/settings/password',
+        payload: { currentPassword: 'supertools@2810', newPassword: password },
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ message });
+    }
+
+    const wrongCurrent = await app.inject({
+      method: 'POST',
+      url: '/api/settings/password',
+      payload: { currentPassword: 'not-the-password', newPassword: strongPassword },
+    });
+    expect(wrongCurrent.statusCode).toBe(401);
+    expect(wrongCurrent.json()).toMatchObject({ message: 'Current password is incorrect.' });
+
+    const changed = await app.inject({
+      method: 'POST',
+      url: '/api/settings/password',
+      payload: { currentPassword: 'supertools@2810', newPassword: strongPassword },
+    });
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json()).toEqual({ ok: true });
+
+    const oldPassword = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify',
+      payload: { username: 'admin', password: 'supertools@2810' },
+    });
+    expect(oldPassword.statusCode).toBe(401);
+
+    const newPassword = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify',
+      payload: { username: 'admin', password: strongPassword },
+    });
+    expect(newPassword.statusCode).toBe(200);
+
+    const stored = app.db
+      .prepare('SELECT password_hash, password_salt FROM admin_credentials WHERE id = 1')
+      .get() as { password_hash: string; password_salt: string };
+    expect(stored.password_hash).not.toBe(strongPassword);
+    expect(stored.password_hash).not.toContain(strongPassword);
+    expect(stored.password_salt).toBeTruthy();
+
+    await app.close();
+
+    app = await buildApp({ dbPath, logger: false });
+    const persistedOld = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify',
+      payload: { username: 'admin', password: 'supertools@2810' },
+    });
+    expect(persistedOld.statusCode).toBe(401);
+
+    const persistedNew = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify',
+      payload: { username: 'admin', password: strongPassword },
+    });
+    expect(persistedNew.statusCode).toBe(200);
+
+    await app.close();
+  });
+});
+
+describe('app visibility settings', () => {
+  const demoTool: ToolModule = {
+    id: 'demo',
+    name: 'Demo',
+    description: 'Demo tool for settings tests',
+    register() {},
+  };
+
+  it('defaults apps to enabled, persists toggles, and validates updates', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    (tools as ToolModule[]).push(demoTool);
+
+    try {
+      let app = await buildApp({ dbPath, logger: false });
+
+      const initial = await app.inject({ method: 'GET', url: '/api/settings/apps' });
+      expect(initial.statusCode).toBe(200);
+      expect(initial.json()).toEqual({
+        apps: [
+          { id: 'todos', enabled: true },
+          { id: 'notes', enabled: true },
+          { id: 'ems', enabled: true },
+          { id: 'bookmarks', enabled: true },
+          { id: 'demo', enabled: true },
+        ],
+      });
+
+      const disabled = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/apps/demo',
+        payload: { enabled: false },
+      });
+      expect(disabled.statusCode).toBe(200);
+      expect(disabled.json()).toEqual({ id: 'demo', enabled: false });
+
+      const afterToggle = await app.inject({ method: 'GET', url: '/api/settings/apps' });
+      expect(afterToggle.json()).toEqual({
+        apps: [
+          { id: 'todos', enabled: true },
+          { id: 'notes', enabled: true },
+          { id: 'ems', enabled: true },
+          { id: 'bookmarks', enabled: true },
+          { id: 'demo', enabled: false },
+        ],
+      });
+
+      const invalidBody = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/apps/demo',
+        payload: { enabled: 'no' },
+      });
+      expect(invalidBody.statusCode).toBe(400);
+
+      const unknownTool = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/apps/missing',
+        payload: { enabled: false },
+      });
+      expect(unknownTool.statusCode).toBe(404);
+
+      await app.close();
+
+      app = await buildApp({ dbPath, logger: false });
+      const persisted = await app.inject({ method: 'GET', url: '/api/settings/apps' });
+      expect(persisted.json()).toEqual({
+        apps: [
+          { id: 'todos', enabled: true },
+          { id: 'notes', enabled: true },
+          { id: 'ems', enabled: true },
+          { id: 'bookmarks', enabled: true },
+          { id: 'demo', enabled: false },
+        ],
+      });
+
+      const reenabled = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/apps/demo',
+        payload: { enabled: true },
+      });
+      expect(reenabled.json()).toEqual({ id: 'demo', enabled: true });
+
+      const reordered = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/apps/order',
+        payload: { ids: ['demo', 'ems', 'todos', 'notes', 'bookmarks'] },
+      });
+      expect(reordered.statusCode).toBe(200);
+      expect(reordered.json().apps.map((item: { id: string }) => item.id)).toEqual([
+        'demo',
+        'ems',
+        'todos',
+        'notes',
+        'bookmarks',
+      ]);
+
+      const afterReorder = await app.inject({ method: 'GET', url: '/api/settings/apps' });
+      expect(afterReorder.json().apps.map((item: { id: string }) => item.id)).toEqual([
+        'demo',
+        'ems',
+        'todos',
+        'notes',
+        'bookmarks',
+      ]);
+
+      const invalidOrder = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/apps/order',
+        payload: { ids: ['todos', 'todos', 'notes', 'ems', 'bookmarks'] },
+      });
+      expect(invalidOrder.statusCode).toBe(400);
+
+      const incompleteOrder = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/apps/order',
+        payload: { ids: ['todos'] },
+      });
+      expect(incompleteOrder.statusCode).toBe(400);
+
+      const unknownOrder = await app.inject({
+        method: 'PUT',
+        url: '/api/settings/apps/order',
+        payload: { ids: ['todos', 'notes', 'ems', 'bookmarks', 'missing'] },
+      });
+      expect(unknownOrder.statusCode).toBe(400);
+
+      await app.close();
+
+      app = await buildApp({ dbPath, logger: false });
+      const persistedOrder = await app.inject({ method: 'GET', url: '/api/settings/apps' });
+      expect(persistedOrder.json().apps.map((item: { id: string }) => item.id)).toEqual([
+        'demo',
+        'ems',
+        'todos',
+        'notes',
+        'bookmarks',
+      ]);
+
+      await app.close();
+    } finally {
+      (tools as ToolModule[]).pop();
+    }
+  });
+});
+
+describe('todos tool', () => {
+  it('creates tasks with defaults and all optional fields', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const minimal = await app.inject({
+      method: 'POST',
+      url: '/api/tools/todos',
+      payload: { title: '  Write milestone notes  ' },
+    });
+    expect(minimal.statusCode).toBe(201);
+    expect(minimal.json()).toMatchObject({
+      title: 'Write milestone notes',
+      notes: null,
+      todoDate: null,
+      dueDate: null,
+      priority: 'medium',
+      status: 'active',
+      progress: 'open',
+      tags: [],
+      completedAt: null,
+    });
+
+    const full = await app.inject({
+      method: 'POST',
+      url: '/api/tools/todos',
+      payload: {
+        title: 'Ship Todos',
+        notes: 'Check the table and board views.',
+        todoDate: '2026-12-30',
+        dueDate: '2027-01-02',
+        priority: 'high',
+        progress: 'in_progress',
+        tags: ['Work', 'work', ' Release '],
+      },
+    });
+    expect(full.statusCode).toBe(201);
+    expect(full.json()).toMatchObject({
+      title: 'Ship Todos',
+      notes: 'Check the table and board views.',
+      todoDate: '2026-12-30',
+      dueDate: '2027-01-02',
+      priority: 'high',
+      status: 'active',
+      progress: 'in_progress',
+      tags: ['Work', 'Release'],
+    });
+
+    const list = await app.inject({ method: 'GET', url: '/api/tools/todos' });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toHaveLength(2);
+    expect(list.json()[0]).toMatchObject({ title: 'Write milestone notes', position: 1 });
+    expect(list.json()[1]).toMatchObject({ title: 'Ship Todos', position: 2 });
+
+    await app.close();
+  });
+
+  it('validates create and update inputs', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const invalidCases = [
+      { payload: {}, message: 'Task title is required.' },
+      { payload: { title: '   ' }, message: 'Task title is required.' },
+      { payload: { title: 'x'.repeat(201) }, message: 'Task title must be 200 characters or fewer.' },
+      { payload: { title: 'Task', notes: 'x'.repeat(5001) }, message: 'Notes must be 5,000 characters or fewer.' },
+      { payload: { title: 'Task', todoDate: '2026-02-30' }, message: 'Todo date must be a valid date (YYYY-MM-DD).' },
+      { payload: { title: 'Task', dueDate: 'tomorrow' }, message: 'Due date must be a valid date (YYYY-MM-DD).' },
+      {
+        payload: { title: 'Task', todoDate: '2027-01-05', dueDate: '2027-01-01' },
+        message: 'Todo date cannot be later than due date.',
+      },
+      { payload: { title: 'Task', priority: 'urgent' }, message: 'Priority must be high, medium, or low.' },
+      {
+        payload: { title: 'Task', progress: 'blocked' },
+        message: 'Progress must be Open, In Progress, Pending, or On-Hold.',
+      },
+      { payload: { title: 'Task', tags: ['x'.repeat(33)] }, message: 'Tags must be 32 characters or fewer.' },
+      { payload: { title: 'Task', tags: Array.from({ length: 21 }, (_, i) => `t${i}`) }, message: 'A task can have at most 20 tags.' },
+    ];
+
+    for (const { payload, message } of invalidCases) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ message });
+    }
+
+    const missing = await app.inject({
+      method: 'PATCH',
+      url: '/api/tools/todos/missing',
+      payload: { status: 'done' },
+    });
+    expect(missing.statusCode).toBe(404);
+
+    const deleteMissing = await app.inject({
+      method: 'DELETE',
+      url: '/api/tools/todos/missing',
+    });
+    expect(deleteMissing.statusCode).toBe(404);
+
+    await app.close();
+  });
+
+  it('edits tasks, toggles status, replaces tags, and deletes tasks', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/tools/todos',
+      payload: { title: 'Draft task', tags: ['Old'] },
+    });
+    const id = created.json().id as string;
+
+    const edited = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/todos/${id}`,
+      payload: {
+        title: 'Updated task',
+        notes: 'Updated notes',
+        dueDate: '2027-02-01',
+        priority: 'low',
+        progress: 'pending',
+        tags: ['New', 'Second'],
+      },
+    });
+    expect(edited.statusCode).toBe(200);
+    expect(edited.json()).toMatchObject({
+      title: 'Updated task',
+      notes: 'Updated notes',
+      dueDate: '2027-02-01',
+      priority: 'low',
+      status: 'active',
+      progress: 'pending',
+      tags: ['New', 'Second'],
+    });
+
+    const done = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/todos/${id}`,
+      payload: { status: 'done' },
+    });
+    expect(done.json()).toMatchObject({ status: 'done' });
+    expect(done.json().completedAt).toBeTruthy();
+
+    const active = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/todos/${id}`,
+      payload: { status: 'active', dueDate: null },
+    });
+    expect(active.json()).toMatchObject({ status: 'active', dueDate: null, completedAt: null });
+
+    const removed = await app.inject({ method: 'DELETE', url: `/api/tools/todos/${id}` });
+    expect(removed.statusCode).toBe(204);
+
+    const list = await app.inject({ method: 'GET', url: '/api/tools/todos' });
+    expect(list.json()).toEqual([]);
+
+    const orphanedTags = app.db
+      .prepare('SELECT COUNT(*) AS count FROM todo_tags WHERE todo_id = ?')
+      .get(id) as { count: number };
+    expect(orphanedTags.count).toBe(0);
+
+    await app.close();
+  });
+
+  it('persists manual reorder across app restarts and rejects stale input', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    let app = await buildApp({ dbPath, logger: false });
+
+    const first = await app.inject({ method: 'POST', url: '/api/tools/todos', payload: { title: 'First' } });
+    const second = await app.inject({ method: 'POST', url: '/api/tools/todos', payload: { title: 'Second' } });
+    const third = await app.inject({ method: 'POST', url: '/api/tools/todos', payload: { title: 'Third' } });
+    const ids = [first.json().id, second.json().id, third.json().id] as string[];
+
+    const reordered = await app.inject({
+      method: 'PUT',
+      url: '/api/tools/todos/reorder',
+      payload: { ids: [ids[2], ids[0], ids[1]] },
+    });
+    expect(reordered.statusCode).toBe(200);
+    expect(reordered.json().map((todo: { title: string }) => todo.title)).toEqual([
+      'Third',
+      'First',
+      'Second',
+    ]);
+
+    const duplicate = await app.inject({
+      method: 'PUT',
+      url: '/api/tools/todos/reorder',
+      payload: { ids: [ids[0], ids[0], ids[1]] },
+    });
+    expect(duplicate.statusCode).toBe(400);
+
+    const stale = await app.inject({
+      method: 'PUT',
+      url: '/api/tools/todos/reorder',
+      payload: { ids: [ids[0], ids[1]] },
+    });
+    expect(stale.statusCode).toBe(409);
+
+    await app.close();
+
+    app = await buildApp({ dbPath, logger: false });
+    const persisted = await app.inject({ method: 'GET', url: '/api/tools/todos' });
+    expect(persisted.json().map((todo: { title: string }) => todo.title)).toEqual([
+      'Third',
+      'First',
+      'Second',
+    ]);
+
+    await app.close();
+  });
+
+  it('stores, downloads, updates, validates, and cascade-deletes attachments', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/tools/todos',
+      payload: {
+        title: 'Task with attachment',
+        attachments: [
+          {
+            name: 'notes.txt',
+            mimeType: 'text/plain',
+            dataBase64: Buffer.from('hello attachment').toString('base64'),
+          },
+        ],
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    const todo = created.json();
+    expect(todo.attachments).toHaveLength(1);
+    expect(todo.attachments[0]).toMatchObject({
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      size: 16,
+    });
+    const firstAttachmentId = todo.attachments[0].id as string;
+
+    const downloaded = await app.inject({
+      method: 'GET',
+      url: `/api/tools/todos/${todo.id}/attachments/${firstAttachmentId}`,
+    });
+    expect(downloaded.statusCode).toBe(200);
+    expect(downloaded.headers['content-type']).toContain('text/plain');
+    expect(downloaded.headers['content-disposition']).toContain('notes.txt');
+    expect(downloaded.body).toBe('hello attachment');
+
+    const updated = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/todos/${todo.id}`,
+      payload: {
+        removeAttachmentIds: [firstAttachmentId],
+        attachments: [
+          {
+            name: 'image.bin',
+            mimeType: 'application/octet-stream',
+            dataBase64: Buffer.from([1, 2, 3, 4]).toString('base64'),
+          },
+        ],
+      },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json().attachments).toHaveLength(1);
+    expect(updated.json().attachments[0]).toMatchObject({
+      name: 'image.bin',
+      size: 4,
+    });
+
+    const oldAttachment = await app.inject({
+      method: 'GET',
+      url: `/api/tools/todos/${todo.id}/attachments/${firstAttachmentId}`,
+    });
+    expect(oldAttachment.statusCode).toBe(404);
+
+    const missingAttachment = await app.inject({
+      method: 'GET',
+      url: `/api/tools/todos/${todo.id}/attachments/missing`,
+    });
+    expect(missingAttachment.statusCode).toBe(404);
+
+    const emptyAttachment = await app.inject({
+      method: 'POST',
+      url: '/api/tools/todos',
+      payload: {
+        title: 'Bad attachment',
+        attachments: [{ name: 'empty.txt', mimeType: 'text/plain', dataBase64: '' }],
+      },
+    });
+    expect(emptyAttachment.statusCode).toBe(400);
+    expect(emptyAttachment.json()).toMatchObject({ message: 'Attachment file is empty.' });
+
+    const tooMany = await app.inject({
+      method: 'POST',
+      url: '/api/tools/todos',
+      payload: {
+        title: 'Too many attachments',
+        attachments: Array.from({ length: 6 }, (_, index) => ({
+          name: `file-${index}.txt`,
+          mimeType: 'text/plain',
+          dataBase64: Buffer.from('x').toString('base64'),
+        })),
+      },
+    });
+    expect(tooMany.statusCode).toBe(400);
+    expect(tooMany.json()).toMatchObject({ message: 'A task can have at most 5 attachments.' });
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/todos/${todo.id}`,
+    });
+    expect(removed.statusCode).toBe(204);
+    const attachmentRows = app.db
+      .prepare('SELECT COUNT(*) AS count FROM todo_attachments WHERE todo_id = ?')
+      .get(todo.id) as { count: number };
+    expect(attachmentRows.count).toBe(0);
+
+    await app.close();
+  });
+});
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+describe('notes tool', () => {
+  it('creates notes with defaults and updates title, content, and tags', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/tools/notes',
+      payload: {},
+    });
+    expect(created.statusCode).toBe(201);
+    const note = created.json();
+    expect(note).toMatchObject({
+      title: '',
+      content: '',
+      tags: [],
+      pinned: false,
+    });
+    expect(note.createdAt).toBeTruthy();
+    expect(note.updatedAt).toBeTruthy();
+
+    await wait(5);
+    const updated = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/notes/${note.id}`,
+      payload: {
+        title: 'Release Notes',
+        content: '# Release\n\n- Item one\n- Item two',
+        tags: ['Work', 'work', ' Ideas '],
+      },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json()).toMatchObject({
+      id: note.id,
+      title: 'Release Notes',
+      content: '# Release\n\n- Item one\n- Item two',
+      tags: ['Work', 'Ideas'],
+      pinned: false,
+    });
+    expect(updated.json().updatedAt > note.updatedAt).toBe(true);
+
+    const list = await app.inject({ method: 'GET', url: '/api/tools/notes' });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toHaveLength(1);
+    expect(list.json()[0]).toMatchObject({ title: 'Release Notes', tags: ['Work', 'Ideas'] });
+
+    await app.close();
+  });
+
+  it('validates note input and returns 404 for missing notes', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const invalidCases = [
+      { payload: { title: 42 }, message: 'Note title must be text.' },
+      { payload: { title: 'x'.repeat(201) }, message: 'Note title must be 200 characters or fewer.' },
+      { payload: { content: 42 }, message: 'Note content must be text.' },
+      {
+        payload: { content: 'x'.repeat(200001) },
+        message: 'Note content must be 200,000 characters or fewer.',
+      },
+      { payload: { pinned: 'yes' }, message: 'Pinned must be true or false.' },
+      { payload: { tags: 'Work' }, message: 'Tags must be a list of text values.' },
+      { payload: { tags: ['x'.repeat(33)] }, message: 'Tags must be 32 characters or fewer.' },
+      {
+        payload: { tags: Array.from({ length: 21 }, (_, index) => `tag-${index}`) },
+        message: 'A note can have at most 20 tags.',
+      },
+    ];
+
+    for (const { payload, message } of invalidCases) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/tools/notes',
+        payload,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ message });
+    }
+
+    const missingUpdate = await app.inject({
+      method: 'PATCH',
+      url: '/api/tools/notes/missing',
+      payload: { title: 'Nope' },
+    });
+    expect(missingUpdate.statusCode).toBe(404);
+    expect(missingUpdate.json()).toMatchObject({ message: 'Note not found.' });
+
+    const missingDelete = await app.inject({
+      method: 'DELETE',
+      url: '/api/tools/notes/missing',
+    });
+    expect(missingDelete.statusCode).toBe(404);
+    expect(missingDelete.json()).toMatchObject({ message: 'Note not found.' });
+
+    await app.close();
+  });
+
+  it('orders pinned notes first, keeps updated_at on pin-only updates, and persists across restarts', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    let app = await buildApp({ dbPath, logger: false });
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/tools/notes',
+      payload: { title: 'First', tags: ['Old'] },
+    });
+    await wait(5);
+    await app.inject({
+      method: 'POST',
+      url: '/api/tools/notes',
+      payload: { title: 'Second' },
+    });
+    await wait(5);
+    const third = await app.inject({
+      method: 'POST',
+      url: '/api/tools/notes',
+      payload: { title: 'Third', tags: ['Keep', 'Drop'] },
+    });
+
+    const firstNote = first.json();
+    const thirdNote = third.json();
+
+    const initial = await app.inject({ method: 'GET', url: '/api/tools/notes' });
+    expect(initial.json().map((note: { title: string }) => note.title)).toEqual([
+      'Third',
+      'Second',
+      'First',
+    ]);
+
+    const pinnedFirst = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/notes/${firstNote.id}`,
+      payload: { pinned: true },
+    });
+    expect(pinnedFirst.statusCode).toBe(200);
+    expect(pinnedFirst.json().pinned).toBe(true);
+    expect(pinnedFirst.json().updatedAt).toBe(firstNote.updatedAt);
+
+    const pinnedThird = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/notes/${thirdNote.id}`,
+      payload: { pinned: true },
+    });
+    expect(pinnedThird.json().updatedAt).toBe(thirdNote.updatedAt);
+
+    const afterPin = await app.inject({ method: 'GET', url: '/api/tools/notes' });
+    expect(afterPin.json().map((note: { title: string }) => note.title)).toEqual([
+      'Third',
+      'First',
+      'Second',
+    ]);
+
+    const replacedTags = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/notes/${firstNote.id}`,
+      payload: { tags: ['New'] },
+    });
+    expect(replacedTags.json().tags).toEqual(['New']);
+
+    await app.close();
+
+    app = await buildApp({ dbPath, logger: false });
+    const persisted = await app.inject({ method: 'GET', url: '/api/tools/notes' });
+    expect(persisted.json().map((note: { title: string }) => note.title)).toEqual([
+      'First',
+      'Third',
+      'Second',
+    ]);
+    const persistedFirst = persisted.json().find(
+      (note: { id: string }) => note.id === firstNote.id,
+    );
+    expect(persistedFirst).toMatchObject({ pinned: true, tags: ['New'] });
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/notes/${thirdNote.id}`,
+    });
+    expect(removed.statusCode).toBe(204);
+    const remainingTags = app.db
+      .prepare('SELECT COUNT(*) AS count FROM note_tags WHERE note_id = ?')
+      .get(thirdNote.id) as { count: number };
+    expect(remainingTags.count).toBe(0);
+
+    const afterDelete = await app.inject({ method: 'GET', url: '/api/tools/notes' });
+    expect(afterDelete.json().map((note: { title: string }) => note.title)).toEqual([
+      'First',
+      'Second',
+    ]);
+
+    await app.close();
+  });
+});
+
+describe('ems tool', () => {
+  async function createDepartment(
+    app: Awaited<ReturnType<typeof buildApp>>,
+    name: string,
+  ): Promise<{ id: string; name: string; teams: { id: string; name: string }[] }> {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/departments',
+      payload: { name },
+    });
+    expect(response.statusCode).toBe(201);
+    return response.json();
+  }
+
+  async function createTeam(
+    app: Awaited<ReturnType<typeof buildApp>>,
+    departmentId: string,
+    name: string,
+  ): Promise<{ id: string; departmentId: string; name: string }> {
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/tools/ems/departments/${departmentId}/teams`,
+      payload: { name },
+    });
+    expect(response.statusCode).toBe(201);
+    return response.json();
+  }
+
+  it('manages departments and teams with uniqueness and delete constraints', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const empty = await app.inject({ method: 'GET', url: '/api/tools/ems/departments' });
+    expect(empty.statusCode).toBe(200);
+    expect(empty.json()).toEqual([]);
+
+    const department = await createDepartment(app, ' Engineering ');
+    expect(department.name).toBe('Engineering');
+    expect(department.teams).toEqual([]);
+
+    const duplicateDepartment = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/departments',
+      payload: { name: 'engineering' },
+    });
+    expect(duplicateDepartment.statusCode).toBe(409);
+    expect(duplicateDepartment.json()).toMatchObject({ message: 'Department already exists.' });
+
+    const missingDepartmentName = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/departments',
+      payload: { name: '   ' },
+    });
+    expect(missingDepartmentName.statusCode).toBe(400);
+    expect(missingDepartmentName.json()).toMatchObject({ message: 'Department name is required.' });
+
+    const team = await createTeam(app, department.id, ' Platform ');
+    expect(team).toMatchObject({ departmentId: department.id, name: 'Platform' });
+
+    const duplicateTeam = await app.inject({
+      method: 'POST',
+      url: `/api/tools/ems/departments/${department.id}/teams`,
+      payload: { name: 'platform' },
+    });
+    expect(duplicateTeam.statusCode).toBe(409);
+    expect(duplicateTeam.json()).toMatchObject({
+      message: 'Team already exists in this department.',
+    });
+
+    const missingTeamName = await app.inject({
+      method: 'POST',
+      url: `/api/tools/ems/departments/${department.id}/teams`,
+      payload: {},
+    });
+    expect(missingTeamName.statusCode).toBe(400);
+    expect(missingTeamName.json()).toMatchObject({ message: 'Team name is required.' });
+
+    const missingDepartment = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/departments/missing/teams',
+      payload: { name: 'Team' },
+    });
+    expect(missingDepartment.statusCode).toBe(404);
+    expect(missingDepartment.json()).toMatchObject({ message: 'Department not found.' });
+
+    const renamedDepartment = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/ems/departments/${department.id}`,
+      payload: { name: 'Product' },
+    });
+    expect(renamedDepartment.statusCode).toBe(200);
+    expect(renamedDepartment.json()).toMatchObject({ name: 'Product' });
+    expect(renamedDepartment.json().teams[0]).toMatchObject({ name: 'Platform' });
+
+    const renamedTeam = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/ems/teams/${team.id}`,
+      payload: { name: 'Platform Core' },
+    });
+    expect(renamedTeam.statusCode).toBe(200);
+    expect(renamedTeam.json()).toMatchObject({ name: 'Platform Core' });
+
+    const blockedDepartmentDelete = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/ems/departments/${department.id}`,
+    });
+    expect(blockedDepartmentDelete.statusCode).toBe(409);
+    expect(blockedDepartmentDelete.json()).toMatchObject({
+      message: 'Cannot delete this department while it has teams or employees.',
+    });
+
+    const removedTeam = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/ems/teams/${team.id}`,
+    });
+    expect(removedTeam.statusCode).toBe(204);
+
+    const removedDepartment = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/ems/departments/${department.id}`,
+    });
+    expect(removedDepartment.statusCode).toBe(204);
+
+    const after = await app.inject({ method: 'GET', url: '/api/tools/ems/departments' });
+    expect(after.json()).toEqual([]);
+
+    const missingPatch = await app.inject({
+      method: 'PATCH',
+      url: '/api/tools/ems/departments/missing',
+      payload: { name: 'Nope' },
+    });
+    expect(missingPatch.statusCode).toBe(404);
+
+    const missingTeamPatch = await app.inject({
+      method: 'PATCH',
+      url: '/api/tools/ems/teams/missing',
+      payload: { name: 'Nope' },
+    });
+    expect(missingTeamPatch.statusCode).toBe(404);
+
+    await app.close();
+  });
+
+  it('creates, edits, archives, restores, and deletes employees with validation', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    let app = await buildApp({ dbPath, logger: false });
+
+    const engineering = await createDepartment(app, 'Engineering');
+    const platform = await createTeam(app, engineering.id, 'Platform');
+    const sales = await createDepartment(app, 'Sales');
+    const field = await createTeam(app, sales.id, 'Field');
+
+    const minimal = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: {
+        fullLegalName: ' Alice Smith ',
+        employeeId: ' EMP-001 ',
+        email: 'alice@example.com',
+        departmentId: engineering.id,
+        dateJoined: '01/09/2024',
+      },
+    });
+    expect(minimal.statusCode).toBe(201);
+    const alice = minimal.json();
+    expect(alice).toMatchObject({
+      fullLegalName: 'Alice Smith',
+      alsoKnownAs: null,
+      employeeId: 'EMP-001',
+      email: 'alice@example.com',
+      departmentId: engineering.id,
+      departmentName: 'Engineering',
+      teamId: null,
+      teamName: null,
+      birthDate: null,
+      dateJoined: '2024-09-01',
+      status: 'hired',
+      archived: false,
+      archivedAt: null,
+    });
+
+    const full = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: {
+        fullLegalName: 'Bob Jones',
+        alsoKnownAs: 'Bobby',
+        employeeId: 'EMP-002',
+        email: 'bob@example.com',
+        departmentId: engineering.id,
+        teamId: platform.id,
+        birthDate: '29/02',
+        dateJoined: '15/03/2023',
+        status: 'terminated',
+      },
+    });
+    expect(full.statusCode).toBe(201);
+    const bob = full.json();
+    expect(bob).toMatchObject({
+      alsoKnownAs: 'Bobby',
+      teamId: platform.id,
+      teamName: 'Platform',
+      birthDate: '29/02',
+      dateJoined: '2023-03-15',
+      status: 'terminated',
+      archived: true,
+    });
+    expect(bob.archivedAt).toBeTruthy();
+
+    const duplicateActive = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: {
+        fullLegalName: 'Another Alice',
+        employeeId: ' emp-001 ',
+        email: 'alice2@example.com',
+        departmentId: engineering.id,
+        dateJoined: '01/09/2024',
+      },
+    });
+    expect(duplicateActive.statusCode).toBe(409);
+    expect(duplicateActive.json()).toMatchObject({ message: 'Employee ID already exists.' });
+
+    const duplicateArchived = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: {
+        fullLegalName: 'Another Bob',
+        employeeId: 'emp-002',
+        email: 'bob2@example.com',
+        departmentId: engineering.id,
+        dateJoined: '01/09/2024',
+      },
+    });
+    expect(duplicateArchived.statusCode).toBe(409);
+
+    const sharedEmail = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: {
+        fullLegalName: 'Carol White',
+        employeeId: 'EMP-003',
+        email: 'alice@example.com',
+        departmentId: sales.id,
+        teamId: field.id,
+        dateJoined: '02/02/2024',
+      },
+    });
+    expect(sharedEmail.statusCode).toBe(201);
+    const carol = sharedEmail.json();
+
+    const basePayload = {
+      fullLegalName: 'Test Person',
+      employeeId: 'EMP-900',
+      email: 'test@example.com',
+      departmentId: engineering.id,
+      dateJoined: '01/01/2025',
+    };
+    const invalidCases: { payload: Record<string, unknown>; message: string }[] = [
+      { payload: { ...basePayload, fullLegalName: '   ' }, message: 'Full legal name is required.' },
+      {
+        payload: { ...basePayload, fullLegalName: 'x'.repeat(201) },
+        message: 'Full legal name must be 200 characters or fewer.',
+      },
+      { payload: { ...basePayload, alsoKnownAs: 'x'.repeat(201) }, message: 'Also known as must be 200 characters or fewer.' },
+      { payload: { ...basePayload, employeeId: '' }, message: 'Employee ID is required.' },
+      {
+        payload: { ...basePayload, employeeId: 'x'.repeat(65) },
+        message: 'Employee ID must be 64 characters or fewer.',
+      },
+      { payload: { ...basePayload, email: 'not-an-email' }, message: 'Enter a valid email address.' },
+      { payload: { ...basePayload, email: '' }, message: 'Email address is required.' },
+      { payload: { ...basePayload, departmentId: '' }, message: 'Department is required.' },
+      { payload: { ...basePayload, departmentId: 'missing' }, message: 'Select a valid department.' },
+      {
+        payload: { ...basePayload, teamId: 'missing' },
+        message: 'Select a valid team.',
+      },
+      {
+        payload: { ...basePayload, teamId: field.id },
+        message: 'Selected team does not belong to the selected department.',
+      },
+      { payload: { ...basePayload, birthDate: '31/04' }, message: 'Birth date must be a valid DD/MM date.' },
+      { payload: { ...basePayload, birthDate: '29/13' }, message: 'Birth date must be a valid DD/MM date.' },
+      { payload: { ...basePayload, dateJoined: '' }, message: 'Date joined is required.' },
+      {
+        payload: { ...basePayload, dateJoined: '2024-09-01' },
+        message: 'Date joined must be a valid DD/MM/YYYY date.',
+      },
+      {
+        payload: { ...basePayload, dateJoined: '30/02/2024' },
+        message: 'Date joined must be a valid DD/MM/YYYY date.',
+      },
+      {
+        payload: { ...basePayload, status: 'retired' },
+        message: 'Status must be Hired, Probation, or Terminated.',
+      },
+    ];
+    for (const { payload, message } of invalidCases) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/tools/ems/employees',
+        payload,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ message });
+    }
+
+    const probation = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: { ...basePayload, employeeId: 'EMP-005', status: 'probation' },
+    });
+    expect(probation.statusCode).toBe(201);
+    expect(probation.json()).toMatchObject({
+      status: 'probation',
+      archived: false,
+      archivedAt: null,
+    });
+
+    const edited = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/ems/employees/${alice.id}`,
+      payload: {
+        alsoKnownAs: 'Ali',
+        teamId: platform.id,
+        birthDate: '1/5',
+        status: 'terminated',
+      },
+    });
+    expect(edited.statusCode).toBe(200);
+    expect(edited.json()).toMatchObject({
+      alsoKnownAs: 'Ali',
+      teamId: platform.id,
+      teamName: 'Platform',
+      birthDate: '01/05',
+      status: 'terminated',
+      archived: true,
+    });
+    expect(edited.json().archivedAt).toBeTruthy();
+
+    const rehired = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/ems/employees/${alice.id}`,
+      payload: { status: 'hired' },
+    });
+    expect(rehired.statusCode).toBe(200);
+    expect(rehired.json()).toMatchObject({ status: 'hired', archived: false, archivedAt: null });
+
+    const archived = await app.inject({
+      method: 'POST',
+      url: `/api/tools/ems/employees/${alice.id}/archive`,
+    });
+    expect(archived.statusCode).toBe(200);
+    expect(archived.json()).toMatchObject({ archived: true });
+    expect(archived.json().archivedAt).toBeTruthy();
+
+    const editedWhileArchived = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/ems/employees/${alice.id}`,
+      payload: { fullLegalName: 'Alice Renamed', status: 'hired' },
+    });
+    expect(editedWhileArchived.statusCode).toBe(200);
+    expect(editedWhileArchived.json()).toMatchObject({
+      fullLegalName: 'Alice Renamed',
+      status: 'hired',
+      archived: true,
+    });
+
+    const restored = await app.inject({
+      method: 'POST',
+      url: `/api/tools/ems/employees/${alice.id}/restore`,
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json()).toMatchObject({ status: 'hired', archived: false, archivedAt: null });
+
+    const terminatedAgain = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: { ...basePayload, employeeId: 'EMP-004', status: 'terminated' },
+    });
+    expect(terminatedAgain.statusCode).toBe(201);
+    expect(terminatedAgain.json()).toMatchObject({ status: 'terminated', archived: true });
+    const restoredTerminated = await app.inject({
+      method: 'POST',
+      url: `/api/tools/ems/employees/${terminatedAgain.json().id}/restore`,
+    });
+    expect(restoredTerminated.statusCode).toBe(200);
+    expect(restoredTerminated.json()).toMatchObject({
+      status: 'hired',
+      archived: false,
+      archivedAt: null,
+    });
+
+    const terminatedForProbation = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: { ...basePayload, employeeId: 'EMP-006', status: 'terminated' },
+    });
+    expect(terminatedForProbation.statusCode).toBe(201);
+    expect(terminatedForProbation.json()).toMatchObject({
+      status: 'terminated',
+      archived: true,
+    });
+    const movedToProbation = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/ems/employees/${terminatedForProbation.json().id}`,
+      payload: { status: 'probation' },
+    });
+    expect(movedToProbation.statusCode).toBe(200);
+    expect(movedToProbation.json()).toMatchObject({
+      status: 'probation',
+      archived: false,
+      archivedAt: null,
+    });
+
+    const blockedTeamDelete = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/ems/teams/${platform.id}`,
+    });
+    expect(blockedTeamDelete.statusCode).toBe(409);
+    expect(blockedTeamDelete.json()).toMatchObject({
+      message: 'Cannot delete this team while employees are assigned to it.',
+    });
+    const blockedDepartmentDelete = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/ems/departments/${engineering.id}`,
+    });
+    expect(blockedDepartmentDelete.statusCode).toBe(409);
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/ems/employees/${carol.id}`,
+    });
+    expect(removed.statusCode).toBe(204);
+
+    for (const [method, url] of [
+      ['PATCH', `/api/tools/ems/employees/${carol.id}`],
+      ['POST', `/api/tools/ems/employees/${carol.id}/archive`],
+      ['POST', `/api/tools/ems/employees/${carol.id}/restore`],
+      ['DELETE', `/api/tools/ems/employees/${carol.id}`],
+    ] as const) {
+      const response = await app.inject({
+        method,
+        url,
+        payload: method === 'PATCH' ? { fullLegalName: 'Missing' } : undefined,
+      });
+      expect(response.statusCode).toBe(404);
+    }
+
+    await app.close();
+    app = await buildApp({ dbPath, logger: false });
+    const persisted = await app.inject({ method: 'GET', url: '/api/tools/ems/employees' });
+    expect(persisted.statusCode).toBe(200);
+    const alicePersisted = persisted
+      .json()
+      .find((employee: { employeeId: string }) => employee.employeeId === 'EMP-001');
+    expect(alicePersisted).toMatchObject({
+      fullLegalName: 'Alice Renamed',
+      alsoKnownAs: 'Ali',
+      teamName: 'Platform',
+      birthDate: '01/05',
+      status: 'hired',
+      archived: false,
+    });
+
+    await app.close();
+  });
+
+  it('downloads the CSV template and imports bulk employees all-or-nothing', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const template = await app.inject({
+      method: 'GET',
+      url: '/api/tools/ems/employees/template',
+    });
+    expect(template.statusCode).toBe(200);
+    expect(template.headers['content-type']).toContain('text/csv');
+    expect(template.headers['content-disposition']).toContain('ems-employee-template.csv');
+    expect(template.body).toBe(
+      'Full Legal Name,Also Known As,Employee ID,Email Address,Department,Team,Birth Date,Date Joined,Status\n',
+    );
+
+    const engineering = await createDepartment(app, 'Engineering');
+    await createTeam(app, engineering.id, 'Platform');
+    const sales = await createDepartment(app, 'Sales');
+    await createTeam(app, sales.id, 'Field');
+
+    const existing = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: {
+        fullLegalName: 'Existing Person',
+        employeeId: 'EMP-001',
+        email: 'existing@example.com',
+        departmentId: engineering.id,
+        dateJoined: '01/01/2020',
+      },
+    });
+    expect(existing.statusCode).toBe(201);
+
+    const validCsv = [
+      'Full Legal Name,Also Known As,Employee ID,Email Address,Department,Team,Birth Date,Date Joined,Status',
+      '"Doe, Jane",Janie,EMP-101,jane@example.com,Engineering,Platform,15/08,01/02/2024,Hired',
+      'John Roe,,EMP-102,john@example.com,Sales,,,03/01/2025,Terminated',
+      'Sam Blank,,EMP-103,sam@example.com,Engineering,,,04/04/2024,',
+      'Pat Probation,,EMP-104,pat@example.com,Engineering,Platform,01/01,06/06/2024,Probation',
+    ].join('\n');
+    const imported = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees/bulk',
+      payload: { csv: validCsv },
+    });
+    expect(imported.statusCode).toBe(200);
+    expect(imported.json()).toEqual({ imported: 4 });
+
+    const afterImport = await app.inject({ method: 'GET', url: '/api/tools/ems/employees' });
+    const employees = afterImport.json() as Array<Record<string, unknown>>;
+    expect(employees).toHaveLength(5);
+    const jane = employees.find((employee) => employee.employeeId === 'EMP-101');
+    expect(jane).toMatchObject({
+      fullLegalName: 'Doe, Jane',
+      alsoKnownAs: 'Janie',
+      teamName: 'Platform',
+      birthDate: '15/08',
+      dateJoined: '2024-02-01',
+      status: 'hired',
+      archived: false,
+    });
+    const john = employees.find((employee) => employee.employeeId === 'EMP-102');
+    expect(john).toMatchObject({
+      teamId: null,
+      birthDate: null,
+      dateJoined: '2025-01-03',
+      status: 'terminated',
+      archived: true,
+    });
+    expect(john?.archivedAt).toBeTruthy();
+    const sam = employees.find((employee) => employee.employeeId === 'EMP-103');
+    expect(sam).toMatchObject({ status: 'hired', archived: false });
+    const pat = employees.find((employee) => employee.employeeId === 'EMP-104');
+    expect(pat).toMatchObject({
+      birthDate: '01/01',
+      dateJoined: '2024-06-06',
+      status: 'probation',
+      archived: false,
+    });
+
+    const invalidCsv = [
+      'Full Legal Name,Also Known As,Employee ID,Email Address,Department,Team,Birth Date,Date Joined,Status',
+      'Valid Person,,EMP-201,valid@example.com,Engineering,,,01/01/2025,Hired',
+      'Bad Dept,,EMP-202,bad@example.com,Unknown,,,01/01/2025,Hired',
+      'Wrong Team,,EMP-203,wt@example.com,Sales,Platform,,01/01/2025,Hired',
+      'Bad Date,,EMP-204,bd@example.com,Engineering,,31/04,01/01/2025,Hired',
+      'Dup Existing,,emp-001,dup@example.com,Engineering,,,01/01/2025,Hired',
+      'Dup In File,,EMP-201,dup2@example.com,Engineering,,,01/01/2025,Hired',
+      'Bad Status,,EMP-205,bs@example.com,Engineering,,,01/01/2025,Retired',
+    ].join('\n');
+    const rejected = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees/bulk',
+      payload: { csv: invalidCsv },
+    });
+    expect(rejected.statusCode).toBe(400);
+    expect(rejected.json()).toEqual({
+      error: 'Bad Request',
+      message: 'CSV contains validation errors. No employees were imported.',
+      errors: [
+        { row: 3, message: 'Department "Unknown" was not found.' },
+        { row: 4, message: 'Team "Platform" was not found in department "Sales".' },
+        { row: 5, message: 'Birth date must be a valid DD/MM date.' },
+        { row: 6, message: 'Employee ID already exists.' },
+        { row: 7, message: 'Employee ID "EMP-201" appears more than once in the file.' },
+        { row: 8, message: 'Status must be Hired, Probation, or Terminated.' },
+      ],
+    });
+    const afterRejected = await app.inject({ method: 'GET', url: '/api/tools/ems/employees' });
+    expect(afterRejected.json()).toHaveLength(5);
+
+    const missingColumn = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees/bulk',
+      payload: {
+        csv: 'Full Legal Name,Email Address,Department,Date Joined\nA,a@example.com,Engineering,01/01/2025',
+      },
+    });
+    expect(missingColumn.statusCode).toBe(400);
+    expect(missingColumn.json()).toMatchObject({
+      message: 'CSV is missing required columns: Employee ID.',
+    });
+
+    const emptyCsv = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees/bulk',
+      payload: { csv: '   ' },
+    });
+    expect(emptyCsv.statusCode).toBe(400);
+    expect(emptyCsv.json()).toMatchObject({ message: 'CSV file is empty.' });
+
+    const headerOnly = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees/bulk',
+      payload: { csv: template.body },
+    });
+    expect(headerOnly.statusCode).toBe(400);
+    expect(headerOnly.json()).toMatchObject({
+      message: 'CSV file contains no employee rows.',
+    });
+
+    const flexibleHeaders = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees/bulk',
+      payload: {
+        csv: 'full_legal_name,employee_id,email_address,department,date_joined\nFlex Person,EMP-301,flex@example.com,Engineering,05/06/2024',
+      },
+    });
+    expect(flexibleHeaders.statusCode).toBe(200);
+    expect(flexibleHeaders.json()).toEqual({ imported: 1 });
+    const listWithFlex = await app.inject({ method: 'GET', url: '/api/tools/ems/employees' });
+    expect(listWithFlex.json()).toHaveLength(6);
+
+    await app.close();
+  });
+});
+
+describe('AI settings and EMS notes', () => {
+  async function createEmployee(
+    app: Awaited<ReturnType<typeof buildApp>>,
+    label = 'EMP-001',
+  ): Promise<{ id: string; fullLegalName: string }> {
+    const department = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/departments',
+      payload: { name: `Dept ${label}` },
+    });
+    expect(department.statusCode).toBe(201);
+    const employee = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: {
+        fullLegalName: `Employee ${label}`,
+        employeeId: label,
+        email: `${label.toLowerCase()}@example.com`,
+        departmentId: department.json().id,
+        dateJoined: '01/02/2024',
+      },
+    });
+    expect(employee.statusCode).toBe(201);
+    return employee.json();
+  }
+
+  it('stores AI settings with masked keys and tests provider connections', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+
+    try {
+      const defaults = await app.inject({
+        method: 'GET',
+        url: '/api/ai/settings',
+      });
+      expect(defaults.statusCode).toBe(200);
+      expect(defaults.json()).toMatchObject({
+        baseUrl: 'https://api.openai.com/v1',
+        apiKeyConfigured: false,
+        apiKeyMasked: null,
+        embeddingModel: 'text-embedding-3-small',
+        configured: false,
+        updatedAt: null,
+      });
+
+      const invalidBase = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'ftp://invalid',
+          embeddingModel: 'text-embedding-3-small',
+        },
+      });
+      expect(invalidBase.statusCode).toBe(400);
+      expect(invalidBase.json()).toMatchObject({
+        message: 'Base URL must start with http:// or https://.',
+      });
+
+      const saved = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'https://ai.example.com/v1/',
+          apiKey: 'sk-secret-value-1234',
+          embeddingModel: 'embed-model-1',
+        },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.body).not.toContain('sk-secret-value-1234');
+      expect(saved.json()).toMatchObject({
+        baseUrl: 'https://ai.example.com/v1',
+        apiKeyConfigured: true,
+        apiKeyMasked: '••••1234',
+        embeddingModel: 'embed-model-1',
+        configured: true,
+      });
+      const storedRow = app.db
+        .prepare('SELECT api_key FROM ai_settings WHERE id = 1')
+        .get() as { api_key: string };
+      expect(storedRow.api_key).toBe('sk-secret-value-1234');
+
+      let capturedUrl = '';
+      let capturedInit: RequestInit | undefined;
+      globalThis.fetch = (async (input, init) => {
+        capturedUrl = String(input);
+        capturedInit = init;
+        return new Response(
+          JSON.stringify({
+            data: [{ index: 0, embedding: [0.1, 0.2, 0.3] }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as typeof fetch;
+
+      const tested = await app.inject({
+        method: 'POST',
+        url: '/api/ai/test',
+        payload: {},
+      });
+      expect(tested.statusCode).toBe(200);
+      expect(tested.json()).toEqual({ ok: true, dimensions: 3 });
+      expect(capturedUrl).toBe('https://ai.example.com/v1/embeddings');
+      expect(capturedInit?.headers).toMatchObject({
+        Authorization: 'Bearer sk-secret-value-1234',
+      });
+      expect(JSON.parse(String(capturedInit?.body))).toEqual({
+        model: 'embed-model-1',
+        input: ['connection test'],
+      });
+
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            error: { message: 'Incorrect API key provided: sk-secret-value-1234' },
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } },
+        )) as typeof fetch;
+
+      const failedTest = await app.inject({
+        method: 'POST',
+        url: '/api/ai/test',
+        payload: { embeddingModel: 'override-model' },
+      });
+      expect(failedTest.statusCode).toBe(502);
+      expect(String(failedTest.json().message)).toContain('[redacted]');
+      expect(failedTest.body).not.toContain('sk-secret-value-1234');
+
+      const keptKey = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'https://ai.example.com/v1',
+          embeddingModel: 'embed-model-2',
+        },
+      });
+      expect(keptKey.statusCode).toBe(200);
+      expect(keptKey.json()).toMatchObject({
+        apiKeyConfigured: true,
+        apiKeyMasked: '••••1234',
+        embeddingModel: 'embed-model-2',
+      });
+
+      const cleared = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'https://ai.example.com/v1',
+          embeddingModel: 'embed-model-2',
+          clearApiKey: true,
+        },
+      });
+      expect(cleared.statusCode).toBe(200);
+      expect(cleared.json()).toMatchObject({
+        apiKeyConfigured: false,
+        apiKeyMasked: null,
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+
+  it('stores DeepSeek settings with masked keys and tests chat connections', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+
+    try {
+      const defaults = await app.inject({
+        method: 'GET',
+        url: '/api/ai/deepseek/settings',
+      });
+      expect(defaults.statusCode).toBe(200);
+      expect(defaults.json()).toMatchObject({
+        baseUrl: 'https://api.deepseek.com',
+        apiKeyConfigured: false,
+        apiKeyMasked: null,
+        model: 'deepseek-chat',
+        configured: false,
+        updatedAt: null,
+      });
+
+      const invalidBase = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'ftp://invalid',
+          model: 'deepseek-chat',
+        },
+      });
+      expect(invalidBase.statusCode).toBe(400);
+      expect(invalidBase.json()).toMatchObject({
+        message: 'Base URL must start with http:// or https://.',
+      });
+
+      const saved = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://api.deepseek.com/v1/',
+          apiKey: 'sk-deepseek-secret-9876',
+          model: 'deepseek-chat',
+        },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.body).not.toContain('sk-deepseek-secret-9876');
+      expect(saved.json()).toMatchObject({
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKeyConfigured: true,
+        apiKeyMasked: '••••9876',
+        model: 'deepseek-chat',
+        configured: true,
+      });
+      const storedRow = app.db
+        .prepare('SELECT api_key FROM deepseek_settings WHERE id = 1')
+        .get() as { api_key: string };
+      expect(storedRow.api_key).toBe('sk-deepseek-secret-9876');
+
+      let capturedUrl = '';
+      let capturedInit: RequestInit | undefined;
+      globalThis.fetch = (async (input, init) => {
+        capturedUrl = String(input);
+        capturedInit = init;
+        return new Response(
+          JSON.stringify({
+            choices: [
+              { index: 0, message: { role: 'assistant', content: 'OK' } },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as typeof fetch;
+
+      const tested = await app.inject({
+        method: 'POST',
+        url: '/api/ai/deepseek/test',
+        payload: {},
+      });
+      expect(tested.statusCode).toBe(200);
+      expect(tested.json()).toEqual({ ok: true, model: 'deepseek-chat' });
+      expect(capturedUrl).toBe('https://api.deepseek.com/v1/chat/completions');
+      expect(capturedInit?.headers).toMatchObject({
+        Authorization: 'Bearer sk-deepseek-secret-9876',
+      });
+      const payload = JSON.parse(String(capturedInit?.body)) as {
+        model: string;
+        messages: { role: string; content: string }[];
+        stream: boolean;
+      };
+      expect(payload.model).toBe('deepseek-chat');
+      expect(payload.stream).toBe(false);
+      expect(payload.messages).toHaveLength(1);
+
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              message: 'Incorrect API key provided: sk-deepseek-secret-9876',
+            },
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } },
+        )) as typeof fetch;
+
+      const failedTest = await app.inject({
+        method: 'POST',
+        url: '/api/ai/deepseek/test',
+        payload: { model: 'deepseek-reasoner' },
+      });
+      expect(failedTest.statusCode).toBe(502);
+      expect(String(failedTest.json().message)).toContain('[redacted]');
+      expect(failedTest.body).not.toContain('sk-deepseek-secret-9876');
+
+      const keptKey = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://api.deepseek.com',
+          model: 'deepseek-reasoner',
+        },
+      });
+      expect(keptKey.statusCode).toBe(200);
+      expect(keptKey.json()).toMatchObject({
+        apiKeyConfigured: true,
+        apiKeyMasked: '••••9876',
+        model: 'deepseek-reasoner',
+      });
+
+      const cleared = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://api.deepseek.com',
+          model: 'deepseek-reasoner',
+          clearApiKey: true,
+        },
+      });
+      expect(cleared.statusCode).toBe(200);
+      expect(cleared.json()).toMatchObject({
+        apiKeyConfigured: false,
+        apiKeyMasked: null,
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+
+  it('stores chat provider settings with masked keys and provider selection', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+
+    try {
+      const defaults = await app.inject({
+        method: 'GET',
+        url: '/api/ai/chat/settings',
+      });
+      expect(defaults.statusCode).toBe(200);
+      expect(defaults.json()).toMatchObject({
+        provider: 'deepseek',
+        deepseekConfigured: false,
+        openaiCompatible: {
+          baseUrl: 'https://api.openai.com/v1',
+          apiKeyConfigured: false,
+          apiKeyMasked: null,
+          chatModel: 'gpt-4o-mini',
+          configured: false,
+        },
+        updatedAt: null,
+      });
+
+      const invalidProvider = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/chat/settings',
+        payload: {
+          provider: 'bogus',
+          openaiBaseUrl: 'https://api.openai.com/v1',
+          openaiChatModel: 'gpt-4o-mini',
+        },
+      });
+      expect(invalidProvider.statusCode).toBe(400);
+
+      const saved = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/chat/settings',
+        payload: {
+          provider: 'openai_compatible',
+          openaiBaseUrl: 'https://chat.example.com/v1/',
+          openaiApiKey: 'sk-chat-secret-4321',
+          openaiChatModel: 'chat-model-x',
+        },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.body).not.toContain('sk-chat-secret-4321');
+      expect(saved.json()).toMatchObject({
+        provider: 'openai_compatible',
+        deepseekConfigured: false,
+        openaiCompatible: {
+          baseUrl: 'https://chat.example.com/v1',
+          apiKeyConfigured: true,
+          apiKeyMasked: '••••4321',
+          chatModel: 'chat-model-x',
+          configured: true,
+        },
+      });
+      const storedRow = app.db
+        .prepare('SELECT openai_api_key FROM ai_chat_settings WHERE id = 1')
+        .get() as { openai_api_key: string };
+      expect(storedRow.openai_api_key).toBe('sk-chat-secret-4321');
+
+      let capturedUrl = '';
+      let capturedInit: RequestInit | undefined;
+      globalThis.fetch = (async (input, init) => {
+        capturedUrl = String(input);
+        capturedInit = init;
+        return new Response(
+          JSON.stringify({
+            choices: [
+              { index: 0, message: { role: 'assistant', content: 'OK' } },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as typeof fetch;
+
+      const tested = await app.inject({
+        method: 'POST',
+        url: '/api/ai/chat/test',
+        payload: {},
+      });
+      expect(tested.statusCode).toBe(200);
+      expect(tested.json()).toEqual({
+        ok: true,
+        provider: 'openai_compatible',
+        model: 'chat-model-x',
+      });
+      expect(capturedUrl).toBe('https://chat.example.com/v1/chat/completions');
+      expect(capturedInit?.headers).toMatchObject({
+        Authorization: 'Bearer sk-chat-secret-4321',
+      });
+      const body = JSON.parse(String(capturedInit?.body)) as {
+        model: string;
+        stream: boolean;
+      };
+      expect(body.model).toBe('chat-model-x');
+      expect(body.stream).toBe(false);
+
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              message: 'Incorrect API key provided: sk-chat-secret-4321',
+            },
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } },
+        )) as typeof fetch;
+
+      const failedTest = await app.inject({
+        method: 'POST',
+        url: '/api/ai/chat/test',
+        payload: {},
+      });
+      expect(failedTest.statusCode).toBe(502);
+      expect(String(failedTest.json().message)).toContain('[redacted]');
+      expect(failedTest.body).not.toContain('sk-chat-secret-4321');
+
+      const deepseekSaved = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://api.deepseek.com',
+          apiKey: 'sk-deepseek-key',
+          model: 'deepseek-chat',
+        },
+      });
+      expect(deepseekSaved.statusCode).toBe(200);
+
+      const deepseekSelected = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/chat/settings',
+        payload: {
+          provider: 'deepseek',
+          openaiBaseUrl: 'https://api.openai.com/v1/',
+          openaiChatModel: 'gpt-4o-mini',
+        },
+      });
+      expect(deepseekSelected.statusCode).toBe(200);
+      expect(deepseekSelected.json()).toMatchObject({
+        provider: 'deepseek',
+        deepseekConfigured: true,
+        openaiCompatible: {
+          apiKeyConfigured: true,
+          apiKeyMasked: '••••4321',
+          configured: true,
+        },
+      });
+
+      const cleared = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/chat/settings',
+        payload: {
+          provider: 'deepseek',
+          openaiBaseUrl: 'https://api.openai.com/v1',
+          openaiChatModel: 'gpt-4o-mini',
+          clearOpenaiApiKey: true,
+        },
+      });
+      expect(cleared.statusCode).toBe(200);
+      expect(cleared.json()).toMatchObject({
+        provider: 'deepseek',
+        openaiCompatible: {
+          apiKeyConfigured: false,
+          apiKeyMasked: null,
+        },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+
+  it('retrieves provider models using inline or scoped saved API keys', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+
+    try {
+      await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'https://embed.example.com/v1',
+          apiKey: 'saved-embed-key',
+          embeddingModel: 'embed-model',
+        },
+      });
+      await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://api.deepseek.com',
+          apiKey: 'saved-deepseek-key',
+          model: 'deepseek-chat',
+        },
+      });
+      await app.inject({
+        method: 'PUT',
+        url: '/api/ai/chat/settings',
+        payload: {
+          provider: 'openai_compatible',
+          openaiBaseUrl: 'https://chat.example.com/v1',
+          openaiApiKey: 'saved-chat-key',
+          openaiChatModel: 'chat-model',
+        },
+      });
+
+      let capturedUrl = '';
+      let capturedAuth: string | null = null;
+      globalThis.fetch = (async (input, init) => {
+        capturedUrl = String(input);
+        capturedAuth = new Headers(init?.headers).get('Authorization');
+        return new Response(
+          JSON.stringify({
+            data: [
+              { id: 'z-model' },
+              { id: 'a-model' },
+              { id: 'a-model' },
+              { id: 42 },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as typeof fetch;
+
+      const inline = await app.inject({
+        method: 'POST',
+        url: '/api/ai/models',
+        payload: {
+          scope: 'embeddings',
+          baseUrl: 'https://models.example.com/v1/',
+          apiKey: 'inline-secret',
+        },
+      });
+      expect(inline.statusCode).toBe(200);
+      expect(inline.json()).toEqual({ models: ['a-model', 'z-model'] });
+      expect(capturedUrl).toBe('https://models.example.com/v1/models');
+      expect(capturedAuth).toBe('Bearer inline-secret');
+
+      const embeddingsSaved = await app.inject({
+        method: 'POST',
+        url: '/api/ai/models',
+        payload: {
+          scope: 'embeddings',
+          baseUrl: 'https://embed.example.com/v1',
+        },
+      });
+      expect(embeddingsSaved.statusCode).toBe(200);
+      expect(capturedAuth).toBe('Bearer saved-embed-key');
+
+      const deepseekSaved = await app.inject({
+        method: 'POST',
+        url: '/api/ai/models',
+        payload: {
+          scope: 'deepseek',
+          baseUrl: 'https://api.deepseek.com',
+        },
+      });
+      expect(deepseekSaved.statusCode).toBe(200);
+      expect(capturedUrl).toBe('https://api.deepseek.com/models');
+      expect(capturedAuth).toBe('Bearer saved-deepseek-key');
+
+      const chatSaved = await app.inject({
+        method: 'POST',
+        url: '/api/ai/models',
+        payload: {
+          scope: 'chat',
+          baseUrl: 'https://chat.example.com/v1',
+        },
+      });
+      expect(chatSaved.statusCode).toBe(200);
+      expect(capturedUrl).toBe('https://chat.example.com/v1/models');
+      expect(capturedAuth).toBe('Bearer saved-chat-key');
+
+      const ignoredSaved = await app.inject({
+        method: 'POST',
+        url: '/api/ai/models',
+        payload: {
+          scope: 'embeddings',
+          baseUrl: 'https://embed.example.com/v1',
+          useSavedApiKey: false,
+        },
+      });
+      expect(ignoredSaved.statusCode).toBe(200);
+      expect(capturedAuth).toBeNull();
+
+      const invalidScope = await app.inject({
+        method: 'POST',
+        url: '/api/ai/models',
+        payload: {
+          scope: 'bogus',
+          baseUrl: 'https://embed.example.com/v1',
+        },
+      });
+      expect(invalidScope.statusCode).toBe(400);
+
+      const invalidBase = await app.inject({
+        method: 'POST',
+        url: '/api/ai/models',
+        payload: {
+          scope: 'embeddings',
+          baseUrl: 'ftp://invalid',
+        },
+      });
+      expect(invalidBase.statusCode).toBe(400);
+
+      globalThis.fetch = (async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              message: 'Invalid API key inline-secret provided',
+            },
+          }),
+          { status: 401, headers: { 'Content-Type': 'application/json' } },
+        )) as typeof fetch;
+
+      const failed = await app.inject({
+        method: 'POST',
+        url: '/api/ai/models',
+        payload: {
+          scope: 'embeddings',
+          baseUrl: 'https://models.example.com/v1',
+          apiKey: 'inline-secret',
+        },
+      });
+      expect(failed.statusCode).toBe(502);
+      expect(String(failed.json().message)).toContain('[redacted]');
+      expect(failed.body).not.toContain('inline-secret');
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+
+  it('manages Ask threads per employee with validation and cascade delete', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const employee = await createEmployee(app, 'ASK-001');
+      const other = await createEmployee(app, 'ASK-002');
+
+      const initial = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads`,
+      });
+      expect(initial.statusCode).toBe(200);
+      expect(initial.json()).toEqual([]);
+
+      const missingEmployeeThreads = await app.inject({
+        method: 'GET',
+        url: '/api/tools/ems/employees/missing/ask/threads',
+      });
+      expect(missingEmployeeThreads.statusCode).toBe(404);
+
+      const created = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads`,
+        payload: {},
+      });
+      expect(created.statusCode).toBe(201);
+      expect(created.json()).toMatchObject({
+        employeeId: employee.id,
+        title: 'New Chat',
+        messageCount: 0,
+        messages: [],
+      });
+      const firstThreadId = created.json().id as string;
+
+      const titled = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads`,
+        payload: { title: '  Promotion Review  ' },
+      });
+      expect(titled.statusCode).toBe(201);
+      expect(titled.json()).toMatchObject({ title: 'Promotion Review' });
+      const secondThreadId = titled.json().id as string;
+
+      const invalidTitle = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads`,
+        payload: { title: 'x'.repeat(121) },
+      });
+      expect(invalidTitle.statusCode).toBe(400);
+
+      const threads = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads`,
+      });
+      expect(threads.statusCode).toBe(200);
+      expect(threads.json()).toHaveLength(2);
+
+      const fetched = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${firstThreadId}`,
+      });
+      expect(fetched.statusCode).toBe(200);
+      expect(fetched.json()).toMatchObject({
+        id: firstThreadId,
+        title: 'New Chat',
+        messages: [],
+      });
+
+      const crossEmployeeGet = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${other.id}/ask/threads/${firstThreadId}`,
+      });
+      expect(crossEmployeeGet.statusCode).toBe(404);
+
+      const crossEmployeeDelete = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/ems/employees/${other.id}/ask/threads/${firstThreadId}`,
+      });
+      expect(crossEmployeeDelete.statusCode).toBe(404);
+
+      const deleted = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${firstThreadId}`,
+      });
+      expect(deleted.statusCode).toBe(204);
+
+      const missingThread = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${firstThreadId}`,
+      });
+      expect(missingThread.statusCode).toBe(404);
+
+      app.db
+        .prepare(
+          `INSERT INTO ems_ask_messages
+             (id, thread_id, role, content, steps_json, sources_json,
+              suggestions_json, provider, model, created_at)
+           VALUES (?, ?, 'user', 'Persist me', '[]', '[]', '[]', NULL, NULL, ?)`,
+        )
+        .run('persisted-message', secondThreadId, new Date().toISOString());
+
+      const removedEmployee = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/ems/employees/${employee.id}`,
+      });
+      expect(removedEmployee.statusCode).toBe(204);
+
+      const threadCount = app.db
+        .prepare('SELECT COUNT(*) AS count FROM ems_ask_threads WHERE employee_id = ?')
+        .get(employee.id) as { count: number };
+      expect(threadCount.count).toBe(0);
+      const messageCount = app.db
+        .prepare('SELECT COUNT(*) AS count FROM ems_ask_messages')
+        .get() as { count: number };
+      expect(messageCount.count).toBe(0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('requires chat and embeddings configuration before Ask can answer', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const employee = await createEmployee(app, 'ASK-CONFIG');
+      const note = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: 'note-type-feedback',
+          noteDate: '01/04/2025',
+          title: 'Feedback',
+          body: 'A note for configuration checks.',
+          sentiment: 'neutral',
+        },
+      });
+      expect(note.statusCode).toBe(201);
+
+      const thread = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads`,
+        payload: {},
+      });
+      const threadId = thread.json().id as string;
+
+      const missingChat = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${threadId}/messages`,
+        payload: { message: 'What is in the notes?' },
+      });
+      expect(missingChat.statusCode).toBe(400);
+      expect(missingChat.json().message).toContain('DeepSeek is not configured');
+
+      const deepseek = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://api.deepseek.com',
+          apiKey: 'test-key',
+          model: 'deepseek-chat',
+        },
+      });
+      expect(deepseek.statusCode).toBe(200);
+
+      const missingEmbeddings = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${threadId}/messages`,
+        payload: { message: 'What is in the notes?' },
+      });
+      expect(missingEmbeddings.statusCode).toBe(400);
+      expect(missingEmbeddings.json().message).toContain(
+        'Embeddings provider is not configured',
+      );
+
+      const embeddings = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'http://mock.local/v1',
+          apiKey: 'embed-key',
+          embeddingModel: 'model-a',
+        },
+      });
+      expect(embeddings.statusCode).toBe(200);
+
+      const missingChunks = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${threadId}/messages`,
+        payload: { message: 'What is in the notes?' },
+      });
+      expect(missingChunks.statusCode).toBe(400);
+      expect(missingChunks.json().message).toContain(
+        'No embedded notes are available',
+      );
+
+      const emptyQuestion = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${threadId}/messages`,
+        payload: { message: '   ' },
+      });
+      expect(emptyQuestion.statusCode).toBe(400);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('streams grounded employee-scoped Ask answers with sources and suggestions', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+    const captured: {
+      url: string;
+      body: Record<string, unknown>;
+      authorization: string | null;
+    }[] = [];
+
+    globalThis.fetch = (async (input, init) => {
+      const url = String(input);
+      const body = init?.body
+        ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+        : {};
+      const headers = new Headers(init?.headers);
+      captured.push({
+        url,
+        body,
+        authorization: headers.get('Authorization'),
+      });
+
+      if (url.endsWith('/embeddings')) {
+        const inputs = Array.isArray(body.input)
+          ? body.input.map((value) => String(value))
+          : [String(body.input ?? '')];
+        const data = inputs.map((text, index) => {
+          const lower = text.toLowerCase();
+          const embedding = lower.includes('confidential')
+            ? [1, 0]
+            : lower.includes('alpha')
+              ? [1, 0]
+              : [0, 1];
+          return { index, embedding };
+        });
+        return new Response(JSON.stringify({ data }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.endsWith('/chat/completions')) {
+        if (body.stream === true) {
+          const sse = [
+            'data: {"choices":[{"delta":{"content":"Based only on "}}]}\n\n',
+            'data: {"choices":[{"delta":{"content":"the notes, alpha is strong."}}]}\n\n',
+            'data: [DONE]\n\n',
+          ].join('');
+          return new Response(sse, {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  role: 'assistant',
+                  content:
+                    '["What feedback mentions alpha?","Summarize the other notes","What should happen next?"]',
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    try {
+      const employee = await createEmployee(app, 'ASK-RAG-1');
+      const other = await createEmployee(app, 'ASK-RAG-2');
+
+      const embeddings = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'http://mock.local/v1',
+          apiKey: 'embed-secret',
+          embeddingModel: 'model-a',
+        },
+      });
+      expect(embeddings.statusCode).toBe(200);
+
+      const deepseek = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://deepseek.mock/v1',
+          apiKey: 'deepseek-secret',
+          model: 'deepseek-chat',
+        },
+      });
+      expect(deepseek.statusCode).toBe(200);
+
+      const alphaNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: 'note-type-feedback',
+          noteDate: '01/04/2025',
+          title: 'Alpha note',
+          body: 'Alpha delivered strong results in the recent project.',
+          sentiment: 'positive',
+        },
+      });
+      expect(alphaNote.statusCode).toBe(201);
+
+      const otherNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${other.id}/notes`,
+        payload: {
+          noteTypeId: 'note-type-feedback',
+          noteDate: '02/04/2025',
+          title: 'OTHER_SECRET title',
+          body: 'CONFIDENTIAL OTHER EMPLOYEE alpha data must never leak.',
+          sentiment: 'neutral',
+        },
+      });
+      expect(otherNote.statusCode).toBe(201);
+
+      await waitFor(async () => {
+        const [first, second] = await Promise.all([
+          app.inject({
+            method: 'GET',
+            url: `/api/tools/ems/employees/${employee.id}/notes`,
+          }),
+          app.inject({
+            method: 'GET',
+            url: `/api/tools/ems/employees/${other.id}/notes`,
+          }),
+        ]);
+        const firstNotes = first.json() as { embeddingStatus: string }[];
+        const secondNotes = second.json() as { embeddingStatus: string }[];
+        return (
+          firstNotes.length > 0 &&
+          secondNotes.length > 0 &&
+          firstNotes.every((item) => item.embeddingStatus === 'embedded') &&
+          secondNotes.every((item) => item.embeddingStatus === 'embedded')
+        );
+      });
+
+      const thread = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads`,
+        payload: {},
+      });
+      const threadId = thread.json().id as string;
+      const question = 'What does the alpha note say about results?';
+
+      const streamed = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${threadId}/messages`,
+        payload: { message: question },
+      });
+      expect(streamed.statusCode).toBe(200);
+      expect(streamed.headers['content-type']).toContain('text/event-stream');
+
+      const events = streamed.body
+        .split('\n\n')
+        .map((block) => block.trim())
+        .filter((block) => block.startsWith('data:'))
+        .map(
+          (block) =>
+            JSON.parse(block.slice(5).trim()) as {
+              type: string;
+              [key: string]: unknown;
+            },
+        );
+      const types = events.map((event) => event.type);
+      expect(types).toEqual(
+        expect.arrayContaining([
+          'steps',
+          'sources',
+          'delta',
+          'suggestions',
+          'done',
+        ]),
+      );
+      const deltas = events
+        .filter((event) => event.type === 'delta')
+        .map((event) => String(event.delta ?? ''))
+        .join('');
+      expect(deltas).toBe('Based only on the notes, alpha is strong.');
+      const doneEvent = events.find((event) => event.type === 'done');
+      const assistantMessage = doneEvent?.message as {
+        content: string;
+        steps: { key: string; status: string }[];
+        sources: { noteId: string; title: string; noteDate: string }[];
+        suggestions: string[];
+      };
+      expect(assistantMessage.content).toBe(
+        'Based only on the notes, alpha is strong.',
+      );
+      expect(assistantMessage.sources).toEqual([
+        {
+          noteId: alphaNote.json().id,
+          title: 'Alpha note',
+          noteDate: '2025-04-01',
+          noteTypeName: 'Feedback',
+        },
+      ]);
+      expect(assistantMessage.suggestions).toEqual([
+        'What feedback mentions alpha?',
+        'Summarize the other notes',
+        'What should happen next?',
+      ]);
+      expect(assistantMessage.steps.every((step) => step.status === 'done')).toBe(
+        true,
+      );
+
+      const streamRequest = captured.find(
+        (item) =>
+          item.url.endsWith('/chat/completions') && item.body.stream === true,
+      );
+      expect(streamRequest).toBeDefined();
+      expect(streamRequest?.url).toBe(
+        'https://deepseek.mock/v1/chat/completions',
+      );
+      expect(streamRequest?.authorization).toBe('Bearer deepseek-secret');
+      const messages = streamRequest?.body.messages as {
+        role: string;
+        content: string;
+      }[];
+      const systemPrompt = messages.find(
+        (message) => message.role === 'system',
+      )?.content;
+      expect(systemPrompt).toContain('Do not use outside knowledge');
+      expect(systemPrompt).toContain(
+        "I'm not sure based on this employee's details and notes.",
+      );
+      expect(systemPrompt).toContain('professional, neutral');
+      expect(systemPrompt).toContain('Alpha note');
+      expect(systemPrompt).toContain('EMPLOYEE DETAILS:');
+      expect(systemPrompt).toContain('Full Legal Name: Employee ASK-RAG-1');
+      expect(systemPrompt).toContain('Email Address: ask-rag-1@example.com');
+      expect(systemPrompt).toContain('Employee ID: ASK-RAG-1');
+      expect(systemPrompt).toContain('Department: Dept ASK-RAG-1');
+      expect(systemPrompt).toContain('Date Joined: 01/02/2024');
+      expect(systemPrompt).toContain('Status: Hired');
+      expect(systemPrompt).not.toContain('OTHER_SECRET');
+      expect(systemPrompt).not.toContain('CONFIDENTIAL OTHER EMPLOYEE');
+      expect(systemPrompt).not.toContain('ask-rag-2@example.com');
+      expect(systemPrompt).not.toContain('Employee ASK-RAG-2');
+      expect(messages[messages.length - 1]).toEqual({
+        role: 'user',
+        content: question,
+      });
+
+      const threadAfter = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${threadId}`,
+      });
+      expect(threadAfter.statusCode).toBe(200);
+      expect(threadAfter.json()).toMatchObject({
+        title: question,
+        messageCount: 2,
+      });
+      const persistedMessages = threadAfter.json().messages as {
+        role: string;
+        content: string;
+        sources: unknown[];
+      }[];
+      expect(persistedMessages[0]).toMatchObject({
+        role: 'user',
+        content: question,
+      });
+      expect(persistedMessages[1]).toMatchObject({
+        role: 'assistant',
+        content: 'Based only on the notes, alpha is strong.',
+      });
+      expect(persistedMessages[1]?.sources).toHaveLength(1);
+
+      const switchProvider = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/chat/settings',
+        payload: {
+          provider: 'openai_compatible',
+          openaiBaseUrl: 'https://openai.mock/v1',
+          openaiApiKey: 'chat-secret',
+          openaiChatModel: 'chat-model-x',
+        },
+      });
+      expect(switchProvider.statusCode).toBe(200);
+
+      const followUp = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${threadId}/messages`,
+        payload: { message: 'Please confirm the alpha result.' },
+      });
+      expect(followUp.statusCode).toBe(200);
+      const streamRequests = captured.filter(
+        (item) =>
+          item.url.endsWith('/chat/completions') && item.body.stream === true,
+      );
+      const secondStream = streamRequests[streamRequests.length - 1];
+      expect(secondStream?.url).toBe(
+        'https://openai.mock/v1/chat/completions',
+      );
+      expect(secondStream?.authorization).toBe('Bearer chat-secret');
+      expect(secondStream?.body.model).toBe('chat-model-x');
+      const secondMessages = secondStream?.body.messages as {
+        role: string;
+        content: string;
+      }[];
+      expect(
+        secondMessages.some(
+          (message) =>
+            message.role === 'assistant' &&
+            message.content === 'Based only on the notes, alpha is strong.',
+        ),
+      ).toBe(true);
+
+      const finalThread = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads/${threadId}`,
+      });
+      expect(finalThread.json().messageCount).toBe(4);
+      const threadList = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/ask/threads`,
+      });
+      expect(threadList.json()).toEqual([
+        expect.objectContaining({ id: threadId, messageCount: 4 }),
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+
+  it('manages note types and employee notes with validation, attachments, and cascades', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const employee = await createEmployee(app);
+
+      const fetched = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}`,
+      });
+      expect(fetched.statusCode).toBe(200);
+      expect(fetched.json()).toMatchObject({ id: employee.id });
+
+      const missingEmployee = await app.inject({
+        method: 'GET',
+        url: '/api/tools/ems/employees/missing',
+      });
+      expect(missingEmployee.statusCode).toBe(404);
+
+      const types = await app.inject({
+        method: 'GET',
+        url: '/api/tools/ems/note-types',
+      });
+      expect(types.statusCode).toBe(200);
+      expect(
+        types
+          .json()
+          .map((type: { name: string }) => type.name)
+          .sort(),
+      ).toEqual(['Feedback', 'Milestone', 'Performance', 'Ticket Review']);
+
+      const createdType = await app.inject({
+        method: 'POST',
+        url: '/api/tools/ems/note-types',
+        payload: { name: ' Promotion ' },
+      });
+      expect(createdType.statusCode).toBe(201);
+      expect(createdType.json()).toMatchObject({ name: 'Promotion' });
+
+      const duplicateType = await app.inject({
+        method: 'POST',
+        url: '/api/tools/ems/note-types',
+        payload: { name: 'promotion' },
+      });
+      expect(duplicateType.statusCode).toBe(409);
+
+      const renamedType = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/ems/note-types/${createdType.json().id}`,
+        payload: { name: 'Career Growth' },
+      });
+      expect(renamedType.statusCode).toBe(200);
+      expect(renamedType.json()).toMatchObject({ name: 'Career Growth' });
+
+      const missingType = await app.inject({
+        method: 'PATCH',
+        url: '/api/tools/ems/note-types/missing',
+        payload: { name: 'Anything' },
+      });
+      expect(missingType.statusCode).toBe(404);
+
+      const deletedType = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/ems/note-types/${createdType.json().id}`,
+      });
+      expect(deletedType.statusCode).toBe(204);
+
+      const milestone = types
+        .json()
+        .find((type: { name: string }) => type.name === 'Milestone');
+
+      for (const payload of [
+        { noteTypeId: 'missing-type', noteDate: '05/03/2025', body: 'Body', sentiment: 'positive' },
+        { noteTypeId: milestone.id, noteDate: '31/02/2025', body: 'Body', sentiment: 'positive' },
+        { noteTypeId: milestone.id, noteDate: '05/03/2025', body: '   ', sentiment: 'positive' },
+        { noteTypeId: milestone.id, noteDate: '05/03/2025', body: 'Body', sentiment: 'unknown' },
+        { noteTypeId: milestone.id, noteDate: '05/03/2025', body: 'Body', sentiment: 'positive', status: 'unknown' },
+        { noteTypeId: milestone.id, noteDate: '05/03/2025', body: 'Body', sentiment: 'positive', attachments: [{ name: 'x.txt', mimeType: 'text/plain', dataBase64: '' }] },
+        { noteTypeId: milestone.id, noteDate: '05/03/2025', body: 'Body', sentiment: 'positive', attachments: Array.from({ length: 6 }, (_, index) => ({ name: `f${index}.txt`, mimeType: 'text/plain', dataBase64: 'aGVsbG8=' })) },
+      ]) {
+        const invalid = await app.inject({
+          method: 'POST',
+          url: `/api/tools/ems/employees/${employee.id}/notes`,
+          payload,
+        });
+        expect(invalid.statusCode).toBe(400);
+      }
+
+      const searchUnconfigured = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'anything' },
+      });
+      expect(searchUnconfigured.statusCode).toBe(400);
+      expect(searchUnconfigured.json()).toMatchObject({
+        message: expect.stringContaining('AI provider is not configured'),
+      });
+
+      const createdNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: milestone.id,
+          noteDate: '05/03/2025',
+          title: 'Shipped release',
+          body: '**Great** work on the release.',
+          sentiment: 'positive',
+          attachments: [
+            {
+              name: 'notes.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from('hello attachment').toString('base64'),
+            },
+            {
+              name: 'archive.bin',
+              mimeType: 'application/octet-stream',
+              dataBase64: Buffer.from([1, 2, 3, 4]).toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(createdNote.statusCode).toBe(201);
+      const note = createdNote.json();
+      expect(note).toMatchObject({
+        employeeId: employee.id,
+        noteTypeId: milestone.id,
+        noteTypeName: 'Milestone',
+        noteDate: '2025-03-05',
+        title: 'Shipped release',
+        sentiment: 'positive',
+        status: 'backlog',
+      });
+      expect(note.attachments).toHaveLength(2);
+
+      await waitFor(async () => {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/api/tools/ems/employees/${employee.id}/notes`,
+        });
+        const current = response.json()[0];
+        return (
+          current.embeddingStatus === 'failed' &&
+          current.attachments[0].extractStatus === 'extracted' &&
+          current.attachments[1].extractStatus === 'unsupported' &&
+          current.attachments[1].embeddingStatus === 'skipped'
+        );
+      });
+      const afterProcessing = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+      });
+      const processed = afterProcessing.json()[0];
+      expect(processed.embeddingError).toBe('AI provider is not configured.');
+      expect(processed.attachments[0]).toMatchObject({
+        extractStatus: 'extracted',
+        embeddingStatus: 'failed',
+      });
+      expect(processed.attachments[1]).toMatchObject({
+        extractStatus: 'unsupported',
+        embeddingStatus: 'skipped',
+      });
+
+      const attachmentDownload = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/notes/${note.id}/attachments/${note.attachments[0].id}`,
+      });
+      expect(attachmentDownload.statusCode).toBe(200);
+      expect(attachmentDownload.headers['content-disposition']).toContain(
+        'notes.txt',
+      );
+      expect(attachmentDownload.body).toBe('hello attachment');
+
+      const secondNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: milestone.id,
+          noteDate: '10/03/2025',
+          body: 'Second note body',
+          sentiment: 'neutral',
+        },
+      });
+      expect(secondNote.statusCode).toBe(201);
+
+      const listed = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+      });
+      expect(listed.json()).toHaveLength(2);
+      expect(listed.json()[0].noteDate).toBe('2025-03-10');
+
+      const linkedTask = await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: {
+          title: 'Follow up on release',
+          priority: 'high',
+          emsNoteId: note.id,
+        },
+      });
+      expect(linkedTask.statusCode).toBe(201);
+      expect(linkedTask.json()).toMatchObject({
+        title: 'Follow up on release',
+        priority: 'high',
+        status: 'active',
+        emsNoteId: note.id,
+      });
+      const noteTasks = await app.inject({
+        method: 'GET',
+        url: `/api/tools/todos?emsNoteId=${note.id}`,
+      });
+      expect(noteTasks.statusCode).toBe(200);
+      expect(noteTasks.json()).toHaveLength(1);
+      expect(noteTasks.json()[0].title).toBe('Follow up on release');
+      const missingNoteTask = await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: { title: 'Invalid link', emsNoteId: 'missing' },
+      });
+      expect(missingNoteTask.statusCode).toBe(400);
+
+      const bulk = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/notes?employeeIds=${employee.id},missing`,
+      });
+      expect(bulk.statusCode).toBe(200);
+      expect(bulk.json()).toHaveLength(2);
+
+      const usedTypeDelete = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/ems/note-types/${milestone.id}`,
+      });
+      expect(usedTypeDelete.statusCode).toBe(409);
+
+      const updated = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/ems/notes/${note.id}`,
+        payload: {
+          body: 'Updated body',
+          sentiment: 'negative',
+          status: 'completed',
+          removeAttachmentIds: [note.attachments[1].id],
+          attachments: [
+            {
+              name: 'extra.md',
+              mimeType: 'text/markdown',
+              dataBase64: Buffer.from('# Extra').toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(updated.statusCode).toBe(200);
+      expect(updated.json().status).toBe('completed');
+      expect(updated.json().attachments).toHaveLength(2);
+      expect(
+        updated
+          .json()
+          .attachments.map((attachment: { name: string }) => attachment.name),
+      ).toEqual(['notes.txt', 'extra.md']);
+
+      const archived = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/archive`,
+      });
+      expect(archived.statusCode).toBe(200);
+      const notesAfterArchive = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+      });
+      expect(notesAfterArchive.json()).toHaveLength(2);
+
+      const removedNote = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/ems/notes/${note.id}`,
+      });
+      expect(removedNote.statusCode).toBe(204);
+      const tasksAfterNoteDelete = await app.inject({
+        method: 'GET',
+        url: '/api/tools/todos',
+      });
+      expect(tasksAfterNoteDelete.json()).toHaveLength(1);
+      expect(tasksAfterNoteDelete.json()[0]).toMatchObject({
+        title: 'Follow up on release',
+        emsNoteId: null,
+      });
+      const deletedAttachment = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/notes/${note.id}/attachments/${note.attachments[0].id}`,
+      });
+      expect(deletedAttachment.statusCode).toBe(404);
+
+      const remainingBeforeDelete = await app.inject({
+        method: 'GET',
+        url: `/api/tools/ems/notes?employeeIds=${employee.id}`,
+      });
+      expect(remainingBeforeDelete.json()).toHaveLength(1);
+      const remainingNoteId = remainingBeforeDelete.json()[0].id;
+      const chunkCountBefore = app.db
+        .prepare('SELECT COUNT(*) AS count FROM note_chunks')
+        .get() as { count: number };
+      expect(chunkCountBefore.count).toBe(0);
+      app.db
+        .prepare(
+          `INSERT INTO note_chunks (
+            id, note_id, attachment_id, source, chunk_index, content,
+            embedding, dimensions, model, created_at
+          ) VALUES ('chunk-1', ?, NULL, 'note', 0, 'text', ?, 2, 'model-a', ?)`,
+        )
+        .run(remainingNoteId, Buffer.alloc(8), new Date().toISOString());
+
+      const removedEmployee = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/ems/employees/${employee.id}`,
+      });
+      expect(removedEmployee.statusCode).toBe(204);
+      for (const table of [
+        'employee_notes',
+        'note_attachments',
+        'note_chunks',
+      ]) {
+        const count = app.db
+          .prepare(`SELECT COUNT(*) AS count FROM ${table}`)
+          .get() as { count: number };
+        expect(count.count).toBe(0);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('embeds notes, searches semantically, re-embeds after a model change, and retries failures', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+    let failNext = false;
+    const requests: Array<{ model: string; input: string[] }> = [];
+
+    globalThis.fetch = (async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        model: string;
+        input: string[];
+      };
+      requests.push(body);
+      if (failNext) {
+        failNext = false;
+        return new Response(
+          JSON.stringify({ error: { message: 'temporary outage' } }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      const data = body.input.map((text, index) => {
+        const lower = text.toLowerCase();
+        const embedding = lower.includes('alpha')
+          ? [1, 0]
+          : lower.includes('beta')
+            ? [0, 1]
+            : [0.7, 0.7];
+        return { index, embedding };
+      });
+      return new Response(JSON.stringify({ data }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    try {
+      const employee = await createEmployee(app, 'EMP-777');
+      const milestone = (
+        await app.inject({ method: 'GET', url: '/api/tools/ems/note-types' })
+      )
+        .json()
+        .find((type: { name: string }) => type.name === 'Milestone');
+
+      const settings = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'http://mock.local/v1',
+          apiKey: 'test-key',
+          embeddingModel: 'model-a',
+        },
+      });
+      expect(settings.statusCode).toBe(200);
+
+      const alphaNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: milestone.id,
+          noteDate: '01/04/2025',
+          title: 'Alpha project',
+          body: 'Alpha note body about delivery.',
+          sentiment: 'positive',
+          attachments: [
+            {
+              name: 'alpha.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from('alpha attachment text').toString('base64'),
+            },
+            {
+              name: 'raw.bin',
+              mimeType: 'application/octet-stream',
+              dataBase64: Buffer.from([9, 8, 7]).toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(alphaNote.statusCode).toBe(201);
+      const alphaId = alphaNote.json().id;
+
+      const betaNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: milestone.id,
+          noteDate: '02/04/2025',
+          title: 'Beta project',
+          body: 'Beta note body about support.',
+          sentiment: 'negative',
+        },
+      });
+      expect(betaNote.statusCode).toBe(201);
+      const betaId = betaNote.json().id;
+
+      await waitFor(async () => {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/api/tools/ems/employees/${employee.id}/notes`,
+        });
+        const notes = response.json() as Array<{
+          id: string;
+          embeddingStatus: string;
+        }>;
+        return notes.every(
+          (item) =>
+            item.id !== alphaId && item.id !== betaId
+              ? true
+              : item.embeddingStatus === 'embedded',
+        ) && notes.length === 2;
+      });
+
+      const notesAfterEmbed = (
+        await app.inject({
+          method: 'GET',
+          url: `/api/tools/ems/employees/${employee.id}/notes`,
+        })
+      ).json() as Array<{
+        id: string;
+        embeddingStatus: string;
+        embeddingModel: string | null;
+        needsReembed: boolean;
+        attachments: Array<{
+          name: string;
+          extractStatus: string;
+          embeddingStatus: string;
+        }>;
+      }>;
+      const embeddedAlpha = notesAfterEmbed.find((item) => item.id === alphaId)!;
+      expect(embeddedAlpha.embeddingStatus).toBe('embedded');
+      expect(embeddedAlpha.embeddingModel).toBe('model-a');
+      expect(embeddedAlpha.needsReembed).toBe(false);
+      expect(embeddedAlpha.attachments).toMatchObject([
+        {
+          name: 'alpha.txt',
+          extractStatus: 'extracted',
+          embeddingStatus: 'embedded',
+        },
+        {
+          name: 'raw.bin',
+          extractStatus: 'unsupported',
+          embeddingStatus: 'skipped',
+        },
+      ]);
+
+      const chunks = app.db
+        .prepare(
+          'SELECT source, model FROM note_chunks WHERE note_id = ? ORDER BY source ASC',
+        )
+        .all(alphaId) as Array<{ source: string; model: string }>;
+      expect(chunks.filter((chunk) => chunk.source === 'note')).toHaveLength(1);
+      expect(chunks.filter((chunk) => chunk.source === 'attachment')).toHaveLength(1);
+      expect(chunks.every((chunk) => chunk.model === 'model-a')).toBe(true);
+
+      const search = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha' },
+      });
+      expect(search.statusCode).toBe(200);
+      expect(search.json().query).toBe('alpha');
+      expect(search.json().results[0].noteId).toBe(alphaId);
+      expect(search.json().results[0].score).toBeGreaterThan(0.9);
+      expect(search.json().results[1].noteId).toBe(betaId);
+
+      const filteredSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', sentiment: 'negative' },
+      });
+      expect(
+        filteredSearch
+          .json()
+          .results.map((result: { noteId: string }) => result.noteId),
+      ).toEqual([betaId]);
+
+      const attachmentSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', hasAttachments: true },
+      });
+      expect(
+        attachmentSearch
+          .json()
+          .results.map((result: { noteId: string }) => result.noteId),
+      ).toEqual([alphaId]);
+
+      const typeSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', noteTypeId: milestone.id },
+      });
+      expect(typeSearch.json().results).toHaveLength(2);
+
+      const dateFromSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', dateFrom: '2025-04-02' },
+      });
+      expect(
+        dateFromSearch
+          .json()
+          .results.map((result: { noteId: string }) => result.noteId),
+      ).toEqual([betaId]);
+
+      const dateToSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', dateTo: '2025-04-01' },
+      });
+      expect(
+        dateToSearch
+          .json()
+          .results.map((result: { noteId: string }) => result.noteId),
+      ).toEqual([alphaId]);
+
+      const dateRangeSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', dateFrom: '2025-04-01', dateTo: '2025-04-02' },
+      });
+      expect(dateRangeSearch.json().results).toHaveLength(2);
+
+      const invalidDateSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', dateFrom: '04/01/2025' },
+      });
+      expect(invalidDateSearch.statusCode).toBe(400);
+
+      const invertedDateSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha', dateFrom: '2025-04-02', dateTo: '2025-04-01' },
+      });
+      expect(invertedDateSearch.statusCode).toBe(400);
+
+      const missingEmployeeSearch = await app.inject({
+        method: 'POST',
+        url: '/api/tools/ems/employees/missing/notes/search',
+        payload: { query: 'alpha' },
+      });
+      expect(missingEmployeeSearch.statusCode).toBe(404);
+
+      const modelChange = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'http://mock.local/v1',
+          embeddingModel: 'model-b',
+        },
+      });
+      expect(modelChange.statusCode).toBe(200);
+
+      const afterModelChange = (
+        await app.inject({
+          method: 'GET',
+          url: `/api/tools/ems/employees/${employee.id}/notes`,
+        })
+      ).json() as Array<{ id: string; needsReembed: boolean }>;
+      expect(afterModelChange.every((item) => item.needsReembed)).toBe(true);
+
+      const staleSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha' },
+      });
+      expect(staleSearch.statusCode).toBe(200);
+      expect(staleSearch.json().results).toEqual([]);
+
+      const reembed = await app.inject({
+        method: 'POST',
+        url: '/api/ai/reembed',
+      });
+      expect(reembed.statusCode).toBe(200);
+      expect(reembed.json()).toEqual({ queued: 2 });
+
+      await waitFor(async () => {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/api/tools/ems/employees/${employee.id}/notes`,
+        });
+        return (response.json() as Array<{ embeddingStatus: string; embeddingModel: string; needsReembed: boolean }>).every(
+          (item) =>
+            item.embeddingStatus === 'embedded' &&
+            item.embeddingModel === 'model-b' &&
+            item.needsReembed === false,
+        );
+      });
+
+      const freshSearch = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes/search`,
+        payload: { query: 'alpha' },
+      });
+      expect(freshSearch.json().results[0].noteId).toBe(alphaId);
+
+      failNext = true;
+      const failedUpdate = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/ems/notes/${alphaId}`,
+        payload: { body: 'Alpha note body updated with failure.' },
+      });
+      expect(failedUpdate.statusCode).toBe(200);
+      await waitFor(async () => {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/api/tools/ems/employees/${employee.id}/notes`,
+        });
+        const alpha = (response.json() as Array<{ id: string; embeddingStatus: string; embeddingError: string | null }>).find(
+          (item) => item.id === alphaId,
+        );
+        return (
+          alpha?.embeddingStatus === 'failed' &&
+          alpha.embeddingError !== null &&
+          alpha.embeddingError.includes('temporary outage')
+        );
+      });
+
+      const retried = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/notes/${alphaId}/retry`,
+      });
+      expect(retried.statusCode).toBe(200);
+      expect(retried.json().embeddingStatus).toBe('pending');
+      await waitFor(async () => {
+        const response = await app.inject({
+          method: 'GET',
+          url: `/api/tools/ems/employees/${employee.id}/notes`,
+        });
+        const alpha = (response.json() as Array<{ id: string; embeddingStatus: string }>).find(
+          (item) => item.id === alphaId,
+        );
+        return alpha?.embeddingStatus === 'embedded';
+      });
+
+      const removed = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/ems/employees/${employee.id}`,
+      });
+      expect(removed.statusCode).toBe(204);
+      const chunkCount = app.db
+        .prepare('SELECT COUNT(*) AS count FROM note_chunks')
+        .get() as { count: number };
+      expect(chunkCount.count).toBe(0);
+      const attachmentCount = app.db
+        .prepare('SELECT COUNT(*) AS count FROM note_attachments')
+        .get() as { count: number };
+      expect(attachmentCount.count).toBe(0);
+      expect(requests.length).toBeGreaterThan(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+});
+
+describe('bookmarks tool', () => {
+  it('seeds bookmark types and manages types and categories with delete protection', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const types = await app.inject({
+      method: 'GET',
+      url: '/api/tools/bookmarks/types',
+    });
+    expect(types.statusCode).toBe(200);
+    expect(types.json().map((type: { name: string }) => type.name)).toEqual([
+      'Internal Tool',
+      'Confluence',
+      'Website',
+    ]);
+    const websiteTypeId = types
+      .json()
+      .find((type: { name: string }) => type.name === 'Website').id as string;
+
+    const initial = await app.inject({
+      method: 'GET',
+      url: '/api/tools/bookmarks/categories',
+    });
+    expect(initial.statusCode).toBe(200);
+    expect(initial.json()).toHaveLength(1);
+    expect(initial.json()[0]).toMatchObject({ name: 'General' });
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks/categories',
+      payload: { name: '  Documentation  ' },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ name: 'Documentation' });
+    const documentationId = created.json().id as string;
+
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks/categories',
+      payload: { name: 'documentation' },
+    });
+    expect(duplicate.statusCode).toBe(409);
+
+    const blank = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks/categories',
+      payload: { name: '   ' },
+    });
+    expect(blank.statusCode).toBe(400);
+
+    const createdType = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks/types',
+      payload: { name: '  Portal  ' },
+    });
+    expect(createdType.statusCode).toBe(201);
+    expect(createdType.json()).toMatchObject({ name: 'Portal' });
+    const portalTypeId = createdType.json().id as string;
+
+    const duplicateType = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks/types',
+      payload: { name: 'portal' },
+    });
+    expect(duplicateType.statusCode).toBe(409);
+
+    const blankType = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks/types',
+      payload: { name: '   ' },
+    });
+    expect(blankType.statusCode).toBe(400);
+
+    const generalId = initial.json()[0].id as string;
+    const bookmark = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Team Handbook',
+        url: 'https://example.com/handbook',
+        typeId: websiteTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(bookmark.statusCode).toBe(201);
+    expect(bookmark.json()).toMatchObject({
+      typeId: websiteTypeId,
+      typeName: 'Website',
+    });
+
+    const blockedCategoryDelete = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/categories/${generalId}`,
+    });
+    expect(blockedCategoryDelete.statusCode).toBe(409);
+
+    const blockedTypeDelete = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/types/${websiteTypeId}`,
+    });
+    expect(blockedTypeDelete.statusCode).toBe(409);
+
+    const deletedCategory = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/categories/${documentationId}`,
+    });
+    expect(deletedCategory.statusCode).toBe(204);
+
+    const deletedType = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/types/${portalTypeId}`,
+    });
+    expect(deletedType.statusCode).toBe(204);
+
+    const missingCategory = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/categories/${documentationId}`,
+    });
+    expect(missingCategory.statusCode).toBe(404);
+
+    const missingType = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/types/${portalTypeId}`,
+    });
+    expect(missingType.statusCode).toBe(404);
+
+    const categoryList = await app.inject({
+      method: 'GET',
+      url: '/api/tools/bookmarks/categories',
+    });
+    expect(
+      categoryList.json().map((category: { name: string }) => category.name),
+    ).toEqual(['General']);
+
+    const typeList = await app.inject({
+      method: 'GET',
+      url: '/api/tools/bookmarks/types',
+    });
+    expect(typeList.json().map((type: { name: string }) => type.name)).toEqual([
+      'Internal Tool',
+      'Confluence',
+      'Website',
+    ]);
+
+    await app.close();
+  });
+
+  it('creates, updates, favorites, filters tags, and deletes bookmarks', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const categories = await app.inject({
+      method: 'GET',
+      url: '/api/tools/bookmarks/categories',
+    });
+    const generalId = categories.json()[0].id as string;
+    const docs = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks/categories',
+      payload: { name: 'Docs' },
+    });
+    const docsId = docs.json().id as string;
+
+    const types = await app.inject({
+      method: 'GET',
+      url: '/api/tools/bookmarks/types',
+    });
+    const confluenceTypeId = types
+      .json()
+      .find((type: { name: string }) => type.name === 'Confluence')
+      .id as string;
+    const websiteTypeId = types
+      .json()
+      .find((type: { name: string }) => type.name === 'Website')
+      .id as string;
+    const portal = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks/types',
+      payload: { name: 'Portal' },
+    });
+    const portalTypeId = portal.json().id as string;
+
+    const tasks = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Tasks',
+        url: 'https://tools.example.com/tasks',
+        typeId: portalTypeId,
+        categoryId: generalId,
+        tags: ['Daily', 'daily', '  Planning  '],
+        favorite: true,
+      },
+    });
+    expect(tasks.statusCode).toBe(201);
+    expect(tasks.json()).toMatchObject({
+      title: 'Tasks',
+      url: 'https://tools.example.com/tasks',
+      typeId: portalTypeId,
+      typeName: 'Portal',
+      categoryId: generalId,
+      categoryName: 'General',
+      tags: ['Daily', 'Planning'],
+      favorite: true,
+    });
+
+    const wiki = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Architecture Wiki',
+        url: 'https://confluence.example.com/display/ARCH',
+        typeId: confluenceTypeId,
+        categoryId: docsId,
+        tags: ['Reference'],
+      },
+    });
+    expect(wiki.statusCode).toBe(201);
+    expect(wiki.json()).toMatchObject({
+      typeId: confluenceTypeId,
+      typeName: 'Confluence',
+      categoryName: 'Docs',
+      favorite: false,
+    });
+    const wikiId = wiki.json().id as string;
+
+    const list = await app.inject({ method: 'GET', url: '/api/tools/bookmarks' });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().map((bookmark: { title: string }) => bookmark.title)).toEqual([
+      'Tasks',
+      'Architecture Wiki',
+    ]);
+
+    const updated = await app.inject({
+      method: 'PUT',
+      url: `/api/tools/bookmarks/${wikiId}`,
+      payload: {
+        title: 'Architecture Handbook',
+        typeId: websiteTypeId,
+        categoryId: generalId,
+        tags: ['Reference', 'Engineering'],
+        favorite: true,
+      },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json()).toMatchObject({
+      title: 'Architecture Handbook',
+      typeId: websiteTypeId,
+      typeName: 'Website',
+      categoryId: generalId,
+      categoryName: 'General',
+      tags: ['Reference', 'Engineering'],
+      favorite: true,
+    });
+
+    const unfavorited = await app.inject({
+      method: 'PUT',
+      url: `/api/tools/bookmarks/${tasks.json().id}`,
+      payload: { favorite: false },
+    });
+    expect(unfavorited.statusCode).toBe(200);
+    expect(unfavorited.json().favorite).toBe(false);
+    expect(unfavorited.json().tags).toEqual(['Daily', 'Planning']);
+
+    const missingUpdate = await app.inject({
+      method: 'PUT',
+      url: '/api/tools/bookmarks/missing',
+      payload: { title: 'Nope' },
+    });
+    expect(missingUpdate.statusCode).toBe(404);
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/${wikiId}`,
+    });
+    expect(removed.statusCode).toBe(204);
+
+    const missingDelete = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/${wikiId}`,
+    });
+    expect(missingDelete.statusCode).toBe(404);
+
+    const after = await app.inject({ method: 'GET', url: '/api/tools/bookmarks' });
+    expect(after.json()).toHaveLength(1);
+    expect(after.json()[0].title).toBe('Tasks');
+
+    const deletedCategory = await app.inject({
+      method: 'DELETE',
+      url: `/api/tools/bookmarks/categories/${docsId}`,
+    });
+    expect(deletedCategory.statusCode).toBe(204);
+
+    await app.close();
+  });
+
+  it('validates bookmark fields and blocks duplicate normalized URLs', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    const categories = await app.inject({
+      method: 'GET',
+      url: '/api/tools/bookmarks/categories',
+    });
+    const generalId = categories.json()[0].id as string;
+    const types = await app.inject({
+      method: 'GET',
+      url: '/api/tools/bookmarks/types',
+    });
+    const internalToolTypeId = types
+      .json()
+      .find((type: { name: string }) => type.name === 'Internal Tool')
+      .id as string;
+    const websiteTypeId = types
+      .json()
+      .find((type: { name: string }) => type.name === 'Website')
+      .id as string;
+
+    const missingTitle = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: '   ',
+        url: 'https://example.com',
+        typeId: websiteTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(missingTitle.statusCode).toBe(400);
+
+    const invalidType = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Bad type',
+        url: 'https://example.com',
+        typeId: 'article',
+        categoryId: generalId,
+      },
+    });
+    expect(invalidType.statusCode).toBe(400);
+
+    const invalidScheme = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Bad scheme',
+        url: 'ftp://example.com/file',
+        typeId: websiteTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(invalidScheme.statusCode).toBe(400);
+
+    const invalidToolUrl = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Bad internal',
+        url: '/tools/todos',
+        typeId: internalToolTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(invalidToolUrl.statusCode).toBe(400);
+
+    const invalidToolScheme = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Bad external tool',
+        url: 'ftp://tools.example.com/app',
+        typeId: internalToolTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(invalidToolScheme.statusCode).toBe(400);
+
+    const externalTool = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'External Tool',
+        url: 'https://Toolbox.Example.com:443/app',
+        typeId: internalToolTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(externalTool.statusCode).toBe(201);
+    expect(externalTool.json()).toMatchObject({
+      url: 'https://toolbox.example.com/app',
+      typeId: internalToolTypeId,
+      typeName: 'Internal Tool',
+    });
+
+    const duplicateExternalTool = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'External Tool Duplicate',
+        url: 'https://toolbox.example.com/app',
+        typeId: internalToolTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(duplicateExternalTool.statusCode).toBe(409);
+
+    const missingCategory = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Missing category',
+        url: 'https://example.com',
+        typeId: websiteTypeId,
+        categoryId: 'missing-category',
+      },
+    });
+    expect(missingCategory.statusCode).toBe(400);
+
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Example',
+        url: 'https://Example.com:443/docs',
+        typeId: websiteTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().url).toBe('https://example.com/docs');
+
+    const duplicateExternal = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Duplicate',
+        url: '  https://example.com/docs  ',
+        typeId: websiteTypeId,
+        categoryId: generalId,
+      },
+    });
+    expect(duplicateExternal.statusCode).toBe(409);
+
+    const sameBookmarkUpdate = await app.inject({
+      method: 'PUT',
+      url: `/api/tools/bookmarks/${created.json().id}`,
+      payload: { title: 'Example Updated' },
+    });
+    expect(sameBookmarkUpdate.statusCode).toBe(200);
+
+    const duplicateUpdate = await app.inject({
+      method: 'PUT',
+      url: `/api/tools/bookmarks/${externalTool.json().id}`,
+      payload: { url: 'https://example.com/docs', typeId: websiteTypeId },
+    });
+    expect(duplicateUpdate.statusCode).toBe(409);
+
+    const invalidTags = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Too many tags',
+        url: 'https://tags.example.com',
+        typeId: websiteTypeId,
+        categoryId: generalId,
+        tags: Array.from({ length: 21 }, (_, index) => `tag-${index}`),
+      },
+    });
+    expect(invalidTags.statusCode).toBe(400);
+
+    await app.close();
+  });
+});

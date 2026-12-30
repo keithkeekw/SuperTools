@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify package versions match tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          TAG_VERSION="$TAG_VERSION" node -e "
+            const fs = require('node:fs');
+            const files = [
+              'package.json',
+              'apps/server/package.json',
+              'apps/web/package.json',
+              'packages/shared/package.json',
+            ];
+            for (const file of files) {
+              const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+              if (pkg.version !== process.env.TAG_VERSION) {
+                console.error(
+                  file + ' version ' + pkg.version + ' does not match tag ' + process.env.TAG_VERSION,
+                );
+                process.exit(1);
+              }
+            }
+          "
+
+      - name: Typecheck, test, and build
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Package release assets
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          STAGE="release/supertools-${TAG_VERSION}"
+          mkdir -p \
+            "$STAGE/apps/server" \
+            "$STAGE/apps/web" \
+            "$STAGE/packages/shared" \
+            "$STAGE/scripts"
+          cp package.json package-lock.json "$STAGE/"
+          cp apps/server/package.json "$STAGE/apps/server/"
+          cp -R apps/server/src "$STAGE/apps/server/src"
+          cp apps/web/package.json "$STAGE/apps/web/"
+          cp -R apps/web/dist "$STAGE/apps/web/dist"
+          cp packages/shared/package.json "$STAGE/packages/shared/"
+          cp -R packages/shared/src "$STAGE/packages/shared/src"
+          cp scripts/launch.mjs "$STAGE/scripts/launch.mjs"
+          (cd release && zip -qr "supertools-${TAG_VERSION}.zip" "supertools-${TAG_VERSION}")
+          (cd release && sha256sum "supertools-${TAG_VERSION}.zip" > "supertools-${TAG_VERSION}.zip.sha256")
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "release/supertools-${TAG_VERSION}.zip" \
+            "release/supertools-${TAG_VERSION}.zip.sha256" \
+            --title "SuperTools v${TAG_VERSION}" \
+            --generate-notes \
+            --verify-tag

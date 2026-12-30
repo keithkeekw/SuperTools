@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+.vite/
+release/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# SQLite files (the real database lives in the OS user-data directory)
+*.db
+*.db-shm
+*.db-wal
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+.opencode/
