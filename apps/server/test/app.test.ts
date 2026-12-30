@@ -1772,6 +1772,7 @@ describe('notes tool', () => {
       'Second',
     ]);
 
+    await wait(5);
     const replacedTags = await app.inject({
       method: 'PATCH',
       url: `/api/tools/notes/${firstNote.id}`,

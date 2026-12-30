@@ -85,7 +85,8 @@ export function AppSidebar({
   const updateAvailable = Boolean(
     updateCheck?.updateAvailable && updateCheck.release,
   );
-  const versionLabel = appVersion ? `v${appVersion}` : '…';
+  const releaseTag = updateCheck?.release?.tag ?? null;
+  const versionLabel = releaseTag ?? (appVersion ? `v${appVersion}` : '…');
   const [appsOpen, setAppsOpen] = useState(true);
 
   const showApps = appsOpen || (!isMobile && state === 'collapsed');
@@ -228,9 +229,13 @@ export function AppSidebar({
             <span
               className="flex items-center gap-1.5 px-2 text-[11px] leading-none font-medium text-sidebar-foreground/50"
               title={
-                appVersion
-                  ? `SuperTools ${versionLabel} · Installed version matching GitHub release tag`
-                  : 'Loading SuperTools version'
+                releaseTag
+                  ? `Latest GitHub release tag: ${releaseTag}${
+                      appVersion ? ` · Installed version ${appVersion}` : ''
+                    }`
+                  : appVersion
+                    ? `SuperTools v${appVersion} · GitHub release tag loading`
+                    : 'Loading SuperTools version'
               }
             >
               <span className="tabular-nums">{versionLabel}</span>

@@ -312,7 +312,7 @@ with Dashboard and Settings routes.
   tree items using each tool's registered icon (Tasks: checklist icon, Notes:
   notebook pen icon) in both expanded and collapsed sidebars. It shows the
   empty state **No Apps Yet** when no tools are registered.
-- The `SidebarFooter` contains the dynamic version label (`v<currentVersion>` from `/api/health`, matching the GitHub release tag) on the left and
+- The `SidebarFooter` contains the dynamic version label (the GitHub release tag from the update check, falling back to `v<currentVersion>` from `/api/health`) on the left and
   two right-aligned icon buttons: the Light Mode / Dark Mode toggle and
   **Sign Out**. Both buttons keep tooltips and accessible labels; the version
   hides and the buttons stack vertically in the collapsed icon rail.
@@ -1726,9 +1726,9 @@ without touching user data.
 - Shared `UpdateCheckProvider` (`apps/web/src/settings/UpdateCheckContext.tsx`)
   checks on authenticated shell mount and hourly, exposes refresh to the
   Updates tab, and drives a sidebar footer **Update** indicator next to the
-  dynamic installed version label (`v<currentVersion>` from `/api/health` and
-  matching the GitHub release tag) that links to `/settings?tab=updates` when a
-  newer release is available.
+  GitHub release tag label (falling back to `v<currentVersion>` from
+  `/api/health`) that links to `/settings?tab=updates` when a newer release is
+  available.
 - Confirmation dialog explains download/checksum/dependency install/DB
   backup/restart; progress UI shows phases/progress/message/pre-update
   backup; installation disable states prevent concurrent starts.

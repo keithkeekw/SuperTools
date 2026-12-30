@@ -73,8 +73,9 @@ Dev tooling at the root: `typescript`, `concurrently`.
   `collapsible="icon"`) with rounded floating corners, no shadow, a subtle
   ring, and a matching mobile sheet; brand icon, collapsible Apps
   tree group, centered icon rail with active-dot indicator, footer version
-  label (`v<currentVersion>` from `/api/health`, matching the GitHub release tag)
-plus icon-only theme/sign-out buttons; lazy
+  label (the GitHub release tag from `/api/updates/check`, falling back to
+`v<currentVersion>` from `/api/health`) plus icon-only theme/sign-out buttons;
+lazy
   Dashboard/Settings/tool routes; and a `Suspense` skeleton
   fallback. The shell uses semantic `sidebar` and `background` tokens;
   light-mode page canvas stays `#FFFFFF`. Sidebar collapsed state is written to
@@ -314,8 +315,8 @@ plus icon-only theme/sign-out buttons; lazy
   `useUpdateCheck` (`apps/web/src/settings/UpdateCheckContext.tsx`) centralizes
   the authenticated-shell update check (on mount, hourly background refresh,
   and manual refresh from the Updates tab); the sidebar footer next to
-  installed version label (`v<currentVersion>` from `/api/health`, matching the
-  GitHub release tag) renders a cobalt `Update` pill link to
+  GitHub release tag label (from the update check, falling back to
+  `v<currentVersion>` from `/api/health`) renders a cobalt `Update` pill link to
   `/settings?tab=updates` whenever `updateAvailable` is true.
   `.github/workflows/release.yml`
   publishes tag-driven releases (checks all workspace versions match the tag,

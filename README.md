@@ -192,10 +192,10 @@ The Command Menu provides:
 SuperTools checks the public GitHub Releases page for
 [`keithkeekw/SuperTools`](https://github.com/keithkeekw/SuperTools) when you
 open **Settings → Updates** or click **Check for Updates** (results are cached
-for 10 minutes). The sidebar footer shows the installed version (`vX.Y.Z`, matching the GitHub
-Release tag). When a newer release is available, a cobalt **Update** indicator
-appears next to it and links directly to **Settings → Updates**. Updates always
-require manual confirmation:
+for 10 minutes). The sidebar footer shows the GitHub Release tag (falling back to the installed
+version `vX.Y.Z`). When a newer release is available, a cobalt **Update**
+indicator appears next to it and links directly to **Settings → Updates**.
+Updates always require manual confirmation:
 
 1. Review the release notes and click **Update Now**, then **Update and
    Restart**.
