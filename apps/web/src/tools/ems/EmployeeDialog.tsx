@@ -631,6 +631,7 @@ export function EmployeeDialog({
                   if (
                     value === 'hired' ||
                     value === 'probation' ||
+                    value === 'pip' ||
                     value === 'terminated'
                   ) {
                     setStatus(value);
@@ -653,10 +654,12 @@ export function EmployeeDialog({
                 {status === 'terminated'
                   ? 'Terminated employees are archived automatically.'
                   : employee?.status === 'terminated'
-                    ? 'Setting status to Hired or Probation restores this employee to Active.'
+                    ? 'Setting status to Hired, Probation, or PIP restores this employee to Active.'
                     : status === 'probation'
                       ? 'Probation employees appear in the Active list.'
-                      : 'Hired employees appear in the Active list.'}
+                      : status === 'pip'
+                        ? 'PIP employees appear in the Active list.'
+                        : 'Hired employees appear in the Active list.'}
               </FieldDescription>
             </Field>
 

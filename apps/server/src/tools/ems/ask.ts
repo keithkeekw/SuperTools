@@ -545,6 +545,9 @@ function employeeStatusLabel(status: EmployeeStatus): string {
   if (status === 'probation') {
     return 'Probation';
   }
+  if (status === 'pip') {
+    return 'PIP';
+  }
   if (status === 'terminated') {
     return 'Terminated';
   }

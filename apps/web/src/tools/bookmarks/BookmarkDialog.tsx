@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent } from 'react';
 import type {
   Bookmark,
   BookmarkCategory,
+  BookmarkLoginType,
   BookmarkType,
 } from '@supertools/shared';
 import { CircleAlertIcon, XIcon } from 'lucide-react';
@@ -39,13 +40,19 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { errorMessage, validateBookmarkUrl } from './bookmark-utils';
+import {
+  BOOKMARK_LOGIN_TYPE_OPTIONS,
+  errorMessage,
+  isBookmarkLoginType,
+  validateBookmarkUrl,
+} from './bookmark-utils';
 
 export interface BookmarkFormValues {
   title: string;
   url: string;
   typeId: string;
   categoryId: string;
+  loginType: BookmarkLoginType;
   tags: string[];
   favorite: boolean;
 }
@@ -84,6 +91,7 @@ export function BookmarkDialog({
   const [url, setUrl] = useState('');
   const [typeId, setTypeId] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [loginType, setLoginType] = useState<BookmarkLoginType>('normal_login');
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [favorite, setFavorite] = useState(false);
@@ -99,6 +107,7 @@ export function BookmarkDialog({
     setUrl(bookmark?.url ?? '');
     setTypeId(bookmark?.typeId ?? types[0]?.id ?? '');
     setCategoryId(bookmark?.categoryId ?? categories[0]?.id ?? '');
+    setLoginType(bookmark?.loginType ?? 'normal_login');
     setTags(bookmark?.tags ?? []);
     setTagInput('');
     setFavorite(bookmark?.favorite ?? false);
@@ -241,6 +250,7 @@ export function BookmarkDialog({
           url: url.trim(),
           typeId,
           categoryId,
+          loginType,
           tags: finalTags,
           favorite,
         },
@@ -468,6 +478,39 @@ export function BookmarkDialog({
                 )}
               </Field>
             </div>
+
+            <Field>
+              <FieldLabel htmlFor="bookmark-login-type">Login Type</FieldLabel>
+              <Select
+                items={BOOKMARK_LOGIN_TYPE_OPTIONS}
+                value={loginType}
+                onValueChange={(value) => {
+                  if (isBookmarkLoginType(value)) {
+                    setLoginType(value);
+                    setFormError(null);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  id="bookmark-login-type"
+                  title="Choose the login method for this bookmark"
+                  className="h-10 w-full"
+                >
+                  <SelectValue placeholder="Select a login type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {BOOKMARK_LOGIN_TYPE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription>
+                Choose how this bookmark authenticates: MS SSO, FreeIPA, or
+                Normal Login.
+              </FieldDescription>
+            </Field>
 
             <Field data-invalid={errors.tags ? true : undefined}>
               <FieldLabel htmlFor="bookmark-tags">Tags</FieldLabel>

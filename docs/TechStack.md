@@ -73,7 +73,8 @@ Dev tooling at the root: `typescript`, `concurrently`.
   `collapsible="icon"`) with rounded floating corners, no shadow, a subtle
   ring, and a matching mobile sheet; brand icon, collapsible Apps
   tree group, centered icon rail with active-dot indicator, footer version
-  label (`alpha-1.0`) plus icon-only theme/sign-out buttons; lazy
+  label (`v<currentVersion>` from `/api/health`, matching the GitHub release tag)
+plus icon-only theme/sign-out buttons; lazy
   Dashboard/Settings/tool routes; and a `Suspense` skeleton
   fallback. The shell uses semantic `sidebar` and `background` tokens;
   light-mode page canvas stays `#FFFFFF`. Sidebar collapsed state is written to
@@ -181,9 +182,10 @@ Dev tooling at the root: `typescript`, `concurrently`.
   unique case-insensitively across active and archived records; Email is
   format-validated only. Birth Date is validated `DD/MM` (stored `DD/MM`);
   Date Joined is validated `DD/MM/YYYY`, stored as ISO, displayed
-  `dd/mm/yyyy`. Status is Hired, Probation (active, amber badge), or
-  Terminated; Terminated auto-archives, editing back to Hired or Probation
-  restores, and Restore on a Terminated employee sets Hired. Bulk Add posts CSV
+  `dd/mm/yyyy`. Status is Hired, Probation (active, amber badge), PIP
+  (active, cobalt badge), or Terminated; Terminated auto-archives, editing back
+  to Hired, Probation, or PIP restores, and Restore on a Terminated employee
+  sets Hired. Bulk Add posts CSV
   text parsed server-side with `csv-parse`; validation is all-or-nothing with
   row-level errors returned in `ApiError.errors` (the template endpoint serves
   headers-only CSV; departments/teams are never auto-created); valid rows
@@ -213,7 +215,9 @@ Dev tooling at the root: `typescript`, `concurrently`.
   `BookmarkIcon`). Table/list view with row actions, favorites (sort first,
   then title), client-side search over title/URL/category/tags, and
   Type/Category/Tag/Favorite filters. Fields: required Title, URL, Type,
-  Category; optional Tags (max 20 × 32 chars) and Favorite. Types and
+  Category; Login Type dropdown (`MS SSO`, `FreeIPA`, `Normal Login`; stored
+  as `loginType` `ms_sso`/`freeipa`/`normal_login`, default `normal_login`);
+  optional Tags (max 20 × 32 chars) and Favorite. Types and
   Categories are managed lists in the **Manage Lists** dialog: types are seeded
   with Internal Tool, Confluence, and Website; categories are seeded with
   General. Both can be added, duplicate names are rejected case-insensitively,
@@ -227,7 +231,8 @@ Dev tooling at the root: `typescript`, `concurrently`.
   has a **Favorite Bookmarks** card listing all star-marked bookmarks with
   new-tab links, loading/empty/error states, and an **Open Bookmarks** link.
   Data lives in `bookmark_types`, `bookmark_categories`, `bookmarks`, and
-  `bookmark_tags` (migrations `0014_bookmarks.sql` and `0015_bookmark_types.sql`).
+  `bookmark_tags` (migrations `0014_bookmarks.sql`, `0015_bookmark_types.sql`,
+  and `0020_bookmark_login_type.sql`).
 - **Backup and restore:** Settings → **Backup** (manual only) downloads a
   consistent SQLite snapshot via `node:sqlite` `backup()` as
   `supertools-backup-<timestamp>.db`. Restore uploads a raw
@@ -309,8 +314,9 @@ Dev tooling at the root: `typescript`, `concurrently`.
   `useUpdateCheck` (`apps/web/src/settings/UpdateCheckContext.tsx`) centralizes
   the authenticated-shell update check (on mount, hourly background refresh,
   and manual refresh from the Updates tab); the sidebar footer next to
-  `alpha-1.0` renders a cobalt `Update` pill link to `/settings?tab=updates`
-  whenever `updateAvailable` is true.
+  installed version label (`v<currentVersion>` from `/api/health`, matching the
+  GitHub release tag) renders a cobalt `Update` pill link to
+  `/settings?tab=updates` whenever `updateAvailable` is true.
   `.github/workflows/release.yml`
   publishes tag-driven releases (checks all workspace versions match the tag,
   runs typecheck/tests/build, zips source + built web UI without
@@ -320,9 +326,10 @@ Dev tooling at the root: `typescript`, `concurrently`.
   optional native packages resolve correctly, and Node/npm are already
   required. `SUPERTOOLS_UPDATE_API_BASE_URL` overrides the GitHub API base URL
   for local tests.
-- **Main content width:** the authenticated content column uses `max-w-7xl`
-  with responsive padding so wide tables (such as Tasks and EMS) and the Notes
-  split view have room to breathe.
+- **Main content width:** the authenticated content column uses
+  `max-w-screen-2xl` (1536px) with responsive padding so wide tables (such as
+  Tasks and EMS), the Dashboard cards, and the Notes split view have room to
+  breathe on large screens.
 
 ## Typography
 
@@ -441,8 +448,15 @@ Usage rules:
   `deepseek_settings` row; `0017_ai_chat_settings.sql` for chat provider
   selection and OpenAI-compatible chat config; `0018_ems_ask.sql` for
   `ems_ask_threads` and `ems_ask_messages`; `0019_shortcut_settings.sql` for
-  customizable shortcut bindings), applied in filename order one transaction
-  per file and tracked in `schema_migrations`. Never edit an applied migration.
+  customizable shortcut bindings; `0020_bookmark_login_type.sql` adds
+  `bookmarks.login_type` with MS SSO/FreeIPA/Normal Login validation and
+  `normal_login` default; `0021_ems_pip_status.sql` rebuilds `employees` to add
+  `pip` to the status CHECK constraint), applied in filename order one
+  transaction per file and tracked in `schema_migrations`. The migration runner
+  disables foreign-key enforcement during each migration (so parent-table
+  rebuilds do not cascade-delete child rows), runs `PRAGMA foreign_key_check`
+  before commit, and re-enables foreign keys afterward. Never edit an applied
+  migration.
 - **Query style:** plain SQL with prepared statements; no ORM.
 
 ## Tooling and scripts
@@ -484,7 +498,7 @@ Root scripts (from `package.json`):
   Notes create/validation/update/tag replacement/pin ordering/updated_at
   behavior/cascade delete/persistence, and EMS department/team CRUD and delete
   constraints, employee create/edit/archive/restore/delete/validation,
-  Probation status, Terminated auto-archive and rehire/probation restore,
+  Probation and PIP status, Terminated auto-archive and rehire/probation/PIP restore,
   Employee ID uniqueness including
   archived, duplicate email allowance, CSV template, all-or-nothing bulk
   import with row errors, flexible headers, and persistence across reopen;
@@ -494,7 +508,8 @@ Root scripts (from `package.json`):
   background embedding status, mocked-provider embeddings, semantic search
   ranking/filters, model-change needs-re-embed, re-embed-all, and retry; and
   Bookmarks type/category seeding, CRUD and delete guards, bookmark
-  CRUD/tags/favorites, URL validation, normalized duplicate rejection, and
+  CRUD/tags/favorites, login type (MS SSO/FreeIPA/Normal Login) default,
+  update, and validation, URL validation, normalized duplicate rejection, and
   delete behavior; shortcut settings defaults/validation/conflict rejection and
   persistence across restart; app update version parsing/comparison, GitHub
   release metadata + caching/force refresh/no-release handling, safe zip

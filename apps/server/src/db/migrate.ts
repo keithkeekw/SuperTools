@@ -39,24 +39,37 @@ export function runMigrations(
   const newlyApplied: string[] = [];
   const record = db.prepare('INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)');
 
-  for (const file of files) {
-    if (applied.has(file)) {
-      continue;
+  // Table rebuilds (for example, changing a CHECK constraint on a parent table
+  // referenced by child tables) need foreign key enforcement disabled so DROP
+  // TABLE does not cascade-delete child rows. Re-enable and verify integrity
+  // after every migration.
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    for (const file of files) {
+      if (applied.has(file)) {
+        continue;
+      }
+
+      const sql = readFileSync(join(migrationsDir, file), 'utf8');
+
+      db.exec('BEGIN');
+      try {
+        db.exec(sql);
+        record.run(file, new Date().toISOString());
+        const violations = db.prepare('PRAGMA foreign_key_check').all();
+        if (violations.length > 0) {
+          throw new Error('Foreign key check failed after migration.');
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw new Error(`Migration failed: ${file}`, { cause: error });
+      }
+
+      newlyApplied.push(file);
     }
-
-    const sql = readFileSync(join(migrationsDir, file), 'utf8');
-
-    db.exec('BEGIN');
-    try {
-      db.exec(sql);
-      record.run(file, new Date().toISOString());
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw new Error(`Migration failed: ${file}`, { cause: error });
-    }
-
-    newlyApplied.push(file);
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
   }
 
   return newlyApplied;

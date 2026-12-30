@@ -76,6 +76,7 @@ function isStatusFilter(value: unknown): value is EmployeeStatusFilter {
     value === 'all' ||
     value === 'hired' ||
     value === 'probation' ||
+    value === 'pip' ||
     value === 'terminated'
   );
 }
@@ -411,7 +412,7 @@ export default function EmsTool() {
       label: 'Active Employees',
       description: `Show active employees (${activeCount})`,
       icon: UsersIcon,
-      keywords: ['tab', 'hired', 'probation', 'current'],
+      keywords: ['tab', 'hired', 'probation', 'pip', 'current'],
       run: () => setTab('active'),
     },
     {

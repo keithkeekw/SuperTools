@@ -5,6 +5,7 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const STATUS_OPTIONS: { value: EmployeeStatus; label: string }[] = [
   { value: 'hired', label: 'Hired' },
   { value: 'probation', label: 'Probation' },
+  { value: 'pip', label: 'PIP' },
   { value: 'terminated', label: 'Terminated' },
 ];
 
@@ -51,6 +52,9 @@ export function statusLabel(status: EmployeeStatus): string {
   if (status === 'probation') {
     return 'Probation';
   }
+  if (status === 'pip') {
+    return 'PIP';
+  }
   return 'Terminated';
 }
 
@@ -60,6 +64,9 @@ export function employeeStatusBadgeClass(status: EmployeeStatus): string {
   }
   if (status === 'probation') {
     return 'border-warning/30 bg-warning/10 text-warning';
+  }
+  if (status === 'pip') {
+    return 'border-cobalt-200 bg-cobalt-50 text-cobalt-700 dark:border-cobalt-800 dark:bg-cobalt-950/40 dark:text-cobalt-300';
   }
   return 'border-destructive/25 bg-destructive/10 text-destructive';
 }

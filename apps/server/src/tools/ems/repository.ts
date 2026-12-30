@@ -440,7 +440,7 @@ export function normalizeEmployeeStatus(
     return fallback;
   }
   if (typeof value !== 'string') {
-    throw new EmsError(400, 'Status must be Hired, Probation, or Terminated.');
+    throw new EmsError(400, 'Status must be Hired, Probation, PIP, or Terminated.');
   }
   const normalized = value.trim().toLocaleLowerCase();
   if (normalized.length === 0) {
@@ -452,10 +452,13 @@ export function normalizeEmployeeStatus(
   if (normalized === 'probation') {
     return 'probation';
   }
+  if (normalized === 'pip') {
+    return 'pip';
+  }
   if (normalized === 'terminated') {
     return 'terminated';
   }
-  throw new EmsError(400, 'Status must be Hired, Probation, or Terminated.');
+  throw new EmsError(400, 'Status must be Hired, Probation, PIP, or Terminated.');
 }
 
 function normalizeFullLegalName(value: unknown): string {

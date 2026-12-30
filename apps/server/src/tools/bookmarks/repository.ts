@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type {
   Bookmark,
   BookmarkCategory,
+  BookmarkLoginType,
   BookmarkType,
 } from '@supertools/shared';
 
@@ -31,6 +32,7 @@ interface BookmarkRow {
   type_name: string;
   category_id: string;
   category_name: string;
+  login_type: BookmarkLoginType;
   favorite: number;
   created_at: string;
   updated_at: string;
@@ -92,6 +94,7 @@ function rowToBookmark(row: BookmarkRow, tags: string[]): Bookmark {
     typeName: row.type_name,
     categoryId: row.category_id,
     categoryName: row.category_name,
+    loginType: row.login_type,
     tags,
     favorite: row.favorite === 1,
     createdAt: row.created_at,
@@ -148,6 +151,31 @@ function normalizeFavorite(value: unknown, fallback: boolean): boolean {
     throw new BookmarkError(400, 'Favorite must be true or false.');
   }
   return value;
+}
+
+const BOOKMARK_LOGIN_TYPES: readonly BookmarkLoginType[] = [
+  'ms_sso',
+  'freeipa',
+  'normal_login',
+];
+
+function normalizeLoginType(
+  value: unknown,
+  fallback: BookmarkLoginType,
+): BookmarkLoginType {
+  if (value === undefined) {
+    return fallback;
+  }
+  if (
+    typeof value !== 'string' ||
+    !BOOKMARK_LOGIN_TYPES.includes(value as BookmarkLoginType)
+  ) {
+    throw new BookmarkError(
+      400,
+      'Login type must be MS SSO, FreeIPA, or Normal Login.',
+    );
+  }
+  return value as BookmarkLoginType;
 }
 
 function normalizeTags(value: unknown): string[] {
@@ -215,7 +243,7 @@ function readTags(db: DatabaseSync, bookmarkId: string): string[] {
 
 const BOOKMARK_SELECT = `
   SELECT b.id, b.title, b.url, b.url_key, b.type_id, t.name AS type_name,
-         b.category_id, c.name AS category_name, b.favorite,
+         b.category_id, c.name AS category_name, b.login_type, b.favorite,
          b.created_at, b.updated_at
   FROM bookmarks b
   JOIN bookmark_types t ON t.id = b.type_id
@@ -448,6 +476,7 @@ export function createBookmark(db: DatabaseSync, input: unknown): Bookmark {
   const typeId = normalizeTypeId(db, input.typeId);
   const { url, urlKey } = normalizeUrl(input.url);
   const categoryId = normalizeCategoryId(db, input.categoryId);
+  const loginType = normalizeLoginType(input.loginType, 'normal_login');
   const favorite = normalizeFavorite(input.favorite, false);
   const tags = normalizeTags(input.tags);
   assertUniqueUrl(db, urlKey, null);
@@ -457,8 +486,8 @@ export function createBookmark(db: DatabaseSync, input: unknown): Bookmark {
   inTransaction(db, () => {
     db.prepare(
       `INSERT INTO bookmarks
-         (id, title, url, url_key, type_id, category_id, favorite, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, title, url, url_key, type_id, category_id, login_type, favorite, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       title,
@@ -466,6 +495,7 @@ export function createBookmark(db: DatabaseSync, input: unknown): Bookmark {
       urlKey,
       typeId,
       categoryId,
+      loginType,
       favorite ? 1 : 0,
       now,
       now,
@@ -498,6 +528,10 @@ export function updateBookmark(
     'categoryId' in input
       ? normalizeCategoryId(db, input.categoryId)
       : current.categoryId;
+  const loginType =
+    'loginType' in input
+      ? normalizeLoginType(input.loginType, current.loginType)
+      : current.loginType;
   const favorite =
     'favorite' in input
       ? normalizeFavorite(input.favorite, current.favorite)
@@ -510,7 +544,7 @@ export function updateBookmark(
     db.prepare(
       `UPDATE bookmarks
        SET title = ?, url = ?, url_key = ?, type_id = ?, category_id = ?,
-           favorite = ?, updated_at = ?
+           login_type = ?, favorite = ?, updated_at = ?
        WHERE id = ?`,
     ).run(
       title,
@@ -518,6 +552,7 @@ export function updateBookmark(
       urlKey,
       typeId,
       categoryId,
+      loginType,
       favorite ? 1 : 0,
       updatedAt,
       id,

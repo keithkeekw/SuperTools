@@ -192,9 +192,10 @@ The Command Menu provides:
 SuperTools checks the public GitHub Releases page for
 [`keithkeekw/SuperTools`](https://github.com/keithkeekw/SuperTools) when you
 open **Settings → Updates** or click **Check for Updates** (results are cached
-for 10 minutes). When a newer release is available, a cobalt **Update**
-indicator appears in the sidebar footer next to `alpha-1.0` and links directly
-to **Settings → Updates**. Updates always require manual confirmation:
+for 10 minutes). The sidebar footer shows the installed version (`vX.Y.Z`, matching the GitHub
+Release tag). When a newer release is available, a cobalt **Update** indicator
+appears next to it and links directly to **Settings → Updates**. Updates always
+require manual confirmation:
 
 1. Review the release notes and click **Update Now**, then **Update and
    Restart**.
@@ -294,7 +295,7 @@ docs/
 - **EMS** (`/tools/ems`) — Employee Management System. Manage employee records
   for the organisation with Full Legal Name, AKA, Employee ID, Email, managed
   Departments and Teams, Birth Date (`DD/MM`), Date Joined (`DD/MM/YYYY`), and
-  Status (Hired/Probation/Terminated; Terminated auto-archives). Supports add/edit,
+  Status (Hired/Probation/PIP/Terminated; Terminated auto-archives). Supports add/edit,
   manual Archive/Restore, permanent Remove with confirmation, search, filters,
   sorting, Active/Archived tabs, all-or-nothing bulk add from a
   downloadable CSV template with row-level error reporting, and **Export** of
@@ -317,7 +318,8 @@ docs/
   articles, and external websites. Supports Title, URL, Type, and Category
   from managed lists (Types seeded with Internal Tool/Confluence/Website;
   Categories seeded with General; items can be added in **Manage Lists** and
-  cannot be deleted while in use), plus Tags and Favorite. All URLs must be
+  cannot be deleted while in use), Login Type (MS SSO, FreeIPA, or Normal
+  Login; default Normal Login), plus Tags and Favorite. All URLs must be
   valid `http://` or `https://` addresses. Duplicate URLs and invalid URLs are
   rejected; clicking a bookmark or its title opens it in a new tab. Includes
   client-side search, Type/Category/Tag/Favorite filters, and direct

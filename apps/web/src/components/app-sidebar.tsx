@@ -78,10 +78,14 @@ export function AppSidebar({
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { status: appsStatus, isToolEnabled, orderedTools } = useAppSettings();
   const { settings: shortcuts } = useShortcutSettings();
-  const { check: updateCheck } = useUpdateCheck();
+  const {
+    check: updateCheck,
+    currentVersion: appVersion,
+  } = useUpdateCheck();
   const updateAvailable = Boolean(
     updateCheck?.updateAvailable && updateCheck.release,
   );
+  const versionLabel = appVersion ? `v${appVersion}` : '…';
   const [appsOpen, setAppsOpen] = useState(true);
 
   const showApps = appsOpen || (!isMobile && state === 'collapsed');
@@ -224,12 +228,12 @@ export function AppSidebar({
             <span
               className="flex items-center gap-1.5 px-2 text-[11px] leading-none font-medium text-sidebar-foreground/50"
               title={
-                updateCheck
-                  ? `SuperTools alpha-1.0 · Installed version v${updateCheck.currentVersion}`
-                  : 'SuperTools alpha-1.0'
+                appVersion
+                  ? `SuperTools ${versionLabel} · Installed version matching GitHub release tag`
+                  : 'Loading SuperTools version'
               }
             >
-              <span>alpha-1.0</span>
+              <span className="tabular-nums">{versionLabel}</span>
               {updateAvailable && updateCheck?.release && (
                 <Link
                   to="/settings?tab=updates"

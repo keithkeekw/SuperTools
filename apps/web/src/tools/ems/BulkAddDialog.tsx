@@ -159,7 +159,7 @@ export function BulkAddDialog({
               Columns: Full Legal Name, Also Known As, Employee ID, Email
               Address, Department, Team, Birth Date, Date Joined, Status. Use
               DD/MM for Birth Date, DD/MM/YYYY for Date Joined, and Hired,
-              Probation, or Terminated (blank defaults to Hired). Departments and teams must
+              Probation, PIP, or Terminated (blank defaults to Hired). Departments and teams must
               already exist in Manage Lists; the template contains headers only.
             </p>
             <pre className="m-0 max-w-full min-w-0 overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed text-foreground">

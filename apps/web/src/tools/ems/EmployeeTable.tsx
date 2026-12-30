@@ -34,7 +34,6 @@ import {
 } from '@/components/ui/table';
 import {
   employeeStatusBadgeClass,
-  formatBirthDate,
   formatJoinedDate,
   statusLabel,
   type EmployeeSort,
@@ -144,7 +143,6 @@ export function EmployeeTable({
             <SortHeader label="Email" column="email" sort={sort} onSort={onSort} />
             <SortHeader label="Department" column="departmentName" sort={sort} onSort={onSort} />
             <SortHeader label="Team" column="teamName" sort={sort} onSort={onSort} />
-            <SortHeader label="Birth Date" column="birthDate" sort={sort} onSort={onSort} />
             <SortHeader label="Date Joined" column="dateJoined" sort={sort} onSort={onSort} />
             <SortHeader label="Status" column="status" sort={sort} onSort={onSort} />
             <TableHead className="text-right">
@@ -156,7 +154,7 @@ export function EmployeeTable({
         <TableBody>
           {employees.length === 0 ? (
             <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={9} className="py-14 text-center whitespace-normal">
+              <TableCell colSpan={8} className="py-14 text-center whitespace-normal">
                 {hasAnyInTab ? (
                   <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
                     <SearchXIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
@@ -277,9 +275,6 @@ export function EmployeeTable({
                   title={employee.teamName ?? 'No team assigned'}
                 >
                   {employee.teamName ?? '—'}
-                </TableCell>
-                <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
-                  {formatBirthDate(employee.birthDate)}
                 </TableCell>
                 <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
                   {formatJoinedDate(employee.dateJoined)}

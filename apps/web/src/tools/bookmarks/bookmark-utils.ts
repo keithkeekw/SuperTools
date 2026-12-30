@@ -1,8 +1,28 @@
-import type { Bookmark } from '@supertools/shared';
+import type { Bookmark, BookmarkLoginType } from '@supertools/shared';
 
 export const BOOKMARK_TYPE_TOOL_ID = 'bookmark-type-tool';
 export const BOOKMARK_TYPE_CONFLUENCE_ID = 'bookmark-type-confluence';
 export const BOOKMARK_TYPE_WEBSITE_ID = 'bookmark-type-website';
+
+export const BOOKMARK_LOGIN_TYPE_OPTIONS: {
+  value: BookmarkLoginType;
+  label: string;
+}[] = [
+  { value: 'ms_sso', label: 'MS SSO' },
+  { value: 'freeipa', label: 'FreeIPA' },
+  { value: 'normal_login', label: 'Normal Login' },
+];
+
+export function isBookmarkLoginType(value: unknown): value is BookmarkLoginType {
+  return BOOKMARK_LOGIN_TYPE_OPTIONS.some((option) => option.value === value);
+}
+
+export function bookmarkLoginTypeLabel(value: BookmarkLoginType): string {
+  return (
+    BOOKMARK_LOGIN_TYPE_OPTIONS.find((option) => option.value === value)
+      ?.label ?? value
+  );
+}
 
 export interface BookmarkFilters {
   search: string;

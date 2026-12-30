@@ -169,6 +169,8 @@ describe('database migrations', () => {
       '0017_ai_chat_settings.sql',
       '0018_ems_ask.sql',
       '0019_shortcut_settings.sql',
+      '0020_bookmark_login_type.sql',
+      '0021_ems_pip_status.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -201,8 +203,103 @@ describe('database migrations', () => {
       '0017_ai_chat_settings.sql',
       '0018_ems_ask.sql',
       '0019_shortcut_settings.sql',
+      '0020_bookmark_login_type.sql',
+      '0021_ems_pip_status.sql',
     ]);
     second.close();
+  });
+
+  it('preserves EMS child rows and foreign keys when adding the PIP status', () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    const partialMigrations = join(dir, 'migrations');
+    const sourceMigrations = join(import.meta.dirname, '../src/db/migrations');
+    mkdirSync(partialMigrations, { recursive: true });
+    for (const file of readdirSync(sourceMigrations)) {
+      if (file.endsWith('.sql') && file <= '0020_bookmark_login_type.sql') {
+        copyFileSync(
+          join(sourceMigrations, file),
+          join(partialMigrations, file),
+        );
+      }
+    }
+
+    const oldDb = openDatabase({ dbPath, migrationsDir: partialMigrations });
+    const now = new Date().toISOString();
+    oldDb
+      .prepare(
+        `INSERT INTO departments (id, name, created_at, updated_at)
+         VALUES ('dept-1', 'Engineering', ?, ?)`,
+      )
+      .run(now, now);
+    oldDb
+      .prepare(
+        `INSERT INTO employees (
+           id, full_legal_name, employee_id, email, department_id,
+           date_joined, status, created_at, updated_at
+         ) VALUES ('emp-1', 'Pip Person', 'EMP-1', 'pip@example.com', 'dept-1',
+           '2025-01-01', 'probation', ?, ?)`,
+      )
+      .run(now, now);
+    oldDb
+      .prepare(
+        `INSERT INTO employee_notes (
+           id, employee_id, note_type_id, note_date, body, sentiment,
+           created_at, updated_at
+         ) VALUES ('note-1', 'emp-1', 'note-type-milestone', '2026-01-01',
+           'Kept note', 'neutral', ?, ?)`,
+      )
+      .run(now, now);
+    oldDb
+      .prepare(
+        `INSERT INTO ems_ask_threads (
+           id, employee_id, title, created_at, updated_at
+         ) VALUES ('thread-1', 'emp-1', 'Chat', ?, ?)`,
+      )
+      .run(now, now);
+    oldDb.close();
+
+    const upgraded = openDatabase({ dbPath });
+    try {
+      expect(
+        upgraded.prepare("SELECT status FROM employees WHERE id = 'emp-1'").get(),
+      ).toEqual({ status: 'probation' });
+      expect(
+        upgraded
+          .prepare("SELECT COUNT(*) AS count FROM employee_notes WHERE employee_id = 'emp-1'")
+          .get(),
+      ).toEqual({ count: 1 });
+      expect(
+        upgraded
+          .prepare("SELECT COUNT(*) AS count FROM ems_ask_threads WHERE employee_id = 'emp-1'")
+          .get(),
+      ).toEqual({ count: 1 });
+      const pragma = upgraded.prepare('PRAGMA foreign_keys').get() as {
+        foreign_keys: number;
+      };
+      expect(pragma.foreign_keys).toBe(1);
+
+      upgraded
+        .prepare("UPDATE employees SET status = 'pip' WHERE id = 'emp-1'")
+        .run();
+      expect(
+        upgraded.prepare("SELECT status FROM employees WHERE id = 'emp-1'").get(),
+      ).toEqual({ status: 'pip' });
+
+      upgraded.prepare("DELETE FROM employees WHERE id = 'emp-1'").run();
+      expect(
+        upgraded
+          .prepare("SELECT COUNT(*) AS count FROM employee_notes WHERE employee_id = 'emp-1'")
+          .get(),
+      ).toEqual({ count: 0 });
+      expect(
+        upgraded
+          .prepare("SELECT COUNT(*) AS count FROM ems_ask_threads WHERE employee_id = 'emp-1'")
+          .get(),
+      ).toEqual({ count: 0 });
+    } finally {
+      upgraded.close();
+    }
   });
 
   it('migrates existing bookmarks and tags to managed bookmark types', () => {
@@ -2012,7 +2109,7 @@ describe('ems tool', () => {
       },
       {
         payload: { ...basePayload, status: 'retired' },
-        message: 'Status must be Hired, Probation, or Terminated.',
+        message: 'Status must be Hired, Probation, PIP, or Terminated.',
       },
     ];
     for (const { payload, message } of invalidCases) {
@@ -2033,6 +2130,18 @@ describe('ems tool', () => {
     expect(probation.statusCode).toBe(201);
     expect(probation.json()).toMatchObject({
       status: 'probation',
+      archived: false,
+      archivedAt: null,
+    });
+
+    const pip = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: { ...basePayload, employeeId: 'EMP-007', status: 'pip' },
+    });
+    expect(pip.statusCode).toBe(201);
+    expect(pip.json()).toMatchObject({
+      status: 'pip',
       archived: false,
       archivedAt: null,
     });
@@ -2133,6 +2242,28 @@ describe('ems tool', () => {
       archivedAt: null,
     });
 
+    const terminatedForPip = await app.inject({
+      method: 'POST',
+      url: '/api/tools/ems/employees',
+      payload: { ...basePayload, employeeId: 'EMP-008', status: 'terminated' },
+    });
+    expect(terminatedForPip.statusCode).toBe(201);
+    expect(terminatedForPip.json()).toMatchObject({
+      status: 'terminated',
+      archived: true,
+    });
+    const movedToPip = await app.inject({
+      method: 'PATCH',
+      url: `/api/tools/ems/employees/${terminatedForPip.json().id}`,
+      payload: { status: 'pip' },
+    });
+    expect(movedToPip.statusCode).toBe(200);
+    expect(movedToPip.json()).toMatchObject({
+      status: 'pip',
+      archived: false,
+      archivedAt: null,
+    });
+
     const blockedTeamDelete = await app.inject({
       method: 'DELETE',
       url: `/api/tools/ems/teams/${platform.id}`,
@@ -2225,6 +2356,7 @@ describe('ems tool', () => {
       'John Roe,,EMP-102,john@example.com,Sales,,,03/01/2025,Terminated',
       'Sam Blank,,EMP-103,sam@example.com,Engineering,,,04/04/2024,',
       'Pat Probation,,EMP-104,pat@example.com,Engineering,Platform,01/01,06/06/2024,Probation',
+      'Pip Plan,,EMP-105,pip@example.com,Engineering,Platform,02/02,07/07/2024,PIP',
     ].join('\n');
     const imported = await app.inject({
       method: 'POST',
@@ -2232,11 +2364,11 @@ describe('ems tool', () => {
       payload: { csv: validCsv },
     });
     expect(imported.statusCode).toBe(200);
-    expect(imported.json()).toEqual({ imported: 4 });
+    expect(imported.json()).toEqual({ imported: 5 });
 
     const afterImport = await app.inject({ method: 'GET', url: '/api/tools/ems/employees' });
     const employees = afterImport.json() as Array<Record<string, unknown>>;
-    expect(employees).toHaveLength(5);
+    expect(employees).toHaveLength(6);
     const jane = employees.find((employee) => employee.employeeId === 'EMP-101');
     expect(jane).toMatchObject({
       fullLegalName: 'Doe, Jane',
@@ -2265,6 +2397,13 @@ describe('ems tool', () => {
       status: 'probation',
       archived: false,
     });
+    const pipEmployee = employees.find(
+      (employee) => employee.employeeId === 'EMP-105',
+    );
+    expect(pipEmployee).toMatchObject({
+      status: 'pip',
+      archived: false,
+    });
 
     const invalidCsv = [
       'Full Legal Name,Also Known As,Employee ID,Email Address,Department,Team,Birth Date,Date Joined,Status',
@@ -2291,11 +2430,11 @@ describe('ems tool', () => {
         { row: 5, message: 'Birth date must be a valid DD/MM date.' },
         { row: 6, message: 'Employee ID already exists.' },
         { row: 7, message: 'Employee ID "EMP-201" appears more than once in the file.' },
-        { row: 8, message: 'Status must be Hired, Probation, or Terminated.' },
+        { row: 8, message: 'Status must be Hired, Probation, PIP, or Terminated.' },
       ],
     });
     const afterRejected = await app.inject({ method: 'GET', url: '/api/tools/ems/employees' });
-    expect(afterRejected.json()).toHaveLength(5);
+    expect(afterRejected.json()).toHaveLength(6);
 
     const missingColumn = await app.inject({
       method: 'POST',
@@ -2337,7 +2476,7 @@ describe('ems tool', () => {
     expect(flexibleHeaders.statusCode).toBe(200);
     expect(flexibleHeaders.json()).toEqual({ imported: 1 });
     const listWithFlex = await app.inject({ method: 'GET', url: '/api/tools/ems/employees' });
-    expect(listWithFlex.json()).toHaveLength(6);
+    expect(listWithFlex.json()).toHaveLength(7);
 
     await app.close();
   });
@@ -4406,6 +4545,7 @@ describe('bookmarks tool', () => {
         url: 'https://tools.example.com/tasks',
         typeId: portalTypeId,
         categoryId: generalId,
+        loginType: 'ms_sso',
         tags: ['Daily', 'daily', '  Planning  '],
         favorite: true,
       },
@@ -4418,6 +4558,7 @@ describe('bookmarks tool', () => {
       typeName: 'Portal',
       categoryId: generalId,
       categoryName: 'General',
+      loginType: 'ms_sso',
       tags: ['Daily', 'Planning'],
       favorite: true,
     });
@@ -4438,6 +4579,7 @@ describe('bookmarks tool', () => {
       typeId: confluenceTypeId,
       typeName: 'Confluence',
       categoryName: 'Docs',
+      loginType: 'normal_login',
       favorite: false,
     });
     const wikiId = wiki.json().id as string;
@@ -4456,6 +4598,7 @@ describe('bookmarks tool', () => {
         title: 'Architecture Handbook',
         typeId: websiteTypeId,
         categoryId: generalId,
+        loginType: 'freeipa',
         tags: ['Reference', 'Engineering'],
         favorite: true,
       },
@@ -4467,6 +4610,7 @@ describe('bookmarks tool', () => {
       typeName: 'Website',
       categoryId: generalId,
       categoryName: 'General',
+      loginType: 'freeipa',
       tags: ['Reference', 'Engineering'],
       favorite: true,
     });
@@ -4686,6 +4830,28 @@ describe('bookmarks tool', () => {
       },
     });
     expect(invalidTags.statusCode).toBe(400);
+
+    const invalidLoginType = await app.inject({
+      method: 'POST',
+      url: '/api/tools/bookmarks',
+      payload: {
+        title: 'Bad login type',
+        url: 'https://login.example.com',
+        typeId: websiteTypeId,
+        categoryId: generalId,
+        loginType: 'magic-link',
+      },
+    });
+    expect(invalidLoginType.statusCode).toBe(400);
+    expect(invalidLoginType.json().message).toContain('Login type');
+
+    const updatedLoginType = await app.inject({
+      method: 'PUT',
+      url: `/api/tools/bookmarks/${created.json().id}`,
+      payload: { loginType: 'ms_sso' },
+    });
+    expect(updatedLoginType.statusCode).toBe(200);
+    expect(updatedLoginType.json().loginType).toBe('ms_sso');
 
     await app.close();
   });

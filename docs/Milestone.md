@@ -53,7 +53,7 @@ SuperTools/
 │  │     ├─ db/
 │  │     │  ├─ open.ts     # openDatabase(): pragmas, migration run
 │  │     │  ├─ migrate.ts  # numbered .sql runner, schema_migrations table
-│  │     │  └─ migrations/ # 0001..0019 (init, auth/settings, todos, attachments, progress, notes, ems, probation, ems notes, ai settings, note status, todo note link, tool order, bookmarks, bookmark types, deepseek settings, ai chat settings, ems ask, shortcut settings)
+│  │     │  └─ migrations/ # 0001..0021 (init, auth/settings, todos, attachments, progress, notes, ems, probation, ems notes, ai settings, note status, todo note link, tool order, bookmarks, bookmark types, deepseek settings, ai chat settings, ems ask, shortcut settings, bookmark login type, ems PIP status)
 │  │     └─ tools/         # each tool = folder exporting a Fastify plugin
 │  │        ├─ todos/      # Tasks repository + API routes (id: todos)
 │  │        ├─ notes/      # Notes repository + API routes (id: notes)
@@ -312,7 +312,7 @@ with Dashboard and Settings routes.
   tree items using each tool's registered icon (Tasks: checklist icon, Notes:
   notebook pen icon) in both expanded and collapsed sidebars. It shows the
   empty state **No Apps Yet** when no tools are registered.
-- The `SidebarFooter` contains the version label `alpha-1.0` on the left and
+- The `SidebarFooter` contains the dynamic version label (`v<currentVersion>` from `/api/health`, matching the GitHub release tag) on the left and
   two right-aligned icon buttons: the Light Mode / Dark Mode toggle and
   **Sign Out**. Both buttons keep tooltips and accessible labels; the version
   hides and the buttons stack vertically in the collapsed icon rail.
@@ -1725,9 +1725,10 @@ without touching user data.
   releases/up to date states, release notes and GitHub link, and Update Now.
 - Shared `UpdateCheckProvider` (`apps/web/src/settings/UpdateCheckContext.tsx`)
   checks on authenticated shell mount and hourly, exposes refresh to the
-  Updates tab, and drives a sidebar footer **Update** indicator next to
-  `alpha-1.0` that links to `/settings?tab=updates` when a newer release is
-  available.
+  Updates tab, and drives a sidebar footer **Update** indicator next to the
+  dynamic installed version label (`v<currentVersion>` from `/api/health` and
+  matching the GitHub release tag) that links to `/settings?tab=updates` when a
+  newer release is available.
 - Confirmation dialog explains download/checksum/dependency install/DB
   backup/restart; progress UI shows phases/progress/message/pre-update
   backup; installation disable states prevent concurrent starts.

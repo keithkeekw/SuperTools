@@ -84,6 +84,8 @@ export interface BookmarkCategory {
   updatedAt: string;
 }
 
+export type BookmarkLoginType = 'ms_sso' | 'freeipa' | 'normal_login';
+
 export interface Bookmark {
   id: string;
   title: string;
@@ -92,6 +94,7 @@ export interface Bookmark {
   typeName: string;
   categoryId: string;
   categoryName: string;
+  loginType: BookmarkLoginType;
   tags: string[];
   favorite: boolean;
   createdAt: string;
@@ -103,6 +106,7 @@ export interface CreateBookmarkRequest {
   url: string;
   typeId: string;
   categoryId: string;
+  loginType?: BookmarkLoginType;
   tags?: string[];
   favorite?: boolean;
 }
@@ -112,6 +116,7 @@ export interface UpdateBookmarkRequest {
   url?: string;
   typeId?: string;
   categoryId?: string;
+  loginType?: BookmarkLoginType;
   tags?: string[];
   favorite?: boolean;
 }
@@ -224,7 +229,7 @@ export interface UpdateNoteRequest {
   pinned?: boolean;
 }
 
-export type EmployeeStatus = 'hired' | 'probation' | 'terminated';
+export type EmployeeStatus = 'hired' | 'probation' | 'pip' | 'terminated';
 
 export interface EmsTeam {
   id: string;
