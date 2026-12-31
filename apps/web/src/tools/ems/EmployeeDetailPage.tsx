@@ -4,6 +4,7 @@ import type {
   CreateEmsNoteRequest,
   EmsDepartment,
   EmsNote,
+  EmsNoteExportFormat,
   EmsNoteSentiment,
   EmsNoteStatus,
   Employee,
@@ -17,6 +18,7 @@ import {
   ArrowLeftIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  DownloadIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -28,6 +30,7 @@ import {
   ApiError,
   archiveEmsEmployee,
   deleteEmsEmployee,
+  exportEmsEmployeeNotes,
   getEmsDepartments,
   getEmsEmployee,
   restoreEmsEmployee,
@@ -63,7 +66,9 @@ import { EmployeeDialog, toEmployeeRequest } from './EmployeeDialog';
 import type { EmployeeFormValues } from './EmployeeDialog';
 import { NoteCard } from './NoteCard';
 import { NoteDeleteDialog } from './NoteDeleteDialog';
+import { NoteExportDialog } from './NoteExportDialog';
 import { NoteFormDialog } from './NoteFormDialog';
+import { downloadEmsNotesArchive } from './ems-note-export';
 import {
   NOTE_STATUS_OPTIONS,
   SENTIMENT_OPTIONS,
@@ -150,6 +155,7 @@ export default function EmployeeDetailPage() {
   const [noteFormOpen, setNoteFormOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<EmsNote | null>(null);
   const [deleteNoteTarget, setDeleteNoteTarget] = useState<EmsNote | null>(null);
+  const [exportNotesOpen, setExportNotesOpen] = useState(false);
   const [noteActionError, setNoteActionError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -420,6 +426,21 @@ export default function EmployeeDetailPage() {
     }
   }
 
+  async function handleExportNotes(
+    format: EmsNoteExportFormat,
+  ): Promise<string | null> {
+    try {
+      const { blob, fileName } = await exportEmsEmployeeNotes(employeeId, {
+        format,
+        noteIds: displayedNotes.map(({ note }) => note.id),
+      });
+      downloadEmsNotesArchive(blob, fileName);
+      return null;
+    } catch (exportError) {
+      return errorMessage(exportError);
+    }
+  }
+
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (searchMode === 'semantic') {
@@ -485,6 +506,23 @@ export default function EmployeeDetailPage() {
               setEditingNote(null);
               setNoteFormOpen(true);
             },
+          },
+          {
+            id: 'ems-employee-export-notes',
+            group: 'EMS',
+            label: 'Export Notes',
+            description: 'Export the filtered notes as a ZIP archive',
+            icon: DownloadIcon,
+            keywords: [
+              'download',
+              'pdf',
+              'docx',
+              'markdown',
+              'notes',
+              employee.fullLegalName,
+            ],
+            disabled: notesStatus !== 'ready' || displayedNotes.length === 0,
+            run: () => setExportNotesOpen(true),
           },
           {
             id: 'ems-employee-ask',
@@ -1049,6 +1087,26 @@ export default function EmployeeDetailPage() {
                 Clear Filters
               </Button>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9"
+              disabled={
+                notesStatus !== 'ready' ||
+                semanticLoading ||
+                displayedNotes.length === 0
+              }
+              onClick={() => setExportNotesOpen(true)}
+              title={
+                displayedNotes.length === 0
+                  ? 'No notes match the current search and filters'
+                  : 'Export the displayed notes as MD, DOCX, or PDF'
+              }
+            >
+              <DownloadIcon data-icon="inline-start" />
+              Export Notes
+            </Button>
           </div>
         </div>
 
@@ -1211,6 +1269,13 @@ export default function EmployeeDetailPage() {
         onOpenChange={setAskOpen}
         employee={employee}
         hasNotes={notes.length > 0}
+      />
+
+      <NoteExportDialog
+        open={exportNotesOpen}
+        count={displayedNotes.length}
+        onOpenChange={setExportNotesOpen}
+        onExport={handleExportNotes}
       />
 
       <NoteFormDialog

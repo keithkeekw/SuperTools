@@ -8,6 +8,7 @@ import type {
   UpdateBookmarkRequest,
 } from '@supertools/shared';
 import type { ToolModule } from '../registry.ts';
+import { BookmarkFaviconCache } from './favicon.ts';
 import {
   BookmarkError,
   createBookmark,
@@ -39,6 +40,29 @@ export const bookmarksTool: ToolModule = {
   name: 'Bookmarks',
   description: 'Consolidate links to tools, Confluence articles, and websites.',
   register(app) {
+    const faviconCache = new BookmarkFaviconCache(app.db);
+
+    app.get<{ Querystring: { url?: string } }>(
+      '/favicon',
+      async (request, reply) => {
+        const result = await faviconCache.get(request.query?.url);
+        if (result.status === 'missing') {
+          return reply
+            .code(404)
+            .header('Cache-Control', 'private, max-age=300')
+            .send({
+              error: 'Not Found',
+              message: 'Favicon not available.',
+            });
+        }
+        return reply
+          .header('Content-Type', result.mimeType)
+          .header('Content-Length', String(result.data.length))
+          .header('Cache-Control', 'private, max-age=86400')
+          .send(result.data);
+      },
+    );
+
     app.get('/', async (): Promise<Bookmark[]> => listBookmarks(app.db));
 
     app.post<{ Body: CreateBookmarkRequest }>(

@@ -313,6 +313,11 @@ docs/
   persisted multiple conversations per employee; chat uses the provider
   selected in **Settings → AI** (DeepSeek or OpenAI-compatible). Export includes
   notes in a CSV **Notes** column and a separate XLSX **Notes** sheet.
+  **Export Notes** in the notes filter bar downloads the currently filtered
+  notes as a ZIP containing one MD, DOCX, or PDF document (employee details
+  followed by notes oldest first with Date, Note Type, Title, Sentiment,
+  Status, rendered Markdown body, and linked todos) plus an `attachments/`
+  folder with the exported notes' attachments.
 
 - **Bookmarks** (`/tools/bookmarks`) — consolidate links to tools, Confluence
   articles, and external websites. Supports Title, URL, Type, and Category
@@ -323,7 +328,8 @@ docs/
   valid `http://` or `https://` addresses. Duplicate URLs and invalid URLs are
   rejected; clicking a bookmark or its title opens it in a new tab. Includes
   client-side search, Type/Category/Tag/Favorite filters, and direct
-  `/favicon.ico` favicons with fallback icons. Favorite bookmarks are also
+  `/favicon.ico` favicons fetched once per origin and cached locally with
+  fallback icons. Favorite bookmarks are also
   listed in a **Favorite Bookmarks** card on the Dashboard.
 
 - **Vault** (`/tools/vault`) — store files locally with automatic metadata

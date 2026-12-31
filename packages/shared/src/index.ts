@@ -617,6 +617,13 @@ export interface EmsNote {
   updatedAt: string;
 }
 
+export type EmsNoteExportFormat = 'md' | 'docx' | 'pdf';
+
+export interface ExportEmsNotesRequest {
+  format: EmsNoteExportFormat;
+  noteIds: string[];
+}
+
 export interface CreateEmsNoteRequest {
   noteTypeId: string;
   noteDate: string;

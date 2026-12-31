@@ -65,6 +65,7 @@ import {
   streamAskResponse,
   type PreparedAsk,
 } from './ask.ts';
+import { exportEmployeeNotes } from './notes-export.ts';
 
 const BULK_BODY_LIMIT = 5 * 1024 * 1024;
 const NOTE_BODY_LIMIT = 40 * 1024 * 1024;
@@ -315,6 +316,31 @@ export const emsTool: ToolModule = {
           const note = createNote(app.db, request.params.id, request.body);
           app.embeddings.enqueue(note.id);
           return reply.code(201).send(note);
+        } catch (error) {
+          if (error instanceof EmsError) {
+            return reply.code(error.status).send(errorBody(error));
+          }
+          throw error;
+        }
+      },
+    );
+
+    app.post<{ Params: { id: string } }>(
+      '/employees/:id/notes/export',
+      async (request, reply) => {
+        try {
+          const result = await exportEmployeeNotes(
+            app.db,
+            request.params.id,
+            request.body,
+          );
+          return reply
+            .header('Content-Type', result.contentType)
+            .header(
+              'Content-Disposition',
+              `attachment; filename="${result.fileName}"`,
+            )
+            .send(result.body);
         } catch (error) {
           if (error instanceof EmsError) {
             return reply.code(error.status).send(errorBody(error));

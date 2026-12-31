@@ -74,7 +74,10 @@ export function bookmarkFaviconUrl(bookmark: Bookmark): string | null {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return null;
     }
-    return `${parsed.origin}/favicon.ico`;
+    if (parsed.hostname.length === 0) {
+      return null;
+    }
+    return `/api/tools/bookmarks/favicon?url=${encodeURIComponent(parsed.origin)}`;
   } catch {
     return null;
   }

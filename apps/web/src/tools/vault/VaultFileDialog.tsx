@@ -138,7 +138,7 @@ export function VaultFileDialog({
   const [folderValue, setFolderValue] = useState(UNFILED_VALUE);
   const [tags, setTags] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
-  const [metadataExpanded, setMetadataExpanded] = useState(true);
+  const [metadataExpanded, setMetadataExpanded] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -151,7 +151,7 @@ export function VaultFileDialog({
     setFolderValue(file.folderId ?? UNFILED_VALUE);
     setTags(file.tags);
     setNotes(file.notes ?? '');
-    setMetadataExpanded(true);
+    setMetadataExpanded(false);
     setNameError(null);
     setFormError(null);
     setSaving(false);

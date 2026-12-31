@@ -39,6 +39,7 @@ import type {
   EmsNoteType,
   EmsTeam,
   Employee,
+  ExportEmsNotesRequest,
   HealthResponse,
   Note,
   ReembedAllResponse,
@@ -937,6 +938,32 @@ export function getEmsNotesForEmployees(
   }
   const query = encodeURIComponent(employeeIds.join(','));
   return requestJson<EmsNote[]>(`/api/tools/ems/notes?employeeIds=${query}`);
+}
+
+export async function exportEmsEmployeeNotes(
+  employeeId: string,
+  input: ExportEmsNotesRequest,
+): Promise<{ blob: Blob; fileName: string }> {
+  const response = await fetch(
+    `/api/tools/ems/employees/${encodeURIComponent(employeeId)}/notes/export`,
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'application/zip',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!response.ok) {
+    throw await apiErrorFromResponse(response);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const match = /filename="([^"]+)"/i.exec(disposition);
+  const fileName =
+    match?.[1] ?? `employee-notes-${input.format}.zip`;
+  const blob = await response.blob();
+  return { blob, fileName };
 }
 
 export function emsNoteAttachmentUrl(noteId: string, attachmentId: string): string {

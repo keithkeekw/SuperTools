@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp, APP_VERSION } from '../src/app.ts';
 import { openDatabase } from '../src/db/open.ts';
@@ -192,6 +192,7 @@ describe('database migrations', () => {
       '0029_web_search_firecrawl_provider.sql',
       '0030_chat_checkpoint_snapshots.sql',
       '0031_chat_attachment_notes.sql',
+      '0032_bookmark_favicons.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -236,6 +237,7 @@ describe('database migrations', () => {
       '0029_web_search_firecrawl_provider.sql',
       '0030_chat_checkpoint_snapshots.sql',
       '0031_chat_attachment_notes.sql',
+      '0032_bookmark_favicons.sql',
     ]);
     second.close();
   });
@@ -5440,6 +5442,257 @@ describe('AI settings and EMS notes', () => {
       await app.close();
     }
   });
+
+  it('exports filtered employee notes as MD, DOCX, and PDF ZIP archives with attachments and todos', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const employee = await createEmployee(app, 'EXP-001');
+      const typesResponse = await app.inject({
+        method: 'GET',
+        url: '/api/tools/ems/note-types',
+      });
+      const types = typesResponse.json() as Array<{ id: string; name: string }>;
+      const milestone = types.find((type) => type.name === 'Milestone')!;
+      const feedback = types.find((type) => type.name === 'Feedback')!;
+
+      const attachmentText = 'Attachment content';
+      const laterNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: milestone.id,
+          noteDate: '10/03/2025',
+          title: 'Shipped release',
+          body: [
+            '## Highlights',
+            '',
+            'Worked on **bold** and *italic* plus `code`.',
+            '',
+            '- First point',
+            '- Second point',
+            '',
+            '> A quote',
+            '',
+            '| Item | Value |',
+            '| --- | --- |',
+            '| Alpha | 1 |',
+            '',
+            '```ts',
+            'const x = 1;',
+            '```',
+            '',
+            'See [docs](https://example.com/docs).',
+          ].join('\n'),
+          sentiment: 'positive',
+          status: 'ongoing',
+          attachments: [
+            {
+              name: 'notes.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from(attachmentText).toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(laterNote.statusCode).toBe(201);
+      const noteA = laterNote.json();
+
+      const earlierNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: feedback.id,
+          noteDate: '05/02/2025',
+          body: 'Earlier note body',
+          sentiment: 'neutral',
+          status: 'completed',
+          attachments: [
+            {
+              name: 'notes.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from('Earlier attachment').toString('base64'),
+            },
+            {
+              name: 'extra.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from('Extra attachment').toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(earlierNote.statusCode).toBe(201);
+      const noteB = earlierNote.json();
+
+      const excludedNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${employee.id}/notes`,
+        payload: {
+          noteTypeId: milestone.id,
+          noteDate: '01/01/2025',
+          body: 'Excluded note body',
+          sentiment: 'negative',
+        },
+      });
+      expect(excludedNote.statusCode).toBe(201);
+      const noteC = excludedNote.json();
+
+      const linkedTodo = await app.inject({
+        method: 'POST',
+        url: '/api/tools/todos',
+        payload: {
+          title: 'Follow up on release',
+          priority: 'high',
+          emsNoteId: noteA.id,
+          dueDate: '2025-03-15',
+        },
+      });
+      expect(linkedTodo.statusCode).toBe(201);
+
+      const exportRequest = async (
+        format: string,
+        noteIds: string[],
+        targetEmployeeId = employee.id,
+      ) =>
+        app.inject({
+          method: 'POST',
+          url: `/api/tools/ems/employees/${targetEmployeeId}/notes/export`,
+          payload: { format, noteIds },
+        });
+
+      // Validation errors.
+      const badFormat = await exportRequest('txt', [noteA.id, noteB.id]);
+      expect(badFormat.statusCode).toBe(400);
+      const emptyNotes = await exportRequest('md', []);
+      expect(emptyNotes.statusCode).toBe(400);
+      const missingEmployee = await exportRequest('md', [noteA.id], 'missing');
+      expect(missingEmployee.statusCode).toBe(404);
+      const unknownNote = await exportRequest('md', [noteA.id, 'missing']);
+      expect(unknownNote.statusCode).toBe(400);
+
+      const otherEmployee = await createEmployee(app, 'EXP-002');
+      const foreignNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/ems/employees/${otherEmployee.id}/notes`,
+        payload: {
+          noteTypeId: milestone.id,
+          noteDate: '02/02/2025',
+          body: 'Other employee note',
+          sentiment: 'neutral',
+        },
+      });
+      const foreignExport = await exportRequest('md', [
+        noteA.id,
+        foreignNote.json().id,
+      ]);
+      expect(foreignExport.statusCode).toBe(400);
+
+      // Markdown export.
+      const mdResponse = await exportRequest('md', [noteA.id, noteB.id]);
+      expect(mdResponse.statusCode).toBe(200);
+      expect(mdResponse.headers['content-type']).toContain('application/zip');
+      expect(mdResponse.headers['content-disposition']).toMatch(
+        /attachment; filename="employee-notes-EXP-001-\d{4}-\d{2}-\d{2}\.zip"/,
+      );
+      const mdEntries = unzipSync(new Uint8Array(mdResponse.rawPayload));
+      expect(Object.keys(mdEntries).sort()).toEqual(
+        [
+          'attachments/01_2025-02-05_extra.txt',
+          'attachments/01_2025-02-05_notes.txt',
+          'attachments/02_2025-03-10_notes.txt',
+          'notes.md',
+        ].sort(),
+      );
+      expect(strFromU8(mdEntries['attachments/02_2025-03-10_notes.txt']!)).toBe(
+        attachmentText,
+      );
+      const md = strFromU8(mdEntries['notes.md']!);
+      expect(md).toContain('# Employee Notes — Employee EXP-001');
+      expect(md).toContain('- **Full Legal Name:** Employee EXP-001');
+      expect(md).toContain('- **Employee ID:** EXP-001');
+      expect(md).toContain('- **Archived:** No');
+      expect(md).toContain(
+        '### Note 1 — Feedback (05/02/2025)',
+      );
+      expect(md).toContain('### Note 2 — Shipped release (10/03/2025)');
+      expect(md).toContain('- **Date:** 10/03/2025');
+      expect(md).toContain('- **Note Type:** Milestone');
+      expect(md).toContain('- **Title:** Shipped release');
+      expect(md).toContain('- **Sentiment:** Positive');
+      expect(md).toContain('- **Status:** Ongoing');
+      expect(md).toContain('Worked on **bold** and *italic* plus `code`.');
+      expect(md).toContain(
+        '- [ ] **Follow up on release** — Priority: High · Progress: Open · Status: Active · Due Date: 15/03/2025',
+      );
+      expect(md).not.toContain('Excluded note body');
+      expect(md.indexOf('Note 1 — Feedback')).toBeLessThan(
+        md.indexOf('Note 2 — Shipped release'),
+      );
+
+      // Export without attachments omits the attachments folder.
+      const noAttachments = await exportRequest('md', [noteC.id]);
+      expect(noAttachments.statusCode).toBe(200);
+      expect(
+        Object.keys(unzipSync(new Uint8Array(noAttachments.rawPayload))),
+      ).toEqual(['notes.md']);
+
+      // DOCX export.
+      const docxResponse = await exportRequest('docx', [noteA.id, noteB.id]);
+      expect(docxResponse.statusCode).toBe(200);
+      const docxEntries = unzipSync(new Uint8Array(docxResponse.rawPayload));
+      expect(docxEntries['notes.docx']).toBeDefined();
+      expect(docxEntries['attachments/01_2025-02-05_notes.txt']).toBeDefined();
+      const docxInner = unzipSync(docxEntries['notes.docx']!);
+      expect(docxInner['word/document.xml']).toBeDefined();
+      const documentXml = strFromU8(docxInner['word/document.xml']!);
+      expect(documentXml).toContain('Employee Notes — Employee EXP-001');
+      expect(documentXml).toContain('Shipped release');
+      expect(documentXml).toContain('Follow up on release');
+      expect(documentXml).toContain('Worked on');
+      expect(documentXml).toContain('☐');
+      expect(documentXml).toContain('Earlier note body');
+      expect(documentXml).not.toContain('Excluded note body');
+      const docxText = [
+        ...documentXml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g),
+      ]
+        .map((match) => match[1])
+        .join('');
+      expect(docxText.indexOf('Note 1 — Feedback')).toBeLessThan(
+        docxText.indexOf('Note 2 — Shipped release'),
+      );
+
+      // PDF export.
+      const pdfResponse = await exportRequest('pdf', [noteA.id, noteB.id]);
+      expect(pdfResponse.statusCode).toBe(200);
+      const pdfEntries = unzipSync(new Uint8Array(pdfResponse.rawPayload));
+      expect(pdfEntries['notes.pdf']).toBeDefined();
+      const pdfBytes = pdfEntries['notes.pdf']!;
+      expect(Buffer.from(pdfBytes.subarray(0, 5)).toString('utf8')).toBe(
+        '%PDF-',
+      );
+      const { PDFParse } = await import('pdf-parse');
+      const parser = new PDFParse({ data: new Uint8Array(pdfBytes) });
+      try {
+        const result = await parser.getText();
+        const pdfText = result.text;
+        expect(pdfText).toContain('Employee Notes — Employee EXP-001');
+        expect(pdfText).toContain('Employee EXP-001');
+        expect(pdfText).toContain('Shipped release');
+        expect(pdfText).toContain('Earlier note body');
+        expect(pdfText).toContain('Follow up on release');
+        expect(pdfText).toContain('Priority: High');
+        expect(pdfText).not.toContain('Excluded note body');
+        expect(pdfText.indexOf('Note 1 — Feedback')).toBeLessThan(
+          pdfText.indexOf('Note 2 — Shipped release'),
+        );
+      } finally {
+        await parser.destroy().catch(() => undefined);
+      }
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe('bookmarks tool', () => {
@@ -5941,5 +6194,156 @@ describe('bookmarks tool', () => {
     expect(updatedLoginType.json().loginType).toBe('ms_sso');
 
     await app.close();
+  });
+
+  it('fetches and caches bookmark favicons per origin', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+
+    try {
+      const types = await app.inject({
+        method: 'GET',
+        url: '/api/tools/bookmarks/types',
+      });
+      const websiteTypeId = types
+        .json()
+        .find((type: { name: string }) => type.name === 'Website').id as string;
+      const categories = await app.inject({
+        method: 'GET',
+        url: '/api/tools/bookmarks/categories',
+      });
+      const generalId = categories.json()[0].id as string;
+
+      for (const payload of [
+        {
+          title: 'Internal Dashboard',
+          url: 'https://favicon.example.com/dashboard',
+        },
+        {
+          title: 'Bad Favicon',
+          url: 'https://badfav.example.com/',
+        },
+      ]) {
+        const created = await app.inject({
+          method: 'POST',
+          url: '/api/tools/bookmarks',
+          payload: {
+            ...payload,
+            typeId: websiteTypeId,
+            categoryId: generalId,
+          },
+        });
+        expect(created.statusCode).toBe(201);
+      }
+
+      const requests: string[] = [];
+      const iconBytes = new Uint8Array([0, 0, 1, 0, 1, 2, 3, 4]);
+      globalThis.fetch = (async (input: string | URL | Request) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        requests.push(url);
+        if (url === 'https://favicon.example.com/favicon.ico') {
+          return new Response(Buffer.from(iconBytes), {
+            status: 200,
+            headers: { 'content-type': 'image/x-icon' },
+          });
+        }
+        if (url === 'https://badfav.example.com/favicon.ico') {
+          return new Response('<html>Not a favicon</html>', {
+            status: 200,
+            headers: { 'content-type': 'text/html' },
+          });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      }) as typeof fetch;
+
+      const faviconUrl = (origin: string) =>
+        `/api/tools/bookmarks/favicon?url=${encodeURIComponent(origin)}`;
+
+      const first = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://favicon.example.com'),
+      });
+      expect(first.statusCode).toBe(200);
+      expect(first.headers['content-type']).toContain('image/x-icon');
+      expect(first.headers['cache-control']).toContain('max-age=86400');
+      expect(Buffer.from(first.rawPayload)).toEqual(Buffer.from(iconBytes));
+
+      const second = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://favicon.example.com'),
+      });
+      expect(second.statusCode).toBe(200);
+      expect(Buffer.from(second.rawPayload)).toEqual(Buffer.from(iconBytes));
+      expect(
+        requests.filter((url) => url.includes('favicon.example.com')),
+      ).toHaveLength(1);
+
+      const fullUrlLookup = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://favicon.example.com/dashboard'),
+      });
+      expect(fullUrlLookup.statusCode).toBe(200);
+      expect(
+        requests.filter((url) => url.includes('favicon.example.com')),
+      ).toHaveLength(1);
+
+      const unknown = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://unknown.example.com'),
+      });
+      expect(unknown.statusCode).toBe(404);
+      expect(
+        requests.some((url) => url.includes('unknown.example.com')),
+      ).toBe(false);
+
+      const invalid = await app.inject({
+        method: 'GET',
+        url: faviconUrl('ftp://favicon.example.com'),
+      });
+      expect(invalid.statusCode).toBe(404);
+
+      const badFirst = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://badfav.example.com'),
+      });
+      expect(badFirst.statusCode).toBe(404);
+      const badSecond = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://badfav.example.com'),
+      });
+      expect(badSecond.statusCode).toBe(404);
+      expect(
+        requests.filter((url) => url.includes('badfav.example.com')),
+      ).toHaveLength(1);
+
+      const stored = app.db
+        .prepare(
+          'SELECT status, mime_type, data FROM bookmark_favicons WHERE origin = ?',
+        )
+        .get('https://favicon.example.com') as
+        | { status: string; mime_type: string; data: Uint8Array }
+        | undefined;
+      expect(stored?.status).toBe('ok');
+      expect(stored?.mime_type).toBe('image/x-icon');
+      expect(Buffer.from(stored!.data)).toEqual(Buffer.from(iconBytes));
+
+      const storedMissing = app.db
+        .prepare(
+          'SELECT status FROM bookmark_favicons WHERE origin = ?',
+        )
+        .get('https://badfav.example.com') as
+        | { status: string }
+        | undefined;
+      expect(storedMissing?.status).toBe('missing');
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
   });
 });
