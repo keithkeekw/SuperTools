@@ -3581,7 +3581,7 @@ describe('AI settings and EMS notes', () => {
       });
       expect(defaults.statusCode).toBe(200);
       expect(defaults.json()).toMatchObject({
-        baseUrl: 'https://api.openai.com/v1',
+        baseUrl: 'https://openrouter.ai/api/v1',
         apiKeyConfigured: false,
         apiKeyMasked: null,
         embeddingModel: 'text-embedding-3-small',
@@ -4044,7 +4044,7 @@ describe('AI settings and EMS notes', () => {
     }
   });
 
-  it('uses the AI card for OpenAI-compatible chat and keeps legacy chat settings as fallback', async () => {
+  it('uses the OpenRouter card for OpenAI-compatible chat and keeps legacy chat settings as fallback', async () => {
     const dir = makeTempDir();
     const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
     const originalFetch = globalThis.fetch;

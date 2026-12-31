@@ -1167,8 +1167,8 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
         <CardTitle>Chat Provider</CardTitle>
         <CardDescription>
           Select which AI provider the Chat tool and EMS Ask use for
-          conversations. Ask also requires the embeddings provider below for
-          RAG retrieval.
+          conversations. Ask also requires the embeddings settings in the
+          OpenRouter card below for RAG retrieval.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -1228,7 +1228,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
                 <FieldDescription>
                   DeepSeek uses the settings in the DeepSeek card below.
                   OpenAI-compatible uses the Base URL, API Key, and AI Model
-                  from the AI card below.
+                  from the OpenRouter card below.
                 </FieldDescription>
               </Field>
 
@@ -1245,11 +1245,11 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
               ) : (
                 <Alert>
                   <CircleAlertIcon />
-                  <AlertTitle>Using the AI Card</AlertTitle>
+                  <AlertTitle>Using the OpenRouter Card</AlertTitle>
                   <AlertDescription>
                     {settings.openaiCompatible.configured
-                      ? `Chat and Ask use the Base URL, API Key, and AI Model (${settings.openaiCompatible.chatModel}) from the AI card below.`
-                      : 'OpenAI-compatible chat is not configured yet. Save the AI card below with its Base URL, API Key, and AI Model before using Chat or Ask.'}
+                      ? `Chat and Ask use the Base URL, API Key, and AI Model (${settings.openaiCompatible.chatModel}) from the OpenRouter card below.`
+                      : 'OpenAI-compatible chat is not configured yet. Save the OpenRouter card below with its Base URL, API Key, and AI Model before using Chat or Ask.'}
                   </AlertDescription>
                 </Alert>
               )}
@@ -1370,7 +1370,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
       const saved = await updateAiSettings(currentInput());
       applySettings(saved);
       onSaved();
-      setSuccess('AI settings saved. New and updated notes will be embedded in the background.');
+      setSuccess('OpenRouter settings saved. New and updated notes will be embedded in the background.');
     } catch (saveError) {
       setFormError(errorMessage(saveError));
     } finally {
@@ -1419,18 +1419,18 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
   return (
     <Card>
       <CardHeader className="gap-1">
-        <CardTitle>AI</CardTitle>
+        <CardTitle>OpenRouter</CardTitle>
         <CardDescription>
-          Connect an OpenAI-compatible provider for embeddings (semantic search
-          and automated note indexing) and for chat when Chat Provider is set
-          to OpenAI-compatible. The API key is stored locally in SQLite and is
+          Connect to OpenRouter for embeddings (semantic search and automated
+          note indexing) and for chat when Chat Provider is set to
+          OpenAI-compatible. The API key is stored locally in SQLite and is
           never shown again after saving.
         </CardDescription>
       </CardHeader>
       <CardContent>
         {settings === null && loadError === null ? (
           <div role="status" className="flex flex-col gap-4">
-            <span className="sr-only">Loading AI Settings…</span>
+            <span className="sr-only">Loading OpenRouter Settings…</span>
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
@@ -1438,9 +1438,9 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
         ) : settings === null ? (
           <Alert variant="destructive">
             <CircleAlertIcon />
-            <AlertTitle>Unable to Load AI Settings</AlertTitle>
+            <AlertTitle>Unable to Load OpenRouter Settings</AlertTitle>
             <AlertDescription>
-              {loadError ?? 'Unable to load AI settings.'}
+              {loadError ?? 'Unable to load OpenRouter settings.'}
             </AlertDescription>
             <AlertAction>
               <Button variant="outline" size="sm" onClick={() => void loadSettings()}>
@@ -1470,7 +1470,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                   name="baseUrl"
                   type="url"
                   className="h-10"
-                  placeholder="https://api.openai.com/v1"
+                  placeholder="https://openrouter.ai/api/v1"
                   value={baseUrl}
                   onChange={(event) => {
                     setBaseUrl(event.target.value);
@@ -1481,8 +1481,8 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                   spellCheck={false}
                 />
                 <FieldDescription>
-                  OpenAI-compatible API root, for example
-                  https://api.openai.com/v1 or a local server URL.
+                  OpenRouter API root, for example
+                  https://openrouter.ai/api/v1.
                 </FieldDescription>
               </Field>
 
@@ -1496,7 +1496,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                   placeholder={
                     settings.apiKeyConfigured
                       ? 'Leave blank to keep the saved key'
-                      : 'Enter your API key'
+                      : 'Enter your OpenRouter API key'
                   }
                   value={apiKey}
                   onChange={(event) => {
@@ -1566,7 +1566,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                 id="ai-model"
                 name="aiModel"
                 label="AI Model"
-                description="Model used for Chat tool conversations and EMS Ask when Chat Provider is OpenAI-compatible. Chat and Ask use the Base URL and API Key above with this model instead of the Embedding Model."
+                description="Model used for Chat tool conversations and EMS Ask when Chat Provider is OpenAI-compatible. Chat and Ask use the OpenRouter Base URL and API Key above with this model instead of the Embedding Model."
                 placeholder="gpt-4o-mini"
                 value={aiModel}
                 onChange={(value) => {
@@ -1585,7 +1585,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
               {formError && (
                 <Alert variant="destructive">
                   <CircleAlertIcon />
-                  <AlertTitle>AI Request Failed</AlertTitle>
+                  <AlertTitle>OpenRouter Request Failed</AlertTitle>
                   <AlertDescription>{formError}</AlertDescription>
                 </Alert>
               )}
@@ -1593,7 +1593,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
               {success && (
                 <Alert>
                   <CircleCheckIcon />
-                  <AlertTitle>AI Settings</AlertTitle>
+                  <AlertTitle>OpenRouter Settings</AlertTitle>
                   <AlertDescription>{success}</AlertDescription>
                 </Alert>
               )}
@@ -1602,7 +1602,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                 <Button
                   type="submit"
                   disabled={saving}
-                  title="Save AI settings"
+                  title="Save OpenRouter settings"
                 >
                   <SaveIcon data-icon="inline-start" />
                   {saving ? 'Saving…' : 'Save'}
@@ -1611,7 +1611,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                   type="button"
                   variant="outline"
                   disabled={testing || saving}
-                  title="Test the embeddings provider connection"
+                  title="Test the OpenRouter embeddings connection"
                   onClick={() => void handleTest()}
                 >
                   {testing ? 'Testing…' : 'Test Connection'}
@@ -3779,11 +3779,12 @@ export default function SettingsPage() {
           id: 'settings-tab-ai',
           group: 'Settings',
           label: 'AI',
-          description: 'Configure chat provider, AI model, embeddings, and DeepSeek',
+          description: 'Configure chat provider, OpenRouter, embeddings, and DeepSeek',
           icon: SparklesIcon,
           keywords: [
             'embedding',
             'openai',
+            'openrouter',
             'deepseek',
             'chat',
             'models',
@@ -3874,7 +3875,7 @@ export default function SettingsPage() {
           <TabsTrigger
             value="ai"
             className="px-3"
-            title="Configure chat provider, AI model, embeddings, and DeepSeek"
+            title="Configure chat provider, OpenRouter, embeddings, and DeepSeek"
           >
             AI
           </TabsTrigger>

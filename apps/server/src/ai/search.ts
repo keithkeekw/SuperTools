@@ -79,7 +79,7 @@ export async function semanticSearchNotes(
   if (!settings) {
     throw new AiError(
       400,
-      'AI provider is not configured. Configure Settings → AI to use semantic search.',
+      'AI provider is not configured. Configure Settings → AI → OpenRouter card to use semantic search.',
     );
   }
 

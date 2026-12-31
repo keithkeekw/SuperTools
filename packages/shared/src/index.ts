@@ -812,7 +812,7 @@ export interface AiChatSettings {
 
 export interface UpdateAiChatSettingsRequest {
   provider: AiChatProvider;
-  /** Legacy fallback fields kept for older clients; the UI now uses the AI card. */
+  /** Legacy fallback fields kept for older clients; the UI now uses the OpenRouter card. */
   openaiBaseUrl?: string;
   openaiApiKey?: string | null;
   clearOpenaiApiKey?: boolean;

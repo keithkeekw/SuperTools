@@ -497,7 +497,7 @@ async function retrieveEmployeeNotes(
   if (!embeddingSettings) {
     throw new AiError(
       400,
-      'Embeddings provider is not configured. Configure Settings → AI to use Ask.',
+      'Embeddings provider is not configured. Configure Settings → AI → OpenRouter card to use Ask.',
     );
   }
 

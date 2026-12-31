@@ -19,7 +19,7 @@ export interface StoredAiSettings {
   updatedAt: string;
 }
 
-const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+const DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
 const DEFAULT_EMBEDDING_MODEL = 'text-embedding-3-small';
 export const DEFAULT_AI_MODEL = 'gpt-4o-mini';
 const MAX_URL_LENGTH = 500;

@@ -112,11 +112,12 @@ test('supports command menu, settings tabs, theme toggle, and mobile layout', as
   await expect(page.locator('label[for="deepseek-model"]')).toHaveText(
     'Chat Model',
   );
+  await expect(page.getByText('OpenRouter', { exact: true })).toBeVisible();
   await page
     .getByRole('combobox', { name: 'Provider', exact: true })
     .click();
   await page.getByRole('option', { name: 'OpenAI-compatible' }).click();
-  await expect(page.getByText('Using the AI Card')).toBeVisible();
+  await expect(page.getByText('Using the OpenRouter Card')).toBeVisible();
   await expect(page.locator('#chat-openai-model')).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Shortcuts' }).click();

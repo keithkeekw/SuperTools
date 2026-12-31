@@ -279,7 +279,7 @@ export function resolveChatProvider(db: DatabaseSync): ResolvedChatProvider {
   if (!effective.configured) {
     throw new AiError(
       400,
-      'OpenAI-compatible chat is not configured. Configure Settings → AI → AI card with the Base URL, API Key, and AI Model to use Ask.',
+      'OpenAI-compatible chat is not configured. Configure Settings → AI → OpenRouter card with the Base URL, API Key, and AI Model to use Ask.',
     );
   }
   return {
