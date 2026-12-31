@@ -53,6 +53,20 @@ test('creates a note with autosave and preview', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('Body text for the preview.')).toBeVisible();
 
+  await page
+    .locator('header')
+    .getByRole('button', { name: 'Export' })
+    .click();
+  const exportDialog = page.getByRole('dialog');
+  await expect(
+    exportDialog.getByRole('heading', { name: 'Export Note' }),
+  ).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await exportDialog.getByRole('button', { name: 'Export' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('notes-Smoke test note.md');
+  await expect(exportDialog).not.toBeVisible();
+
   await page.getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
   await page

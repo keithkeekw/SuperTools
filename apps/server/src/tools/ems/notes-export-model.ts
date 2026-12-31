@@ -23,18 +23,21 @@ export interface ExportTodoItem {
 
 export interface ExportNoteSection {
   index: number;
-  heading: string;
+  heading?: string;
   meta: ExportMetaField[];
   body: string;
   blocks: ExportMarkdownBlock[];
-  todos: ExportTodoItem[];
+  todos?: ExportTodoItem[];
 }
 
 export interface ExportDocument {
   title: string;
-  employeeName: string;
-  profile: ExportMetaField[];
+  profile?: ExportMetaField[];
+  profileHeading?: string;
+  notesHeading?: string;
   notes: ExportNoteSection[];
+  footerText: string;
+  description: string;
 }
 
 export const EXPORT_FORMAT_LABELS: Record<EmsNoteExportFormat, string> = {

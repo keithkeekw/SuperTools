@@ -828,6 +828,19 @@ tags, pinning, search, and delete confirmation.
   switch; disabling hides it from the sidebar, blocks `/tools/notes` with the
   disabled-app 404 page, and updates the Dashboard enabled-app count.
 
+### Export Notes
+
+- Header **Export** button exports the selected note only; disabled when no
+  note is selected. It flushes autosave first and opens a dialog with **MD**,
+  **DOCX**, and **PDF** format choices.
+- `POST /api/tools/notes/:id/export` (`{ format }`, server module
+  `apps/server/src/tools/notes/export.ts`) renders the title, tags, and body
+  without EMS Employee Details/Todos sections, reusing the EMS
+  Markdown/DOCX/PDF renderers.
+- Downloaded filename uses `notes-<Note Title>.<ext>`; reserved filename
+  characters are replaced and blank titles fall back to
+  `notes-Untitled Note.<ext>`.
+
 ### Key files
 
 - `apps/server/src/db/migrations/0006_notes.sql`

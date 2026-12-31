@@ -40,6 +40,7 @@ import type {
   EmsTeam,
   Employee,
   ExportEmsNotesRequest,
+  ExportNoteRequest,
   HealthResponse,
   Note,
   ReembedAllResponse,
@@ -372,6 +373,49 @@ export function deleteNote(id: string): Promise<void> {
   return requestJson<void>(`/api/tools/notes/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+}
+
+function fileNameFromDisposition(
+  disposition: string,
+  fallback: string,
+): string {
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  if (encoded?.[1]) {
+    try {
+      return decodeURIComponent(encoded[1]);
+    } catch {
+      // Fall back to the plain filename parameter below.
+    }
+  }
+  const plain = /filename="([^"]+)"/i.exec(disposition);
+  return plain?.[1] ?? fallback;
+}
+
+export async function exportNote(
+  noteId: string,
+  input: ExportNoteRequest,
+): Promise<{ blob: Blob; fileName: string }> {
+  const response = await fetch(
+    `/api/tools/notes/${encodeURIComponent(noteId)}/export`,
+    {
+      method: 'POST',
+      headers: {
+        Accept: '*/*',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  if (!response.ok) {
+    throw await apiErrorFromResponse(response);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const fileName = fileNameFromDisposition(
+    disposition,
+    `notes-note.${input.format}`,
+  );
+  const blob = await response.blob();
+  return { blob, fileName };
 }
 
 export function getBookmarks(): Promise<Bookmark[]> {

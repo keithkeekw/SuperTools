@@ -299,8 +299,9 @@ docs/
 - **Notes** (`/tools/notes`) — Markdown note taking with a split saved-notes
   list and editor. Features autosave with visible status, Edit/Preview with
   GitHub Flavored Markdown rendered through Tailwind Typography, tags,
-  pinning, search by title/content/tags, tag filtering, and delete
-  confirmation.
+  pinning, search by title/content/tags, tag filtering, delete confirmation,
+  and **Export** of the selected note as MD, DOCX, or PDF named
+  `notes-<note title>` (title, tags, and body included).
 - **EMS** (`/tools/ems`) — Employee Management System. Manage employee records
   for the organisation with Full Legal Name, AKA, Employee ID, Email, managed
   Departments and Teams, Birth Date (`DD/MM`), Date Joined (`DD/MM/YYYY`), and

@@ -182,25 +182,33 @@ function readTodos(
 function buildNotesMarkdown(document: ExportDocument): string {
   const lines: string[] = [];
   lines.push(`# ${document.title}`, '');
-  lines.push('## Employee Details', '');
-  for (const field of document.profile) {
-    lines.push(`- **${field.label}:** ${field.value}`);
+  if (document.profile && document.profileHeading) {
+    lines.push(`## ${document.profileHeading}`, '');
+    for (const field of document.profile) {
+      lines.push(`- **${field.label}:** ${field.value}`);
+    }
   }
-  lines.push('', '---', '', '## Notes', '');
+  if (document.notesHeading) {
+    lines.push('', '---', '', `## ${document.notesHeading}`, '');
+  }
   for (const note of document.notes) {
-    lines.push(`### ${note.heading}`, '');
+    if (note.heading) {
+      lines.push(`### ${note.heading}`, '');
+    }
     for (const field of note.meta) {
       lines.push(`- **${field.label}:** ${field.value}`);
     }
     lines.push('', note.body.trim(), '');
-    lines.push('#### Todos', '');
-    if (note.todos.length === 0) {
-      lines.push('_No todos linked to this note._');
-    } else {
-      for (const todo of note.todos) {
-        lines.push(
-          `- [${todo.done ? 'x' : ' '}] **${todo.title}** — ${todo.details}`,
-        );
+    if (note.todos !== undefined) {
+      lines.push('#### Todos', '');
+      if (note.todos.length === 0) {
+        lines.push('_No todos linked to this note._');
+      } else {
+        for (const todo of note.todos) {
+          lines.push(
+            `- [${todo.done ? 'x' : ' '}] **${todo.title}** — ${todo.details}`,
+          );
+        }
       }
     }
     lines.push('');
@@ -311,9 +319,12 @@ export async function exportEmployeeNotes(
 
   const document: ExportDocument = {
     title: `Employee Notes — ${employee.fullLegalName}`,
-    employeeName: employee.fullLegalName,
     profile: buildEmployeeProfile(employee),
+    profileHeading: 'Employee Details',
+    notesHeading: 'Notes',
     notes,
+    footerText: `${employee.fullLegalName} — Employee Notes`,
+    description: `Employee notes export for ${employee.fullLegalName}`,
   };
 
   let documentBytes: Uint8Array;

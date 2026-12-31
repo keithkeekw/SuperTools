@@ -488,6 +488,12 @@ export interface UpdateNoteRequest {
   pinned?: boolean;
 }
 
+export type NoteExportFormat = 'md' | 'docx' | 'pdf';
+
+export interface ExportNoteRequest {
+  format: NoteExportFormat;
+}
+
 export type EmployeeStatus = 'hired' | 'probation' | 'pip' | 'terminated';
 
 export interface EmsTeam {
@@ -617,7 +623,7 @@ export interface EmsNote {
   updatedAt: string;
 }
 
-export type EmsNoteExportFormat = 'md' | 'docx' | 'pdf';
+export type EmsNoteExportFormat = NoteExportFormat;
 
 export interface ExportEmsNotesRequest {
   format: EmsNoteExportFormat;

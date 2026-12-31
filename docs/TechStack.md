@@ -154,6 +154,14 @@ lazy
   its `--tw-prose-*` variables plus pre/code/table styles are mapped to
   semantic tokens so light/dark themes work automatically. Mobile uses
   list → editor navigation with Back.
+  The header **Export** button exports the selected note only: it flushes
+  autosave first, then opens a dialog with **MD**, **DOCX**, and **PDF**
+  choices. `POST /api/tools/notes/:id/export` (`{ format }`, server module
+  `apps/server/src/tools/notes/export.ts`) returns a single file named
+  `notes-<sanitized title>.<ext>` (reserved filename characters replaced,
+  blank titles fall back to `Untitled Note`). Exports include the note title,
+  tags, and rendered Markdown body without EMS-only Employee Details or Todos
+  sections, reusing the EMS Markdown/DOCX/PDF renderers.
 - **EMS tool (id `ems`):** third registered tool (`/tools/ems`, API
   `/api/tools/ems`, label **EMS**, description “Employee Management System.”,
   `IdCardIcon`, placed after Notes). Uses existing shadcn `Dialog`,

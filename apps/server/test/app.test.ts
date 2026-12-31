@@ -2872,6 +2872,125 @@ describe('notes tool', () => {
 
     await app.close();
   });
+
+  it('exports a selected note as MD, DOCX, and PDF with the notes-title filename', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/tools/notes',
+        payload: {
+          title: 'Quarterly Plan',
+          content: [
+            '## Goals',
+            '',
+            'Ship the **release** with *care*.',
+            '',
+            '- First item',
+            '- Second item',
+          ].join('\n'),
+          tags: ['Work', 'Planning'],
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      const note = created.json();
+
+      const exportRequest = (id: string, payload: { format: string }) =>
+        app.inject({
+          method: 'POST',
+          url: `/api/tools/notes/${id}/export`,
+          payload,
+        });
+
+      const badFormat = await exportRequest(note.id, { format: 'txt' });
+      expect(badFormat.statusCode).toBe(400);
+      expect(badFormat.json()).toMatchObject({
+        message: 'Choose a valid export format: MD, DOCX, or PDF.',
+      });
+      const missing = await exportRequest('missing', { format: 'md' });
+      expect(missing.statusCode).toBe(404);
+      expect(missing.json()).toMatchObject({ message: 'Note not found.' });
+
+      const mdResponse = await exportRequest(note.id, { format: 'md' });
+      expect(mdResponse.statusCode).toBe(200);
+      expect(mdResponse.headers['content-type']).toContain('text/markdown');
+      expect(mdResponse.headers['content-disposition']).toContain(
+        'filename="notes-Quarterly Plan.md"',
+      );
+      expect(mdResponse.headers['content-disposition']).toContain(
+        "filename*=UTF-8''notes-Quarterly%20Plan.md",
+      );
+      const md = strFromU8(mdResponse.rawPayload);
+      expect(md).toContain('# Quarterly Plan');
+      expect(md).toContain('**Tags:** Work, Planning');
+      expect(md).toContain('Ship the **release** with *care*.');
+
+      const docxResponse = await exportRequest(note.id, { format: 'docx' });
+      expect(docxResponse.statusCode).toBe(200);
+      expect(docxResponse.headers['content-type']).toContain(
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      );
+      expect(docxResponse.headers['content-disposition']).toContain(
+        'filename="notes-Quarterly Plan.docx"',
+      );
+      const docxInner = unzipSync(new Uint8Array(docxResponse.rawPayload));
+      const documentXml = strFromU8(docxInner['word/document.xml']!);
+      const docxText = [
+        ...documentXml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g),
+      ]
+        .map((match) => match[1])
+        .join('');
+      expect(docxText).toContain('Quarterly Plan');
+      expect(docxText).toContain('Tags: Work, Planning');
+      expect(docxText).toContain('Ship the release with care.');
+      expect(docxText).toContain('First item');
+      expect(docxText).not.toContain('Todos');
+      expect(docxText).not.toContain('Employee Details');
+
+      const pdfResponse = await exportRequest(note.id, { format: 'pdf' });
+      expect(pdfResponse.statusCode).toBe(200);
+      expect(pdfResponse.headers['content-type']).toContain('application/pdf');
+      expect(pdfResponse.headers['content-disposition']).toContain(
+        'filename="notes-Quarterly Plan.pdf"',
+      );
+      expect(
+        Buffer.from(pdfResponse.rawPayload.subarray(0, 5)).toString('utf8'),
+      ).toBe('%PDF-');
+      const { PDFParse } = await import('pdf-parse');
+      const parser = new PDFParse({ data: new Uint8Array(pdfResponse.rawPayload) });
+      try {
+        const result = await parser.getText();
+        expect(result.text).toContain('Quarterly Plan');
+        expect(result.text).toContain('Tags: Work, Planning');
+        expect(result.text).toContain('Ship the release with care.');
+        expect(result.text).toContain('First item');
+        expect(result.text).not.toContain('Todos');
+        expect(result.text).not.toContain('Employee Details');
+      } finally {
+        await parser.destroy().catch(() => undefined);
+      }
+
+      const unsavedNote = await app.inject({
+        method: 'POST',
+        url: '/api/tools/notes',
+        payload: { content: 'Body only' },
+      });
+      const untitledResponse = await exportRequest(unsavedNote.json().id, {
+        format: 'md',
+      });
+      expect(untitledResponse.statusCode).toBe(200);
+      expect(untitledResponse.headers['content-disposition']).toContain(
+        'filename="notes-Untitled Note.md"',
+      );
+      expect(strFromU8(untitledResponse.rawPayload)).toContain(
+        '# Untitled Note',
+      );
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe('ems tool', () => {

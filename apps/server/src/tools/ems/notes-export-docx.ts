@@ -378,139 +378,153 @@ function buildNoteParagraphs(
     }),
   );
 
-  children.push(
-    new Paragraph({
-      spacing: { before: 80, after: 100 },
-      children: [
-        new TextRun({
-          text: 'Employee Details',
-          bold: true,
-          size: 26,
-          color: TEXT_COLOR,
-        }),
-      ],
-    }),
-  );
-  children.push(buildMetaTable(document.profile));
+  if (
+    document.profile &&
+    document.profile.length > 0 &&
+    document.profileHeading
+  ) {
+    children.push(
+      new Paragraph({
+        spacing: { before: 80, after: 100 },
+        children: [
+          new TextRun({
+            text: document.profileHeading,
+            bold: true,
+            size: 26,
+            color: TEXT_COLOR,
+          }),
+        ],
+      }),
+    );
+    children.push(buildMetaTable(document.profile));
+  }
 
-  children.push(
-    new Paragraph({
-      spacing: { before: 320, after: 120 },
-      children: [
-        new TextRun({
-          text: 'Notes',
-          bold: true,
-          size: 26,
-          color: TEXT_COLOR,
-        }),
-      ],
-    }),
-  );
+  if (document.notesHeading) {
+    children.push(
+      new Paragraph({
+        spacing: { before: 320, after: 120 },
+        children: [
+          new TextRun({
+            text: document.notesHeading,
+            bold: true,
+            size: 26,
+            color: TEXT_COLOR,
+          }),
+        ],
+      }),
+    );
+  }
 
   for (const note of document.notes) {
-    children.push(
-      new Paragraph({
-        spacing: { before: 240, after: 80 },
-        children: [
-          new TextRun({
-            text: note.heading,
-            bold: true,
-            size: 25,
-            color: TEXT_COLOR,
-          }),
-        ],
-      }),
-    );
-
-    const metaChildren: (TextRun)[] = [];
-    note.meta.forEach((field, index) => {
-      if (index > 0) {
-        metaChildren.push(
-          new TextRun({ text: '   ·   ', size: 18, color: SUBTLE_COLOR }),
-        );
-      }
-      metaChildren.push(
-        new TextRun({
-          text: `${field.label}: `,
-          bold: true,
-          size: 18,
-          color: MUTED_COLOR,
-        }),
-      );
-      metaChildren.push(
-        new TextRun({ text: field.value, size: 18, color: MUTED_COLOR }),
-      );
-    });
-    children.push(
-      new Paragraph({
-        spacing: { after: 140 },
-        children: metaChildren,
-      }),
-    );
-
-    children.push(...renderBlocks(note.blocks));
-
-    children.push(
-      new Paragraph({
-        spacing: { before: 180, after: 80 },
-        children: [
-          new TextRun({
-            text: 'Todos',
-            bold: true,
-            size: 22,
-            color: TEXT_COLOR,
-          }),
-        ],
-      }),
-    );
-    if (note.todos.length === 0) {
+    if (note.heading) {
       children.push(
         new Paragraph({
-          spacing: { after: 100 },
+          spacing: { before: 240, after: 80 },
           children: [
             new TextRun({
-              text: 'No todos linked to this note.',
-              italics: true,
-              size: 19,
-              color: SUBTLE_COLOR,
+              text: note.heading,
+              bold: true,
+              size: 25,
+              color: TEXT_COLOR,
             }),
           ],
         }),
       );
-    } else {
-      for (const todo of note.todos) {
-        children.push(
-          new Paragraph({
-            spacing: { after: 20 },
-            indent: { left: 360, hanging: 220 },
-            children: [
-              new TextRun({
-                text: `${todo.done ? '☑' : '☐'} `,
-                size: 20,
-                color: todo.done ? '15803D' : TEXT_COLOR,
-              }),
-              new TextRun({
-                text: todo.title,
-                bold: true,
-                size: 20,
-                color: TEXT_COLOR,
-              }),
-            ],
+    }
+
+    if (note.meta.length > 0) {
+      const metaChildren: (TextRun)[] = [];
+      note.meta.forEach((field, index) => {
+        if (index > 0) {
+          metaChildren.push(
+            new TextRun({ text: '   ·   ', size: 18, color: SUBTLE_COLOR }),
+          );
+        }
+        metaChildren.push(
+          new TextRun({
+            text: `${field.label}: `,
+            bold: true,
+            size: 18,
+            color: MUTED_COLOR,
           }),
         );
+        metaChildren.push(
+          new TextRun({ text: field.value, size: 18, color: MUTED_COLOR }),
+        );
+      });
+      children.push(
+        new Paragraph({
+          spacing: { after: 140 },
+          children: metaChildren,
+        }),
+      );
+    }
+
+    children.push(...renderBlocks(note.blocks));
+
+    if (note.todos !== undefined) {
+      children.push(
+        new Paragraph({
+          spacing: { before: 180, after: 80 },
+          children: [
+            new TextRun({
+              text: 'Todos',
+              bold: true,
+              size: 22,
+              color: TEXT_COLOR,
+            }),
+          ],
+        }),
+      );
+      if (note.todos.length === 0) {
         children.push(
           new Paragraph({
             spacing: { after: 100 },
-            indent: { left: 360 },
             children: [
               new TextRun({
-                text: todo.details,
-                size: 18,
-                color: MUTED_COLOR,
+                text: 'No todos linked to this note.',
+                italics: true,
+                size: 19,
+                color: SUBTLE_COLOR,
               }),
             ],
           }),
         );
+      } else {
+        for (const todo of note.todos) {
+          children.push(
+            new Paragraph({
+              spacing: { after: 20 },
+              indent: { left: 360, hanging: 220 },
+              children: [
+                new TextRun({
+                  text: `${todo.done ? '☑' : '☐'} `,
+                  size: 20,
+                  color: todo.done ? '15803D' : TEXT_COLOR,
+                }),
+                new TextRun({
+                  text: todo.title,
+                  bold: true,
+                  size: 20,
+                  color: TEXT_COLOR,
+                }),
+              ],
+            }),
+          );
+          children.push(
+            new Paragraph({
+              spacing: { after: 100 },
+              indent: { left: 360 },
+              children: [
+                new TextRun({
+                  text: todo.details,
+                  size: 18,
+                  color: MUTED_COLOR,
+                }),
+              ],
+            }),
+          );
+        }
       }
     }
   }
@@ -526,7 +540,7 @@ export async function buildNotesDocx(
         alignment: AlignmentType.CENTER,
         children: [
           new TextRun({
-            text: `${document.employeeName} — Employee Notes    `,
+            text: `${document.footerText}    `,
             size: 16,
             color: SUBTLE_COLOR,
           }),
@@ -548,7 +562,7 @@ export async function buildNotesDocx(
   const doc = new Document({
     creator: 'SuperTools',
     title: document.title,
-    description: `Employee notes export for ${document.employeeName}`,
+    description: document.description,
     styles: {
       default: {
         document: {

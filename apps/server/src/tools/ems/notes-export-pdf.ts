@@ -142,7 +142,7 @@ export async function buildNotesPdf(
     info: {
       Title: document.title,
       Author: 'SuperTools',
-      Subject: `Employee notes export for ${document.employeeName}`,
+      Subject: document.description,
     },
   });
 
@@ -576,17 +576,25 @@ export async function buildNotesPdf(
   doc.x = margin;
   addSpace(10);
 
-  doc.font('Bold').fontSize(13).fillColor(SLATE);
-  doc.text('Employee Details', { width: contentWidth });
-  doc.x = margin;
-  addSpace(6);
-  drawProfileTable(document.profile);
-  addSpace(18);
+  if (
+    document.profile &&
+    document.profile.length > 0 &&
+    document.profileHeading
+  ) {
+    doc.font('Bold').fontSize(13).fillColor(SLATE);
+    doc.text(document.profileHeading, { width: contentWidth });
+    doc.x = margin;
+    addSpace(6);
+    drawProfileTable(document.profile);
+    addSpace(18);
+  }
 
-  doc.font('Bold').fontSize(13).fillColor(SLATE);
-  doc.text('Notes', { width: contentWidth });
-  doc.x = margin;
-  addSpace(8);
+  if (document.notesHeading) {
+    doc.font('Bold').fontSize(13).fillColor(SLATE);
+    doc.text(document.notesHeading, { width: contentWidth });
+    doc.x = margin;
+    addSpace(8);
+  }
 
   // --- Notes ----------------------------------------------------------------
   document.notes.forEach((note, noteIndex) => {
@@ -594,77 +602,83 @@ export async function buildNotesPdf(
     if (noteIndex > 0) {
       addSpace(12);
     }
-    drawInline([{ text: note.heading }], {
-      x: margin,
-      width: contentWidth,
-      size: 12.5,
-      color: SLATE,
-      bold: true,
-    });
-    addSpace(5);
+    if (note.heading) {
+      drawInline([{ text: note.heading }], {
+        x: margin,
+        width: contentWidth,
+        size: 12.5,
+        color: SLATE,
+        bold: true,
+      });
+      addSpace(5);
+    }
 
-    const metaRuns: ExportInlineRun[] = [];
-    note.meta.forEach((field, index) => {
-      if (index > 0) {
-        metaRuns.push({ text: '   ·   ', italic: true });
-      }
-      metaRuns.push({ text: `${field.label}: `, bold: true });
-      metaRuns.push({ text: field.value });
-    });
-    drawInline(metaRuns, {
-      x: margin,
-      width: contentWidth,
-      size: 8.5,
-      color: MUTED,
-      lineGap: 1.5,
-    });
-    addSpace(8);
+    if (note.meta.length > 0) {
+      const metaRuns: ExportInlineRun[] = [];
+      note.meta.forEach((field, index) => {
+        if (index > 0) {
+          metaRuns.push({ text: '   ·   ', italic: true });
+        }
+        metaRuns.push({ text: `${field.label}: `, bold: true });
+        metaRuns.push({ text: field.value });
+      });
+      drawInline(metaRuns, {
+        x: margin,
+        width: contentWidth,
+        size: 8.5,
+        color: MUTED,
+        lineGap: 1.5,
+      });
+      addSpace(8);
+    }
 
     drawBlocks(note.blocks);
 
-    ensureSpace(24);
-    addSpace(3);
-    drawInline([{ text: 'Todos' }], {
-      x: margin,
-      width: contentWidth,
-      size: 10.5,
-      color: SLATE,
-      bold: true,
-    });
-    addSpace(5);
-    if (note.todos.length === 0) {
-      drawInline([{ text: 'No todos linked to this note.' }], {
+    if (note.todos !== undefined) {
+      ensureSpace(24);
+      addSpace(3);
+      drawInline([{ text: 'Todos' }], {
         x: margin,
         width: contentWidth,
-        size: 9.5,
-        color: SUBTLE,
-        italics: true,
+        size: 10.5,
+        color: SLATE,
+        bold: true,
       });
-      addSpace(4);
-    } else {
-      for (const todo of note.todos) {
-        ensureSpace(28);
-        drawInline(
-          [
-            { text: `${todo.done ? '☑' : '☐'} `, bold: true },
-            { text: todo.title, bold: true },
-          ],
-          {
-            x: margin,
-            width: contentWidth,
-            size: 10,
-            color: SLATE,
-          },
-        );
-        addSpace(2);
-        drawInline([{ text: todo.details }], {
-          x: margin + 16,
-          width: Math.max(40, contentWidth - 16),
-          size: 8.5,
-          color: MUTED,
-          lineGap: 1.5,
+      addSpace(5);
+      if (note.todos.length === 0) {
+        drawInline([{ text: 'No todos linked to this note.' }], {
+          x: margin,
+          width: contentWidth,
+          size: 9.5,
+          color: SUBTLE,
+          italics: true,
         });
-        addSpace(6);
+        addSpace(4);
+      } else {
+        for (const todo of note.todos) {
+          ensureSpace(28);
+          drawInline(
+            [
+              { text: `${todo.done ? '☑' : '☐'} `, bold: true },
+              { text: todo.title, bold: true },
+            ],
+            {
+              x: margin,
+              width: contentWidth,
+              size: 10,
+              color: SLATE,
+            },
+          );
+          addSpace(2);
+          drawInline([{ text: todo.details }], {
+            x: margin + 16,
+            width: Math.max(40, contentWidth - 16),
+            size: 8.5,
+            color: MUTED,
+            lineGap: 1.5,
+          });
+          addSpace(6);
+        }
       }
     }
   });
@@ -681,7 +695,7 @@ export async function buildNotesPdf(
       .fontSize(8)
       .fillColor(SUBTLE)
       .text(
-        `${document.employeeName} — Employee Notes`,
+        document.footerText,
         margin,
         footerY,
         { width: contentWidth - 70, lineBreak: false, align: 'left' },

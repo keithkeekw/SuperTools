@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import type { Note } from '@supertools/shared';
+import type { Note, NoteExportFormat } from '@supertools/shared';
 import {
   CircleAlertIcon,
+  DownloadIcon,
   NotebookPenIcon,
   PlusIcon,
 } from 'lucide-react';
+import { exportNote } from '@/api';
 import { cn } from '@/lib/utils';
 import {
   Alert,
@@ -24,8 +26,10 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { NoteDeleteDialog } from './NoteDeleteDialog';
 import { NoteEditor } from './NoteEditor';
+import { NoteExportDialog } from './NoteExportDialog';
 import { NoteList } from './NoteList';
-import { filterNotes } from './note-utils';
+import { downloadNoteFile } from './note-export';
+import { displayNoteTitle, errorMessage, filterNotes } from './note-utils';
 import { useNotes, type NoteViewMode } from './useNotes';
 
 export default function NotesTool() {
@@ -55,6 +59,7 @@ export default function NotesTool() {
   const [mode, setMode] = useState<NoteViewMode>('edit');
   const [mobilePane, setMobilePane] = useState<'list' | 'editor'>('list');
   const [deleteTarget, setDeleteTarget] = useState<Note | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [focusTitleId, setFocusTitleId] = useState<string | null>(null);
 
   const selectedNote = useMemo(
@@ -113,6 +118,24 @@ export default function NotesTool() {
     }
   }
 
+  async function handleExport(format: NoteExportFormat): Promise<string | null> {
+    const target = selectedNote;
+    if (!target) {
+      return 'Select a note to export.';
+    }
+    const saved = await flushSave();
+    if (!saved) {
+      return saveError ?? 'Unable to save the note before exporting.';
+    }
+    try {
+      const { blob, fileName } = await exportNote(target.id, { format });
+      downloadNoteFile(blob, fileName);
+      return null;
+    } catch (exportError) {
+      return errorMessage(exportError);
+    }
+  }
+
   async function handleDeleteConfirm(note: Note) {
     const wasSelected = selectedId === note.id;
     const nextId = wasSelected
@@ -139,17 +162,29 @@ export default function NotesTool() {
             Write and organize notes in Markdown.
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={() => {
-            void handleNewNote();
-          }}
-          disabled={status === 'loading'}
-          title="Create a new note"
-        >
-          <PlusIcon data-icon="inline-start" />
-          New Note
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setExportOpen(true)}
+            disabled={!selectedNote || !draft}
+            title="Export selected note"
+          >
+            <DownloadIcon data-icon="inline-start" />
+            Export
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              void handleNewNote();
+            }}
+            disabled={status === 'loading'}
+            title="Create a new note"
+          >
+            <PlusIcon data-icon="inline-start" />
+            New Note
+          </Button>
+        </div>
       </header>
 
       {status === 'loading' ? (
@@ -304,6 +339,13 @@ export default function NotesTool() {
           </div>
         </>
       )}
+
+      <NoteExportDialog
+        open={exportOpen}
+        noteTitle={displayNoteTitle(draft?.title ?? selectedNote?.title ?? '')}
+        onOpenChange={setExportOpen}
+        onExport={handleExport}
+      />
 
       <NoteDeleteDialog
         open={deleteTarget !== null}
