@@ -31,6 +31,7 @@ import { BookmarkDialog, type BookmarkFormValues } from './BookmarkDialog';
 import { BookmarkTable } from './BookmarkTable';
 import {
   collectTags,
+  copyTextToClipboard,
   errorMessage,
   filterBookmarks,
 } from './bookmark-utils';
@@ -66,6 +67,9 @@ export default function BookmarksTool() {
   const [deleteTarget, setDeleteTarget] = useState<Bookmark | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [copiedBookmarkId, setCopiedBookmarkId] = useState<string | null>(
+    null,
+  );
 
   const tags = useMemo(() => collectTags(bookmarks), [bookmarks]);
 
@@ -98,6 +102,14 @@ export default function BookmarksTool() {
     ],
     [tags],
   );
+
+  useEffect(() => {
+    if (!copiedBookmarkId) {
+      return;
+    }
+    const timer = window.setTimeout(() => setCopiedBookmarkId(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copiedBookmarkId]);
 
   useEffect(() => {
     if (
@@ -189,6 +201,16 @@ export default function BookmarksTool() {
       await editBookmark(bookmark.id, { favorite: !bookmark.favorite });
     } catch (toggleError) {
       setActionError(errorMessage(toggleError));
+    }
+  }
+
+  async function handleCopyUrl(bookmark: Bookmark) {
+    setActionError(null);
+    try {
+      await copyTextToClipboard(bookmark.url);
+      setCopiedBookmarkId(bookmark.id);
+    } catch (copyError) {
+      setActionError(errorMessage(copyError));
     }
   }
 
@@ -429,6 +451,10 @@ export default function BookmarksTool() {
             onToggleFavorite={(bookmark) => {
               void handleToggleFavorite(bookmark);
             }}
+            onCopyUrl={(bookmark) => {
+              void handleCopyUrl(bookmark);
+            }}
+            copiedBookmarkId={copiedBookmarkId}
             onEdit={openEditBookmark}
             onDelete={setDeleteTarget}
             hasAnyBookmarks={bookmarks.length > 0}
@@ -463,6 +489,10 @@ export default function BookmarksTool() {
         }}
         onConfirm={handleDeleteConfirm}
       />
+
+      <span className="sr-only" aria-live="polite">
+        {copiedBookmarkId ? 'URL copied to clipboard' : ''}
+      </span>
 
       <ManageListsDialog
         open={manageOpen}

@@ -1,6 +1,8 @@
 import type { Bookmark } from '@supertools/shared';
 import {
   BookmarkIcon,
+  CheckIcon,
+  CopyIcon,
   PencilIcon,
   PlusIcon,
   SearchXIcon,
@@ -32,6 +34,8 @@ import { bookmarkTypeBadgeClass } from './bookmark-utils';
 interface BookmarkTableProps {
   bookmarks: Bookmark[];
   onToggleFavorite: (bookmark: Bookmark) => void;
+  onCopyUrl: (bookmark: Bookmark) => void;
+  copiedBookmarkId: string | null;
   onEdit: (bookmark: Bookmark) => void;
   onDelete: (bookmark: Bookmark) => void;
   hasAnyBookmarks: boolean;
@@ -45,6 +49,8 @@ interface BookmarkTableProps {
 export function BookmarkTable({
   bookmarks,
   onToggleFavorite,
+  onCopyUrl,
+  copiedBookmarkId,
   onEdit,
   onDelete,
   hasAnyBookmarks,
@@ -240,6 +246,29 @@ export function BookmarkTable({
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="inline-flex items-center gap-0.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={
+                        copiedBookmarkId === bookmark.id
+                          ? `Copied URL for ${bookmark.title}`
+                          : `Copy URL for ${bookmark.title}`
+                      }
+                      title={
+                        copiedBookmarkId === bookmark.id
+                          ? 'Copied!'
+                          : 'Copy URL'
+                      }
+                      onClick={() => onCopyUrl(bookmark)}
+                      className="text-muted-foreground"
+                    >
+                      {copiedBookmarkId === bookmark.id ? (
+                        <CheckIcon />
+                      ) : (
+                        <CopyIcon />
+                      )}
+                    </Button>
                     <Button
                       type="button"
                       variant="ghost"

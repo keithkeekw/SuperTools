@@ -87,6 +87,19 @@ test('creates and opens a bookmark without external network access', async ({
   await expect(row).toBeVisible();
   await expect(row).toHaveAttribute('href', `${origin}/`);
   await expect(row).toHaveAttribute('target', '_blank');
+
+  await page
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page
+    .getByRole('button', { name: 'Copy URL for Local smoke bookmark' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Copied URL for Local smoke bookmark' }),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(`${origin}/`);
 });
 
 test('supports command menu, settings tabs, theme toggle, and mobile layout', async ({

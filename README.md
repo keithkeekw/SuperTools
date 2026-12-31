@@ -336,7 +336,8 @@ docs/
   cannot be deleted while in use), Login Type (MS SSO, FreeIPA, or Normal
   Login; default Normal Login), plus Tags and Favorite. All URLs must be
   valid `http://` or `https://` addresses. Duplicate URLs and invalid URLs are
-  rejected; clicking a bookmark or its title opens it in a new tab. Includes
+  rejected; clicking a bookmark or its title opens it in a new tab, and each
+  row has a **Copy URL** action that copies the URL to the clipboard. Includes
   client-side search, Type/Category/Tag/Favorite filters, and favicons fetched
   server-side once per origin (direct `/favicon.ico` first, then the page's
   `<link rel="icon">`/`apple-touch-icon`), cached locally permanently on
