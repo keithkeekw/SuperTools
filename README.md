@@ -359,7 +359,7 @@ docs/
   delete confirmation, and bulk move/tag/delete. Manual backup/restore includes
   Vault file binaries.
 
-- **Chat** (`/tools/chat`) — chat with the AI provider selected in **Settings → AI → Chat Provider** and the configured **AI Model** in the **OpenRouter** card (or DeepSeek **Chat Model**). Supports multiple persisted threads (new chat, rename, pin, delete), streaming responses with stop generation, edit & resend (auto-checkpoint before truncating), editable AI plans with approval, conversation checkpoints (restore in place with safety checkpoint, or branch to a new thread), context usage panel, queued follow-up messages while a response is streaming, and a collapsible Chain of Thought trace (provider `reasoning_content` plus plan/tool/source steps). Attach existing **Vault** files, include notes from the **Notes** tool, or upload local documents as context (txt/md/csv/json/log/pdf/docx text extraction, no OCR) with Source cards. Toggle **Web** per thread to let the model use real `web_search` and `web_fetch` tools via Tavily or Firecrawl (selected in **Settings → AI → Web Search** with a locally stored masked API key); other tool cards are UI-only scaffolding. Chat threads/messages/checkpoints/attachments live in SQLite and are included in backups.
+- **Chat** (`/tools/chat`) — chat with the AI provider selected in **Settings → AI → Chat Provider** and the configured **AI Model** in the **OpenRouter** card (or DeepSeek **Chat Model**). Supports multiple persisted threads (new chat, rename, pin, delete), streaming responses with stop generation, edit & resend (auto-checkpoint before truncating), editable AI plans with approval, conversation checkpoints (restore in place with safety checkpoint, or branch to a new thread), context usage panel, queued follow-up messages while a response is streaming, and a collapsible Chain of Thought trace (provider `reasoning_content` plus plan/tool/source steps). Attach existing **Vault** files, include notes from the **Notes** tool, or upload local documents as context (txt/md/csv/json/log/pdf/docx text extraction, no OCR) with Source cards. Toggle **Web** per thread to enable web tools: when Chat Provider is **DeepSeek**, Chat follows DeepSeek's Web Tools API using model `deepseek-flash` with server tools `deepseek_web_search` and `deepseek_read_url` (no separate web search key needed; server tool progress, citations, and multi-turn `server_tool_calls` are preserved). When Chat Provider is **OpenRouter**, Web uses real `web_search` and `web_fetch` function tools via Tavily or Firecrawl (selected in **Settings → AI → Web Search** with a locally stored masked API key); other tool cards are UI-only scaffolding. Chat threads/messages/checkpoints/attachments live in SQLite and are included in backups.
 
 All tools appear in the sidebar Apps group and in **Settings → Apps**, where
 each can be enabled or disabled (disabling hides it and blocks its direct URL).
@@ -377,10 +377,11 @@ tool and EMS Ask when Chat Provider is OpenRouter, instead of the Embedding
 Model). The **DeepSeek** card configures the DeepSeek Base URL, masked API
 key, **Chat Model**, Save, and Test Connection. A **Chat Provider** selector
 chooses which provider the Chat tool and EMS Ask use (DeepSeek or OpenRouter),
-and a **Web Search** card supports **Tavily** or **Firecrawl** (provider,
-provider-specific Base URL, masked API key, Save, Test Connection, Clear saved
-key). Each model field can retrieve available models from the provider after
-an API key is entered.
+and a **Web Search** card supports **Tavily** or **Firecrawl** for OpenRouter
+Chat web tools (provider, provider-specific Base URL, masked API key, Save,
+Test Connection, Clear saved key); DeepSeek Chat uses DeepSeek's built-in web
+tools with `deepseek-flash` when Web is enabled. Each model field can retrieve
+available models from the provider after an API key is entered.
 
 ## Adding a tool
 

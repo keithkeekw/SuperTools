@@ -1883,20 +1883,25 @@ configured in Settings → AI → Chat Provider (DeepSeek or OpenAI-compatible).
   note, or upload local docs (10 MB max; txt/md/csv/json/log/pdf/docx extraction, no OCR); file/note text is
   included in the prompt within budget and cited as Source cards; uploads
   downloadable from chat.
-- **Tools** UI cards for tool calls/results. Actual execution limited to
-  `web_search` and `web_fetch` when the per-thread **Web** toggle is enabled;
-  other tools are UI scaffolding.
-- **Web Search settings** in Settings → AI: Tavily or Firecrawl provider,
-  Base URL, masked API key, Save, Test Connection, Clear key; `web_fetch` has SSRF protections,
-  redirect validation, timeouts, size/text caps, and treats fetched content as
-  untrusted evidence.
+- **Tools** UI cards for tool calls/results. For OpenRouter, actual execution
+  is limited to `web_search` and `web_fetch` when the per-thread **Web** toggle
+  is enabled; other tools are UI scaffolding. For DeepSeek, enabling **Web**
+  follows DeepSeek's Web Tools guide: requests use model `deepseek-flash` with
+  `deepseek_web_search` and `deepseek_read_url` server tools, streaming
+  `server_tool_event` progress and final `server_tool_calls`/`annotations` are
+  mapped into Tools/Sources/trace, and raw `server_tool_calls`/`annotations` are
+  persisted for multi-turn pass-back. No OpenRouter Web Search key is required.
+- **Web Search settings** in Settings → AI: Tavily or Firecrawl provider for
+  OpenRouter Chat web tools, Base URL, masked API key, Save, Test Connection,
+  Clear key; `web_fetch` has SSRF protections, redirect validation, timeouts,
+  size/text caps, and treats fetched content as untrusted evidence.
 
 ### Data / API
 
 - Migrations `0027_chat.sql`, `0028_web_search_settings.sql`,
   `0029_web_search_firecrawl_provider.sql`,
-  `0030_chat_checkpoint_snapshots.sql`, and
-  `0031_chat_attachment_notes.sql`.
+  `0030_chat_checkpoint_snapshots.sql`, `0031_chat_attachment_notes.sql`,
+  and `0034_chat_deepseek_web.sql`.
 - Chat routes under `/api/tools/chat` (threads, messages SSE, edit, approve,
   attachments, checkpoints restore/branch) and
   `GET/PUT /api/ai/web-search/settings`, `POST /api/ai/web-search/test`.

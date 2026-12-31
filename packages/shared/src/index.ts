@@ -228,6 +228,8 @@ export interface ChatMessage {
   trace: ChatTraceStep[];
   tools: ChatToolCall[];
   sources: ChatSource[];
+  serverToolCalls?: unknown[];
+  annotations?: unknown[];
   attachments: ChatAttachment[];
   createdAt: string;
   updatedAt: string;

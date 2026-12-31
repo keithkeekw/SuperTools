@@ -50,6 +50,12 @@ const MAX_ATTACHMENT_CONTEXT_CHARS = 24_000;
 const MAX_PER_ATTACHMENT_CHARS = 8_000;
 const MAX_TOOL_ROUNDS = 5;
 const MAX_TOOL_OUTPUT_CHARS = 12_000;
+const DEEPSEEK_WEB_MODEL = 'deepseek-flash';
+
+const DEEPSEEK_WEB_TOOL_DEFINITIONS: ChatToolDefinition[] = [
+  { type: 'deepseek_web_search' },
+  { type: 'deepseek_read_url' },
+];
 
 const WEB_TOOL_DEFINITIONS: ChatToolDefinition[] = [
   {
@@ -125,9 +131,10 @@ function resolvePreparedProvider(db: DatabaseSync): ResolvedChatProvider {
 
 function resolvePreparedWebSettings(
   db: DatabaseSync,
+  provider: ResolvedChatProvider,
   webEnabled: boolean,
 ): StoredWebSearchSettings | null {
-  if (!webEnabled) {
+  if (!webEnabled || provider.provider === 'deepseek') {
     return null;
   }
   return resolveWebSearchSettings(db);
@@ -160,7 +167,11 @@ function buildAttachmentSources(message: SharedChatMessage | null): ChatSource[]
 function buildProviderMessages(
   db: DatabaseSync,
   history: SharedChatMessage[],
-  options: { planMode: boolean; approval: boolean },
+  options: {
+    planMode: boolean;
+    approval: boolean;
+    passServerToolCalls: boolean;
+  },
 ): ProviderChatMessage[] {
   let systemPrompt = DEFAULT_SYSTEM_PROMPT;
   if (options.planMode) {
@@ -194,8 +205,18 @@ function buildProviderMessages(
       if (message.kind === 'plan' && message.content.trim().length === 0) {
         continue;
       }
-      if (message.content.trim().length > 0) {
-        messages.push({ role: 'assistant', content: message.content });
+      const passServerToolCalls =
+        options.passServerToolCalls &&
+        Array.isArray(message.serverToolCalls) &&
+        message.serverToolCalls.length > 0;
+      if (message.content.trim().length > 0 || passServerToolCalls) {
+        messages.push({
+          role: 'assistant',
+          content: message.content,
+          ...(passServerToolCalls
+            ? { server_tool_calls: message.serverToolCalls }
+            : {}),
+        });
       }
     }
   }
@@ -224,7 +245,11 @@ export function prepareSendMessage(
   const content = normalizeChatMessageContent(input.content);
   const planMode = input.planMode === true;
   const provider = resolvePreparedProvider(db);
-  const webSettings = resolvePreparedWebSettings(db, threadSummary.webEnabled);
+  const webSettings = resolvePreparedWebSettings(
+    db,
+    provider,
+    threadSummary.webEnabled,
+  );
 
   const userMessage = createChatMessage(db, threadId, {
     role: 'user',
@@ -278,7 +303,11 @@ export function prepareEditMessage(
   const content = normalizeChatMessageContent(input.content);
   const planMode = input.planMode === true;
   const provider = resolvePreparedProvider(db);
-  const webSettings = resolvePreparedWebSettings(db, threadSummary.webEnabled);
+  const webSettings = resolvePreparedWebSettings(
+    db,
+    provider,
+    threadSummary.webEnabled,
+  );
   const thread = getChatThread(db, threadId);
   if (!thread) {
     throw new ChatError(404, 'Chat thread not found.');
@@ -348,7 +377,11 @@ export function prepareApprovePlan(
     throw new ChatError(400, 'Plan must be 30,000 characters or fewer.');
   }
   const provider = resolvePreparedProvider(db);
-  const webSettings = resolvePreparedWebSettings(db, threadSummary.webEnabled);
+  const webSettings = resolvePreparedWebSettings(
+    db,
+    provider,
+    threadSummary.webEnabled,
+  );
   const thread = getChatThread(db, threadId);
   if (!thread) {
     throw new ChatError(404, 'Chat thread not found.');
@@ -465,6 +498,258 @@ function parseToolArgs(raw: string): Record<string, unknown> {
   }
 }
 
+interface DeepSeekWebSource {
+  title: string | null;
+  url: string;
+  snippet: string | null;
+  siteName: string | null;
+  publishedAt: string | null;
+}
+
+interface DeepSeekWebPage {
+  url: string;
+  title: string | null;
+  publishedAt: string | null;
+}
+
+interface DeepSeekWebCallInfo {
+  id: string;
+  type: string;
+  kind: string;
+  action: Record<string, unknown>;
+  status: string;
+  sources: DeepSeekWebSource[];
+  page: DeepSeekWebPage | null;
+  errorCode: string | null;
+}
+
+interface DeepSeekWebCallUpdate {
+  id: string;
+  type?: string;
+  kind?: string;
+  action?: Record<string, unknown>;
+  status?: string;
+  sources?: DeepSeekWebSource[];
+  page?: DeepSeekWebPage | null;
+  errorCode?: string | null;
+}
+
+function stringValue(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : null;
+}
+
+function parseDeepSeekCallUpdate(
+  raw: unknown,
+  fallbackId: string,
+): DeepSeekWebCallUpdate | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const update: DeepSeekWebCallUpdate = {
+    id: stringValue(raw.id) ?? fallbackId,
+  };
+  const type = stringValue(raw.type);
+  if (type) update.type = type;
+  const kind = stringValue(raw.kind);
+  if (kind) update.kind = kind;
+  if (isRecord(raw.action)) {
+    update.action = raw.action;
+  }
+  const status = stringValue(raw.status);
+  if (status) update.status = status;
+  if (Array.isArray(raw.sources)) {
+    update.sources = raw.sources
+      .filter(isRecord)
+      .map((source) => ({
+        title: stringValue(source.title),
+        url: stringValue(source.url) ?? '',
+        snippet: stringValue(source.snippet),
+        siteName: stringValue(source.site_name),
+        publishedAt: stringValue(source.published_at),
+      }))
+      .filter((source) => source.url.length > 0);
+  }
+  if ('page' in raw) {
+    if (isRecord(raw.page)) {
+      const url = stringValue(raw.page.url) ?? '';
+      update.page = url
+        ? {
+            url,
+            title: stringValue(raw.page.title),
+            publishedAt: stringValue(raw.page.published_at),
+          }
+        : null;
+    } else {
+      update.page = null;
+    }
+  }
+  if ('error' in raw) {
+    update.errorCode = isRecord(raw.error)
+      ? stringValue(raw.error.code) ?? 'unavailable'
+      : null;
+  }
+  return update;
+}
+
+function mergeDeepSeekCall(
+  existing: DeepSeekWebCallInfo | undefined,
+  update: DeepSeekWebCallUpdate,
+): DeepSeekWebCallInfo {
+  return {
+    id: update.id,
+    type: update.type ?? existing?.type ?? '',
+    kind: update.kind ?? existing?.kind ?? '',
+    action: update.action ?? existing?.action ?? {},
+    status: update.status ?? existing?.status ?? '',
+    sources: update.sources ?? existing?.sources ?? [],
+    page: update.page !== undefined ? update.page : existing?.page ?? null,
+    errorCode:
+      update.errorCode !== undefined
+        ? update.errorCode
+        : existing?.errorCode ?? null,
+  };
+}
+
+function deepSeekCallToolName(call: DeepSeekWebCallInfo): string {
+  if (call.type) {
+    return call.type;
+  }
+  const actionType = stringValue(call.action.type);
+  return actionType === 'read_link'
+    ? 'deepseek_read_url'
+    : 'deepseek_web_search';
+}
+
+function deepSeekCallInput(call: DeepSeekWebCallInfo): string {
+  const queries = Array.isArray(call.action.queries)
+    ? call.action.queries.filter(
+        (value): value is string =>
+          typeof value === 'string' && value.trim().length > 0,
+      )
+    : [];
+  const actionType = stringValue(call.action.type) ?? '';
+  if (actionType === 'search' || queries.length > 0) {
+    return queries.length > 0 ? queries.join(' · ') : 'Image search';
+  }
+  if (actionType === 'find_in_page') {
+    const url = stringValue(call.action.url) ?? '';
+    const pattern = stringValue(call.action.pattern);
+    return pattern ? `${url} — “${pattern}”` : url;
+  }
+  const url = stringValue(call.action.url);
+  if (url) {
+    return url;
+  }
+  return JSON.stringify(call.action).slice(0, 200);
+}
+
+function deepSeekCallTraceTitle(call: DeepSeekWebCallInfo): string {
+  const actionType = stringValue(call.action.type) ?? '';
+  const input = deepSeekCallInput(call);
+  if (actionType === 'search' || Array.isArray(call.action.queries)) {
+    return input ? `Searching the web: ${input}` : 'Searching the web';
+  }
+  if (actionType === 'find_in_page') {
+    return `Finding text in page: ${input}`;
+  }
+  if (actionType === 'open_page') {
+    return `Opening page: ${input}`;
+  }
+  if (actionType === 'read_link' || call.type === 'deepseek_read_url') {
+    return `Reading page: ${input}`;
+  }
+  return input ? `Searching the web: ${input}` : 'Using DeepSeek web tool';
+}
+
+function deepSeekCallOutput(call: DeepSeekWebCallInfo): string | null {
+  const actionType = stringValue(call.action.type) ?? '';
+  const queries = Array.isArray(call.action.queries)
+    ? call.action.queries.filter(
+        (value): value is string =>
+          typeof value === 'string' && value.trim().length > 0,
+      )
+    : [];
+  const parts: string[] = [];
+  if (actionType === 'search' || queries.length > 0) {
+    if (queries.length > 0) {
+      parts.push(`Queries: ${queries.join(', ')}`);
+    }
+    if (call.sources.length > 0) {
+      parts.push(
+        call.sources
+          .map(
+            (source, index) =>
+              `${index + 1}. ${source.title ?? source.url}\n   ${source.url}${
+                source.snippet ? `\n   ${source.snippet}` : ''
+              }`,
+          )
+          .join('\n'),
+      );
+    }
+  } else if (
+    actionType === 'open_page' ||
+    actionType === 'find_in_page' ||
+    actionType === 'read_link'
+  ) {
+    if (call.page) {
+      parts.push(`${call.page.title ?? call.page.url}\n${call.page.url}`);
+    } else {
+      const url = stringValue(call.action.url);
+      if (url) parts.push(url);
+    }
+    const pattern = stringValue(call.action.pattern);
+    if (actionType === 'find_in_page' && pattern) {
+      parts.push(`Pattern: ${pattern}`);
+    }
+  } else if (call.page) {
+    parts.push(`${call.page.title ?? call.page.url}\n${call.page.url}`);
+  } else if (Object.keys(call.action).length > 0) {
+    parts.push(JSON.stringify(call.action));
+  }
+  return parts.length > 0 ? parts.join('\n\n') : null;
+}
+
+function addDeepSeekSource(
+  sources: Map<string, ChatSource>,
+  input: {
+    id: string;
+    title: string | null;
+    url: string;
+    subtitle: string | null;
+  },
+): void {
+  const url = input.url.trim();
+  if (url.length === 0) {
+    return;
+  }
+  for (const existing of sources.values()) {
+    if (existing.type === 'web' && existing.url === url) {
+      if (existing.title === existing.url && input.title) {
+        existing.title = input.title;
+      }
+      if (!existing.subtitle && input.subtitle) {
+        existing.subtitle = input.subtitle;
+      }
+      return;
+    }
+  }
+  let id = input.id;
+  let suffix = 2;
+  while (sources.has(id)) {
+    id = `${input.id}-${suffix}`;
+    suffix += 1;
+  }
+  sources.set(id, {
+    id,
+    type: 'web',
+    title: input.title?.trim() || url,
+    url,
+    subtitle: input.subtitle,
+  });
+}
+
 function markTraceComplete(trace: ChatTraceStep[]): void {
   for (const step of trace) {
     if (step.status === 'running' || step.status === 'pending') {
@@ -508,6 +793,11 @@ export async function* streamPreparedTurn(
   for (const source of initialSources) {
     sources.set(source.id, source);
   }
+  const deepSeekWeb =
+    prepared.provider.provider === 'deepseek' && prepared.webEnabled;
+  const deepSeekCalls = new Map<string, DeepSeekWebCallInfo>();
+  let deepSeekServerToolCalls: unknown[] = [];
+  let deepSeekAnnotations: unknown[] = [];
 
   const emitToolState = function* (): Generator<ChatStreamEvent> {
     yield { type: 'tools', messageId: assistant.id, tools: [...tools] };
@@ -515,10 +805,140 @@ export async function* streamPreparedTurn(
     yield { type: 'sources', messageId: assistant.id, sources: [...sources.values()] };
   };
 
+  const applyDeepSeekCall = (
+    raw: unknown,
+    fallbackId: string,
+    options: { defaultStatus?: string } = {},
+  ): void => {
+    const update = parseDeepSeekCallUpdate(raw, fallbackId);
+    if (!update) {
+      return;
+    }
+    const existing = deepSeekCalls.get(update.id);
+    const merged = mergeDeepSeekCall(existing, {
+      ...update,
+      status: update.status ?? options.defaultStatus,
+    });
+    deepSeekCalls.set(merged.id, merged);
+    const uiStatus: ChatToolCall['status'] =
+      merged.errorCode || merged.status === 'failed'
+        ? 'error'
+        : merged.status === 'completed'
+          ? 'complete'
+          : 'running';
+    const name = deepSeekCallToolName(merged);
+    const input = deepSeekCallInput(merged);
+    const output = deepSeekCallOutput(merged);
+    const error = merged.errorCode
+      ? `DeepSeek web tool failed: ${merged.errorCode}`
+      : null;
+    const existingTool = tools.find((item) => item.id === merged.id);
+    if (existingTool) {
+      existingTool.name = name;
+      existingTool.status = uiStatus;
+      existingTool.input = input;
+      existingTool.output = output;
+      existingTool.error = error;
+    } else {
+      tools.push({
+        id: merged.id,
+        name,
+        status: uiStatus,
+        input,
+        output,
+        error,
+      });
+    }
+    const stepId = `deepseek-tool-${merged.id}`;
+    const traceStatus =
+      uiStatus === 'complete'
+        ? 'complete'
+        : uiStatus === 'error'
+          ? 'error'
+          : 'running';
+    let step = trace.find((item) => item.id === stepId);
+    if (!step) {
+      step = {
+        id: stepId,
+        title: deepSeekCallTraceTitle(merged),
+        status: traceStatus,
+      };
+      trace.push(step);
+    } else {
+      step.title = deepSeekCallTraceTitle(merged);
+      step.status = traceStatus;
+    }
+    if (uiStatus === 'error' && error) {
+      step.detail = error;
+    }
+    merged.sources.forEach((source, index) => {
+      const details =
+        source.snippet ??
+        (source.siteName && source.publishedAt
+          ? `${source.siteName} · ${source.publishedAt}`
+          : source.siteName ?? source.publishedAt);
+      addDeepSeekSource(sources, {
+        id: `deepseek-${merged.id}-source-${index}`,
+        title: source.title,
+        url: source.url,
+        subtitle: details ? details.slice(0, 180) : null,
+      });
+    });
+    if (merged.page) {
+      addDeepSeekSource(sources, {
+        id: `deepseek-${merged.id}-page`,
+        title: merged.page.title,
+        url: merged.page.url,
+        subtitle: merged.page.publishedAt
+          ? `Read page · ${merged.page.publishedAt}`
+          : 'Read page',
+      });
+    }
+  };
+
+  const applyDeepSeekFinalState = (steps: unknown[]): void => {
+    steps.forEach((rawStep, stepPosition) => {
+      if (!isRecord(rawStep) || !Array.isArray(rawStep.calls)) {
+        return;
+      }
+      const stepIndex =
+        typeof rawStep.index === 'number' ? rawStep.index : stepPosition;
+      rawStep.calls.forEach((rawCall, callIndex) => {
+        const fallbackId = `deepseek-${stepIndex}-${callIndex}`;
+        applyDeepSeekCall(rawCall, fallbackId, {
+          defaultStatus: 'completed',
+        });
+      });
+    });
+  };
+
+  const applyDeepSeekAnnotations = (annotations: unknown[]): void => {
+    annotations.forEach((raw, index) => {
+      if (!isRecord(raw)) {
+        return;
+      }
+      const citation = isRecord(raw.url_citation) ? raw.url_citation : null;
+      if (!citation) {
+        return;
+      }
+      const url = stringValue(citation.url);
+      if (!url) {
+        return;
+      }
+      addDeepSeekSource(sources, {
+        id: `deepseek-citation-${index}`,
+        title: stringValue(citation.title),
+        url,
+        subtitle: 'Cited source',
+      });
+    });
+  };
+
   try {
     const messages = buildProviderMessages(db, prepared.history, {
       planMode: prepared.planMode,
       approval: prepared.approval,
+      passServerToolCalls: prepared.provider.provider === 'deepseek',
     });
 
     if (prepared.planMode) {
@@ -562,7 +982,9 @@ export async function* streamPreparedTurn(
     }
 
     const toolDefinitions = prepared.webEnabled
-      ? WEB_TOOL_DEFINITIONS
+      ? deepSeekWeb
+        ? DEEPSEEK_WEB_TOOL_DEFINITIONS
+        : WEB_TOOL_DEFINITIONS
       : undefined;
     let providerMessages: ProviderChatMessage[] = messages;
     let writingStarted = false;
@@ -578,6 +1000,7 @@ export async function* streamPreparedTurn(
         for await (const event of streamChatTurn(prepared.provider, providerMessages, {
           maxTokens: 4096,
           temperature: 0.3,
+          model: deepSeekWeb ? DEEPSEEK_WEB_MODEL : undefined,
           signal: controller.signal,
           tools: toolDefinitions,
           toolChoice: toolDefinitions ? 'auto' : undefined,
@@ -605,8 +1028,35 @@ export async function* streamPreparedTurn(
             turnReasoning += event.delta;
             reasoning += event.delta;
             yield { type: 'reasoning', messageId: assistant.id, delta: event.delta };
+          } else if (event.type === 'server_tool_event') {
+            const serverEvent = event.event;
+            const eventType = stringValue(serverEvent.type);
+            if (
+              (eventType === 'call_started' ||
+                eventType === 'call_completed') &&
+              isRecord(serverEvent.call)
+            ) {
+              const rawCall = serverEvent.call;
+              const step =
+                typeof serverEvent.step === 'number' ? serverEvent.step : 0;
+              const callIndex =
+                typeof rawCall.index === 'number' ? rawCall.index : 0;
+              const fallbackId =
+                stringValue(rawCall.id) ?? `deepseek-${step}-${callIndex}`;
+              applyDeepSeekCall(rawCall, fallbackId, {
+                defaultStatus:
+                  eventType === 'call_started' ? 'running' : 'completed',
+              });
+              yield* emitToolState();
+            }
           } else if (event.type === 'done') {
             toolCalls = event.toolCalls;
+            if (event.serverToolCalls) {
+              deepSeekServerToolCalls = event.serverToolCalls;
+            }
+            if (event.annotations) {
+              deepSeekAnnotations = event.annotations;
+            }
             if (turnContent.length === 0 && event.content.length > 0) {
               turnContent = event.content;
               content += event.content;
@@ -619,6 +1069,22 @@ export async function* streamPreparedTurn(
         }
       } finally {
         signal.removeEventListener('abort', onAbort);
+      }
+
+      if (deepSeekWeb) {
+        if (deepSeekServerToolCalls.length > 0) {
+          applyDeepSeekFinalState(deepSeekServerToolCalls);
+        }
+        if (deepSeekAnnotations.length > 0) {
+          applyDeepSeekAnnotations(deepSeekAnnotations);
+        }
+        if (
+          deepSeekServerToolCalls.length > 0 ||
+          deepSeekAnnotations.length > 0
+        ) {
+          yield* emitToolState();
+        }
+        break;
       }
 
       if (toolCalls.length === 0) {
@@ -722,6 +1188,8 @@ export async function* streamPreparedTurn(
       trace: trace.map((step) => ({ ...step })),
       tools,
       sources: [...sources.values()],
+      serverToolCalls: deepSeekServerToolCalls,
+      annotations: deepSeekAnnotations,
     });
     if (final) {
       yield { type: 'trace', messageId: assistant.id, trace: final.trace };
@@ -739,6 +1207,8 @@ export async function* streamPreparedTurn(
         trace: trace.map((step) => ({ ...step })),
         tools,
         sources: [...sources.values()],
+        serverToolCalls: deepSeekServerToolCalls,
+        annotations: deepSeekAnnotations,
       });
       if (stopped) {
         yield { type: 'done', message: stopped };
@@ -757,6 +1227,8 @@ export async function* streamPreparedTurn(
       trace: trace.map((step) => ({ ...step })),
       tools,
       sources: [...sources.values()],
+      serverToolCalls: deepSeekServerToolCalls,
+      annotations: deepSeekAnnotations,
     });
     yield { type: 'error', message, messageId: assistant.id };
     if (failed) {

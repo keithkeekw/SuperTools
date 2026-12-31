@@ -95,7 +95,10 @@ lazy
   Test Connection backed by `/api/ai/chat/*`, where OpenRouter resolves the
   OpenRouter card's Base URL/API key/`ai_model` and falls back to legacy
   `ai_chat_settings` OpenAI fields only when the OpenRouter card has none),
-  and a **Backup** tab for full SQLite download/restore
+  a **Web Search** card (Tavily/Firecrawl for OpenRouter Chat web tools;
+  DeepSeek Chat uses its built-in `deepseek_web_search`/`deepseek_read_url`
+  server tools with `deepseek-flash` instead), and a **Backup** tab for full
+  SQLite download/restore
   backed by `/api/settings/backup` and `/api/settings/restore`, and a
   **Shortcuts** tab for customizing shell keybindings backed by
   `/api/settings/shortcuts` (see below). All
@@ -284,6 +287,17 @@ lazy
   resolves the OpenRouter card's Base URL/API key/`ai_model`, with legacy
   `ai_chat_settings` OpenAI fields kept only as fallback when the OpenRouter
   card has no settings or no saved model.
+- **Chat web tools:** OpenRouter threads with Web enabled use local
+  `web_search`/`web_fetch` function tools through Tavily or Firecrawl
+  (Settings → AI → Web Search, SSRF-hardened fetch with size/timeout caps).
+  DeepSeek threads with Web enabled follow DeepSeek's Web Tools guide:
+  requests use model `deepseek-flash` with server tools
+  `{type:'deepseek_web_search'}` and `{type:'deepseek_read_url'}`, require no
+  external Web Search key, map `server_tool_event` progress and final
+  `server_tool_calls`/`annotations` into Tools/Sources/trace, and persist raw
+  `server_tool_calls`/`annotations` on assistant messages (migration
+  `0034_chat_deepseek_web.sql`) so multi-turn requests pass prior
+  `server_tool_calls` back unchanged.
 - **Shortcuts and Command Menu:** global `ShortcutHandler` inside the
   authenticated layout binds customizable platform-aware **primary** (Cmd on
   macOS, Ctrl elsewhere) shortcuts from `ShortcutSettingsContext`: defaults

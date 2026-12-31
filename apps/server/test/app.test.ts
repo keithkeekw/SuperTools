@@ -194,6 +194,7 @@ describe('database migrations', () => {
       '0031_chat_attachment_notes.sql',
       '0032_bookmark_favicons.sql',
       '0033_ai_model.sql',
+      '0034_chat_deepseek_web.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -240,6 +241,7 @@ describe('database migrations', () => {
       '0031_chat_attachment_notes.sql',
       '0032_bookmark_favicons.sql',
       '0033_ai_model.sql',
+      '0034_chat_deepseek_web.sql',
     ]);
     second.close();
   });
@@ -1354,6 +1356,322 @@ describe('chat tool and web search settings', () => {
         url: `/api/tools/chat/threads/${threadId}`,
       });
       expect(deleted.statusCode).toBe(204);
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+
+  it('uses DeepSeek server web tools with deepseek-flash and preserves server_tool_calls across turns', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+
+    const savedDeepSeek = await app.inject({
+      method: 'PUT',
+      url: '/api/ai/deepseek/settings',
+      payload: {
+        baseUrl: 'https://mock.deepseek.test',
+        apiKey: 'sk-deepseek-test-key',
+        model: 'deepseek-chat',
+      },
+    });
+    expect(savedDeepSeek.statusCode).toBe(200);
+    const savedChat = await app.inject({
+      method: 'PUT',
+      url: '/api/ai/chat/settings',
+      payload: { provider: 'deepseek' },
+    });
+    expect(savedChat.statusCode).toBe(200);
+
+    const searchCallStarted = {
+      index: 0,
+      id: 'srvtoolu_search_1',
+      type: 'deepseek_web_search',
+      kind: 'deep_search',
+      action: { type: 'search', queries: ['DeepSeek V4.1'] },
+      status: 'running',
+    };
+    const searchCallCompleted = {
+      ...searchCallStarted,
+      status: 'completed',
+      sources: [
+        {
+          type: 'url',
+          url: 'https://example.com/news',
+          title: 'Example News',
+          snippet: 'Latest news snippet',
+          site_name: 'Example',
+          published_at: '2026-01-02T03:04:05+00:00',
+        },
+      ],
+    };
+    const serverToolSteps = [
+      {
+        index: 0,
+        reasoning_content: 'Searching for current details.',
+        calls: [searchCallCompleted],
+      },
+      {
+        index: 1,
+        reasoning_content: 'Reading the linked page.',
+        calls: [
+          {
+            index: 0,
+            id: 'srvtoolu_read_1',
+            type: 'deepseek_read_url',
+            kind: 'read_link',
+            action: { type: 'read_link', url: 'https://example.com/page' },
+            status: 'completed',
+            page: {
+              url: 'https://example.com/page',
+              title: 'Example Page',
+              published_at: '2026-01-02',
+            },
+            signature: 'encrypted-page-signature',
+          },
+        ],
+      },
+    ];
+    const annotations = [
+      {
+        type: 'url_citation',
+        url_citation: {
+          url: 'https://example.com/news',
+          title: 'Example News',
+          start_index: 0,
+          end_index: 20,
+        },
+      },
+    ];
+
+    const requests: {
+      url: string;
+      body: {
+        model?: string;
+        tools?: unknown;
+        tool_choice?: unknown;
+        messages?: {
+          role: string;
+          content?: string;
+          server_tool_calls?: unknown[];
+        }[];
+      };
+    }[] = [];
+    let callCount = 0;
+    globalThis.fetch = (async (
+      input: Parameters<typeof fetch>[0],
+      init?: Parameters<typeof fetch>[1],
+    ) => {
+      const url =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (!url.endsWith('/chat/completions')) {
+        throw new Error(`Unexpected fetch: ${url}`);
+      }
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        model?: string;
+        tools?: unknown;
+        tool_choice?: unknown;
+        messages?: { role: string; content?: string; server_tool_calls?: unknown[] }[];
+      };
+      requests.push({ url, body });
+      callCount += 1;
+
+      const chunk = (payload: unknown) =>
+        `data: ${JSON.stringify(payload)}\n\n`;
+      if (callCount === 1) {
+        const streamPayload =
+          chunk({
+            choices: [
+              {
+                index: 0,
+                delta: { reasoning_content: 'Looking up sources. ' },
+                finish_reason: null,
+              },
+            ],
+          }) +
+          chunk({
+            choices: [
+              {
+                index: 0,
+                delta: {},
+                server_tool_event: {
+                  type: 'step_reasoning_done',
+                  step: 0,
+                },
+                finish_reason: null,
+              },
+            ],
+          }) +
+          chunk({
+            choices: [
+              {
+                index: 0,
+                delta: {},
+                server_tool_event: {
+                  type: 'call_started',
+                  step: 0,
+                  call: searchCallStarted,
+                },
+                finish_reason: null,
+              },
+            ],
+          }) +
+          chunk({
+            choices: [
+              {
+                index: 0,
+                delta: {},
+                server_tool_event: {
+                  type: 'call_completed',
+                  step: 0,
+                  call: searchCallCompleted,
+                },
+                finish_reason: null,
+              },
+            ],
+          }) +
+          chunk({
+            choices: [
+              {
+                index: 0,
+                delta: { content: 'Answer based on search.' },
+                finish_reason: null,
+              },
+            ],
+          }) +
+          chunk({
+            choices: [
+              {
+                index: 0,
+                delta: {
+                  server_tool_calls: serverToolSteps,
+                  annotations,
+                },
+                finish_reason: 'stop',
+              },
+            ],
+          }) +
+          'data: [DONE]\n\n';
+        return new Response(streamPayload, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      }
+
+      const secondPayload =
+        chunk({
+          choices: [
+            {
+              index: 0,
+              delta: { content: 'Follow-up answer.' },
+              finish_reason: 'stop',
+            },
+          ],
+        }) + 'data: [DONE]\n\n';
+      return new Response(secondPayload, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    }) as typeof fetch;
+
+    try {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/tools/chat/threads',
+        payload: { webEnabled: true },
+      });
+      expect(created.statusCode).toBe(201);
+      const threadId = created.json().id as string;
+
+      const sent = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/messages`,
+        payload: { content: 'What is new in DeepSeek V4.1?' },
+      });
+      expect(sent.statusCode).toBe(200);
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.url).toBe(
+        'https://mock.deepseek.test/chat/completions',
+      );
+      expect(requests[0]!.body.model).toBe('deepseek-flash');
+      expect(requests[0]!.body.tools).toEqual([
+        { type: 'deepseek_web_search' },
+        { type: 'deepseek_read_url' },
+      ]);
+      expect(requests[0]!.body.tool_choice).toBe('auto');
+
+      const events = parseSseEvents(sent.body);
+      const toolsEvents = events.filter((event) => event.type === 'tools');
+      const finalTools = toolsEvents[toolsEvents.length - 1]?.tools as {
+        name: string;
+        status: string;
+        input: string;
+        output: string | null;
+      }[];
+      expect(finalTools).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: 'deepseek_web_search',
+            status: 'complete',
+            input: 'DeepSeek V4.1',
+          }),
+          expect.objectContaining({
+            name: 'deepseek_read_url',
+            status: 'complete',
+            input: 'https://example.com/page',
+          }),
+        ]),
+      );
+      expect(finalTools[0]?.output).toContain('https://example.com/news');
+      const done = events.find((event) => event.type === 'done');
+      expect(done?.message).toMatchObject({
+        role: 'assistant',
+        content: 'Answer based on search.',
+        reasoning: 'Looking up sources. ',
+        status: 'complete',
+        serverToolCalls: serverToolSteps,
+        annotations,
+      });
+      expect(
+        (done?.message as { sources: { type: string; title: string }[] })
+          .sources,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: 'web',
+            title: 'Example News',
+          }),
+          expect.objectContaining({
+            type: 'web',
+            title: 'Example Page',
+          }),
+        ]),
+      );
+
+      const followUp = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/messages`,
+        payload: { content: 'Tell me more' },
+      });
+      expect(followUp.statusCode).toBe(200);
+      expect(requests).toHaveLength(2);
+      expect(requests[1]!.body.model).toBe('deepseek-flash');
+      const historyAssistant = [...(requests[1]!.body.messages ?? [])]
+        .reverse()
+        .find((message) => message.role === 'assistant');
+      expect(historyAssistant).toMatchObject({
+        role: 'assistant',
+        content: 'Answer based on search.',
+        server_tool_calls: serverToolSteps,
+      });
+      const followUpEvents = parseSseEvents(followUp.body);
+      expect(followUpEvents.find((event) => event.type === 'done')?.message)
+        .toMatchObject({ content: 'Follow-up answer.' });
     } finally {
       globalThis.fetch = originalFetch;
       await app.close();

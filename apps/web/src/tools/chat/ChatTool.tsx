@@ -174,8 +174,14 @@ export default function ChatTool() {
     chatSettings?.provider === 'openai_compatible'
       ? chatSettings.openaiCompatible.chatModel
       : deepseekModel;
-  const webConfigured = webSettings?.configured ?? false;
+  const deepSeekWebAvailable =
+    chatSettings?.provider === 'deepseek' &&
+    chatSettings.deepseekConfigured === true;
+  const webConfigured =
+    deepSeekWebAvailable || (webSettings?.configured ?? false);
   const webEnabled = activeThread?.webEnabled ?? newThreadWebEnabled;
+  const effectiveModelLabel =
+    deepSeekWebAvailable && webEnabled ? 'deepseek-flash' : modelLabel;
 
   function setActiveThreadIdValue(id: string | null) {
     activeThreadIdRef.current = id;
@@ -1116,7 +1122,7 @@ export default function ChatTool() {
                 <ContextUsagePanel
                   messages={activeThread.messages}
                   providerLabel={providerLabel}
-                  model={modelLabel}
+                  model={effectiveModelLabel}
                   webEnabled={webEnabled}
                 />
               )}
@@ -1271,24 +1277,31 @@ export default function ChatTool() {
                       disabled={!webConfigured || sending}
                       title={
                         !webConfigured
-                          ? 'Configure Settings → AI → Web Search to enable web tools'
-                          : webEnabled
-                            ? 'Web tools enabled for this chat'
-                            : 'Enable web tools for this chat'
+                          ? chatSettings?.provider === 'deepseek'
+                            ? 'Configure Settings → AI → DeepSeek to enable web tools'
+                            : 'Configure Settings → AI → Web Search to enable web tools'
+                          : deepSeekWebAvailable
+                            ? webEnabled
+                              ? 'DeepSeek web search and URL reading enabled for this chat (uses deepseek-flash)'
+                              : 'Enable DeepSeek web search and URL reading for this chat (uses deepseek-flash)'
+                            : webEnabled
+                              ? 'Web tools enabled for this chat'
+                              : 'Enable web tools for this chat'
                       }
                       onClick={() => void handleToggleWeb()}
                     >
                       <GlobeIcon data-icon="inline-start" />
                       Web
                     </Button>
-                    {!webConfigured && (
-                      <Link
-                        to="/settings?tab=ai"
-                        className="text-xs font-medium text-primary underline-offset-2 hover:underline"
-                      >
-                        Configure Web Search
-                      </Link>
-                    )}
+                    {!webConfigured &&
+                      chatSettings?.provider === 'openai_compatible' && (
+                        <Link
+                          to="/settings?tab=ai"
+                          className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                        >
+                          Configure Web Search
+                        </Link>
+                      )}
                   </div>
                   <div className="flex items-center gap-1.5">
                     {sending && (

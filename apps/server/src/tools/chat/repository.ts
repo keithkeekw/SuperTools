@@ -58,6 +58,8 @@ interface ChatMessageRow {
   trace_json: string;
   tools_json: string;
   sources_json: string;
+  server_tool_calls_json: string;
+  annotations_json: string;
   created_at: string;
   updated_at: string;
 }
@@ -138,6 +140,10 @@ function rowToMessage(
   row: ChatMessageRow,
   attachments: ChatAttachment[],
 ): ChatMessage {
+  const serverToolCalls = parseJsonArray<unknown>(
+    row.server_tool_calls_json,
+  );
+  const annotations = parseJsonArray<unknown>(row.annotations_json);
   return {
     id: row.id,
     threadId: row.thread_id,
@@ -151,6 +157,8 @@ function rowToMessage(
     trace: parseJsonArray<ChatTraceStep>(row.trace_json),
     tools: parseJsonArray<ChatToolCall>(row.tools_json),
     sources: parseJsonArray<ChatSource>(row.sources_json),
+    ...(serverToolCalls.length > 0 ? { serverToolCalls } : {}),
+    ...(annotations.length > 0 ? { annotations } : {}),
     attachments,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -221,7 +229,8 @@ function listMessageRows(db: DatabaseSync, threadId: string): ChatMessageRow[] {
   return db
     .prepare(
       `SELECT id, thread_id, role, kind, content, reasoning, status, error,
-              plan_status, trace_json, tools_json, sources_json, created_at, updated_at
+              plan_status, trace_json, tools_json, sources_json,
+              server_tool_calls_json, annotations_json, created_at, updated_at
        FROM chat_messages
        WHERE thread_id = ?
        ORDER BY created_at ASC, rowid ASC`,
@@ -256,7 +265,8 @@ export function getChatMessage(
   const row = db
     .prepare(
       `SELECT id, thread_id, role, kind, content, reasoning, status, error,
-              plan_status, trace_json, tools_json, sources_json, created_at, updated_at
+              plan_status, trace_json, tools_json, sources_json,
+              server_tool_calls_json, annotations_json, created_at, updated_at
        FROM chat_messages WHERE id = ?`,
     )
     .get(id) as ChatMessageRow | undefined;
@@ -482,6 +492,8 @@ export interface ChatMessagePatch {
   trace?: ChatTraceStep[];
   tools?: ChatToolCall[];
   sources?: ChatSource[];
+  serverToolCalls?: unknown[];
+  annotations?: unknown[];
 }
 
 export function updateChatMessage(
@@ -492,7 +504,8 @@ export function updateChatMessage(
   const existing = db
     .prepare(
       `SELECT id, thread_id, role, kind, content, reasoning, status, error,
-              plan_status, trace_json, tools_json, sources_json, created_at, updated_at
+              plan_status, trace_json, tools_json, sources_json,
+              server_tool_calls_json, annotations_json, created_at, updated_at
        FROM chat_messages WHERE id = ?`,
     )
     .get(id) as ChatMessageRow | undefined;
@@ -502,7 +515,7 @@ export function updateChatMessage(
     `UPDATE chat_messages
      SET kind = ?, content = ?, reasoning = ?, status = ?, error = ?,
          plan_status = ?, trace_json = ?, tools_json = ?, sources_json = ?,
-         updated_at = ?
+         server_tool_calls_json = ?, annotations_json = ?, updated_at = ?
      WHERE id = ?`,
   ).run(
     patch.kind ?? existing.kind,
@@ -519,6 +532,13 @@ export function updateChatMessage(
     ),
     JSON.stringify(
       patch.sources ?? parseJsonArray<ChatSource>(existing.sources_json),
+    ),
+    JSON.stringify(
+      patch.serverToolCalls ??
+        parseJsonArray<unknown>(existing.server_tool_calls_json),
+    ),
+    JSON.stringify(
+      patch.annotations ?? parseJsonArray<unknown>(existing.annotations_json),
     ),
     now,
     id,
@@ -882,8 +902,9 @@ function insertSnapshotMessage(
   db.prepare(
     `INSERT INTO chat_messages (
        id, thread_id, role, kind, content, reasoning, status, error,
-       plan_status, trace_json, tools_json, sources_json, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       plan_status, trace_json, tools_json, sources_json,
+       server_tool_calls_json, annotations_json, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     threadId,
@@ -897,6 +918,8 @@ function insertSnapshotMessage(
     JSON.stringify(message.trace ?? []),
     JSON.stringify(message.tools ?? []),
     JSON.stringify(message.sources ?? []),
+    JSON.stringify(message.serverToolCalls ?? []),
+    JSON.stringify(message.annotations ?? []),
     message.createdAt,
     message.updatedAt,
   );

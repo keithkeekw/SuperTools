@@ -18,9 +18,10 @@ export interface ChatMessage {
   content: string;
   tool_calls?: ChatToolCallPayload[];
   tool_call_id?: string;
+  server_tool_calls?: unknown[];
 }
 
-export interface ChatToolDefinition {
+export interface ChatFunctionToolDefinition {
   type: 'function';
   function: {
     name: string;
@@ -29,9 +30,18 @@ export interface ChatToolDefinition {
   };
 }
 
+export interface ChatDeepSeekWebToolDefinition {
+  type: 'deepseek_web_search' | 'deepseek_read_url';
+}
+
+export type ChatToolDefinition =
+  | ChatFunctionToolDefinition
+  | ChatDeepSeekWebToolDefinition;
+
 interface ChatCompletionOptions {
   maxTokens?: number;
   temperature?: number;
+  model?: string;
   signal?: AbortSignal;
   tools?: ChatToolDefinition[];
   toolChoice?: 'auto' | 'none';
@@ -95,7 +105,7 @@ async function fetchChatResponse(
       method: 'POST',
       headers,
       body: JSON.stringify({
-        model: provider.model,
+        model: options.model ?? provider.model,
         messages,
         max_tokens: options.maxTokens ?? 800,
         temperature: options.temperature ?? 0.2,
@@ -293,11 +303,14 @@ export async function* streamChatCompletion(
 export type ChatTurnEvent =
   | { type: 'content'; delta: string }
   | { type: 'reasoning'; delta: string }
+  | { type: 'server_tool_event'; event: Record<string, unknown> }
   | {
       type: 'done';
       content: string;
       reasoning: string;
       toolCalls: ChatToolCallPayload[];
+      serverToolCalls?: unknown[];
+      annotations?: unknown[];
     };
 
 interface StreamToolCallAccumulator {
@@ -314,10 +327,16 @@ function parseTurnBlock(
   content: string[];
   reasoning: string[];
   toolCalls: StreamToolCallAccumulator[];
+  serverToolEvents: Record<string, unknown>[];
+  serverToolCalls: unknown[] | null;
+  annotations: unknown[] | null;
 } {
   const content: string[] = [];
   const reasoning: string[] = [];
   const toolCalls: StreamToolCallAccumulator[] = [];
+  const serverToolEvents: Record<string, unknown>[] = [];
+  let serverToolCalls: unknown[] | null = null;
+  let annotations: unknown[] | null = null;
   for (const rawLine of block.split('\n')) {
     const line = rawLine.trim();
     if (!line.startsWith('data:')) {
@@ -344,7 +363,10 @@ function parseTurnBlock(
           reasoning_content?: unknown;
           reasoning?: unknown;
           tool_calls?: unknown;
+          server_tool_calls?: unknown;
+          annotations?: unknown;
         };
+        server_tool_event?: unknown;
       }[];
     };
     const detail = parseProviderDetail(record);
@@ -354,9 +376,25 @@ function parseTurnBlock(
         `Chat provider stream error: ${sanitizeMessage(detail, apiKey)}`,
       );
     }
-    const delta = record.choices?.[0]?.delta;
+    const choice = record.choices?.[0];
+    if (
+      choice?.server_tool_event &&
+      typeof choice.server_tool_event === 'object' &&
+      !Array.isArray(choice.server_tool_event)
+    ) {
+      serverToolEvents.push(
+        choice.server_tool_event as Record<string, unknown>,
+      );
+    }
+    const delta = choice?.delta;
     if (!delta) {
       continue;
+    }
+    if (Array.isArray(delta.server_tool_calls)) {
+      serverToolCalls = delta.server_tool_calls;
+    }
+    if (Array.isArray(delta.annotations)) {
+      annotations = delta.annotations;
     }
     if (typeof delta.content === 'string' && delta.content.length > 0) {
       content.push(delta.content);
@@ -395,7 +433,14 @@ function parseTurnBlock(
       }
     }
   }
-  return { content, reasoning, toolCalls };
+  return {
+    content,
+    reasoning,
+    toolCalls,
+    serverToolEvents,
+    serverToolCalls,
+    annotations,
+  };
 }
 
 export async function* streamChatTurn(
@@ -417,6 +462,8 @@ export async function* streamChatTurn(
   let finished = false;
   let content = '';
   let reasoning = '';
+  let serverToolCalls: unknown[] | null = null;
+  let annotations: unknown[] | null = null;
   const toolMap = new Map<number, Required<StreamToolCallAccumulator>>();
 
   const applyBlock = (block: string): ChatTurnEvent[] => {
@@ -429,6 +476,15 @@ export async function* streamChatTurn(
     for (const delta of parsed.reasoning) {
       reasoning += delta;
       events.push({ type: 'reasoning', delta });
+    }
+    for (const event of parsed.serverToolEvents) {
+      events.push({ type: 'server_tool_event', event });
+    }
+    if (parsed.serverToolCalls) {
+      serverToolCalls = parsed.serverToolCalls;
+    }
+    if (parsed.annotations) {
+      annotations = parsed.annotations;
     }
     for (const tool of parsed.toolCalls) {
       const existing = toolMap.get(tool.index);
@@ -493,6 +549,8 @@ export async function* streamChatTurn(
       content,
       reasoning,
       toolCalls,
+      ...(serverToolCalls ? { serverToolCalls } : {}),
+      ...(annotations ? { annotations } : {}),
     };
   } catch (error) {
     if (error instanceof AiError) {

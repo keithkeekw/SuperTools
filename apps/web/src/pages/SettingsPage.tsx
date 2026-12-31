@@ -1850,8 +1850,8 @@ function DeepSeekSettingsCard() {
                 id="deepseek-model"
                 name="deepseekModel"
                 label="Chat Model"
-                description="DeepSeek chat model used for Chat tool conversations and EMS Ask responses and follow-up suggestions, for example deepseek-chat or deepseek-reasoner."
-                placeholder="deepseek-chat"
+                description="DeepSeek chat model used for Chat tool conversations and EMS Ask responses and follow-up suggestions, for example deepseek-flash or deepseek-v4-pro. When Web is enabled in Chat, DeepSeek uses its built-in web search and URL reading tools with deepseek-flash."
+                placeholder="deepseek-flash"
                 value={model}
                 onChange={(value) => {
                   setModel(value);
@@ -1859,7 +1859,12 @@ function DeepSeekSettingsCard() {
                   setSuccess(null);
                 }}
                 models={modelRetrieval.models}
-                presetModels={['deepseek-chat', 'deepseek-reasoner']}
+                presetModels={[
+                  'deepseek-flash',
+                  'deepseek-v4-pro',
+                  'deepseek-chat',
+                  'deepseek-reasoner',
+                ]}
                 retrieving={modelRetrieval.loading}
                 retrieveError={modelRetrieval.error}
                 canRetrieve={canRetrieveModels}
@@ -2022,9 +2027,10 @@ function WebSearchSettingsCard() {
           <CardTitle>Web Search</CardTitle>
         </div>
         <CardDescription>
-          Configure Tavily or Firecrawl web search for Chat web tools. The
-          API key is stored locally in SQLite and is never shown again after
-          saving.
+          Configure Tavily or Firecrawl web search for Chat web tools when
+          Chat Provider is OpenRouter. DeepSeek Chat uses DeepSeek&apos;s
+          built-in web search and URL reading tools. The API key is stored
+          locally in SQLite and is never shown again after saving.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -2106,8 +2112,9 @@ function WebSearchSettingsCard() {
                   </SelectContent>
                 </Select>
                 <FieldDescription>
-                  Provider used by Chat&apos;s web_search tool. Switching
-                  providers requires entering that provider&apos;s API key.
+                  Provider used by Chat&apos;s web_search tool when Chat
+                  Provider is OpenRouter. Switching providers requires
+                  entering that provider&apos;s API key.
                 </FieldDescription>
               </Field>
 
