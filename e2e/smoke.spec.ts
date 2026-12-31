@@ -116,7 +116,7 @@ test('supports command menu, settings tabs, theme toggle, and mobile layout', as
   await page
     .getByRole('combobox', { name: 'Provider', exact: true })
     .click();
-  await page.getByRole('option', { name: 'OpenAI-compatible' }).click();
+  await page.getByRole('option', { name: 'OpenRouter' }).click();
   await expect(page.getByText('Using the OpenRouter Card')).toBeVisible();
   await expect(page.locator('#chat-openai-model')).toHaveCount(0);
 

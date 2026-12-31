@@ -1921,26 +1921,30 @@ Follow-up work after Export Notes and cached bookmark favicons:
   content link, existing Cobalt & Slate light/dark themes and responsive layout
   preserved. Settings → AI labels clarified: **Embedding Model** indicates the
   semantic search/note indexing model, **AI Model** in the shared OpenRouter
-  card indicates the OpenAI-compatible Chat tool and EMS Ask model, and **Chat
+  card indicates the OpenRouter Chat tool and EMS Ask model, and **Chat
   Model** indicates the DeepSeek model.
 - Shared **AI Model** in the Settings → AI → **OpenRouter** card: migration
   `0033_ai_model.sql` adds `ai_settings.ai_model`; the OpenRouter card holds
   the shared OpenAI-compatible Base URL, API Key, **Embedding Model**, and
   **AI Model**. The **Chat Provider** card now only selects DeepSeek or
-  OpenAI-compatible; OpenAI-compatible Chat/Ask use the OpenRouter card's
-  Base URL, API Key, and **AI Model** (never the Embedding Model), while
-  existing `ai_chat_settings` OpenAI fields remain fallback only when the
-  OpenRouter card has no settings or no saved `ai_model`. Chat Provider card
-  refreshes its status after OpenRouter card saves; model retrieval `chat`
-  scope uses the OpenRouter card key with legacy fallback. Server tests cover
-  AI model validation, OpenRouter-card precedence, legacy fallback, and
-  Ask/Chat model resolution; E2E asserts the new labels and removed duplicate
-  Chat Provider fields.
+  OpenRouter (stored as `openai_compatible`); OpenRouter Chat/Ask use the
+  OpenRouter card's Base URL, API Key, and **AI Model** (never the Embedding
+  Model), while existing `ai_chat_settings` OpenAI fields remain fallback only
+  when the OpenRouter card has no settings or no saved `ai_model`. Chat
+  Provider card refreshes its status after OpenRouter card saves; model
+  retrieval `chat` scope uses the OpenRouter card key with legacy fallback.
+  Server tests cover AI model validation, OpenRouter-card precedence, legacy
+  fallback, and Ask/Chat model resolution; E2E asserts the new labels and
+  removed duplicate Chat Provider fields.
 - OpenRouter card naming: the Settings → AI shared OpenAI-compatible card is
   titled **OpenRouter** (instead of **AI**) and its default Base URL is
   `https://openrouter.ai/api/v1`. Its description, Base URL text,
   loading/error/save alerts, Chat Provider references, server configuration
   messages, and docs now refer to the OpenRouter card.
+- Chat Provider dropdown: the provider option is labeled **OpenRouter**
+  instead of **OpenAI-compatible**; the stored value remains
+  `openai_compatible` for settings/API compatibility. Chat provider labels,
+  setup messages, and related settings text now use OpenRouter terminology.
 - Docs/release hygiene: setup, scripts, testing, favicon behavior, and
   cross-platform notes updated; no push/tag/release without explicit request.
 

@@ -86,12 +86,13 @@ lazy
   **AI** (an **OpenRouter** card with shared OpenAI-compatible Base URL
   (default `https://openrouter.ai/api/v1`), API key, **Embedding Model** for
   semantic search and note indexing, and **AI Model** used by the Chat tool
-  and EMS Ask when Chat Provider is OpenAI-compatible, Save, Test Connection,
-  Clear saved API key, and Re-embed All Notes backed by `/api/ai/*`; a **Chat
-  Provider** card selecting DeepSeek or OpenAI-compatible with Save and Test
-  Connection backed by `/api/ai/chat/*`, where OpenAI-compatible resolves the
-  OpenRouter card's Base URL/API key/`ai_model` and falls back to legacy
-  `ai_chat_settings` OpenAI fields only when the OpenRouter card has none; plus a
+  and EMS Ask when Chat Provider is OpenRouter, Save, Test Connection, Clear
+  saved API key, and Re-embed All Notes backed by `/api/ai/*`; a **Chat
+  Provider** card with a DeepSeek or OpenRouter dropdown (stored internally as
+  `openai_compatible`) with Save and Test Connection backed by
+  `/api/ai/chat/*`, where OpenRouter resolves the OpenRouter card's Base
+  URL/API key/`ai_model` and falls back to legacy `ai_chat_settings` OpenAI
+  fields only when the OpenRouter card has none; plus a
   separate **DeepSeek** card with Base URL, masked API key, **Chat Model**,
   Save, Test Connection, and Clear saved API key backed by
   `/api/ai/deepseek/*`), and a **Backup** tab for full SQLite download/restore
@@ -272,10 +273,10 @@ lazy
   for OpenAI-compatible chat completions and streaming SSE parsing. Data lives
   in `ai_chat_settings`, `ems_ask_threads`, and `ems_ask_messages`
   (migrations `0017_ai_chat_settings.sql`, `0018_ems_ask.sql`, and
-  `0033_ai_model.sql`); OpenAI-compatible chat resolves the OpenRouter card's
-  Base URL/API key/`ai_model`, with legacy `ai_chat_settings` OpenAI fields
-  kept only as fallback when the OpenRouter card has no settings or no saved
-  model.
+  `0033_ai_model.sql`); OpenRouter chat (stored as `openai_compatible`)
+  resolves the OpenRouter card's Base URL/API key/`ai_model`, with legacy
+  `ai_chat_settings` OpenAI fields kept only as fallback when the OpenRouter
+  card has no settings or no saved model.
 - **Shortcuts and Command Menu:** global `ShortcutHandler` inside the
   authenticated layout binds customizable platform-aware **primary** (Cmd on
   macOS, Ctrl elsewhere) shortcuts from `ShortcutSettingsContext`: defaults

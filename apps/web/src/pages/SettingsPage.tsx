@@ -1065,7 +1065,7 @@ function ModelField({
 
 const CHAT_PROVIDER_OPTIONS: { value: AiChatProvider; label: string }[] = [
   { value: 'deepseek', label: 'DeepSeek' },
-  { value: 'openai_compatible', label: 'OpenAI-compatible' },
+  { value: 'openai_compatible', label: 'OpenRouter' },
 ];
 
 function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
@@ -1227,7 +1227,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
                 </Select>
                 <FieldDescription>
                   DeepSeek uses the settings in the DeepSeek card below.
-                  OpenAI-compatible uses the Base URL, API Key, and AI Model
+                  OpenRouter uses the Base URL, API Key, and AI Model
                   from the OpenRouter card below.
                 </FieldDescription>
               </Field>
@@ -1249,7 +1249,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
                   <AlertDescription>
                     {settings.openaiCompatible.configured
                       ? `Chat and Ask use the Base URL, API Key, and AI Model (${settings.openaiCompatible.chatModel}) from the OpenRouter card below.`
-                      : 'OpenAI-compatible chat is not configured yet. Save the OpenRouter card below with its Base URL, API Key, and AI Model before using Chat or Ask.'}
+                      : 'OpenRouter is not configured yet. Save the OpenRouter card below with its Base URL, API Key, and AI Model before using Chat or Ask.'}
                   </AlertDescription>
                 </Alert>
               )}
@@ -1284,7 +1284,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
                     type="button"
                     variant="outline"
                     disabled={testing || saving}
-                    title="Test the OpenAI-compatible chat connection"
+                    title="Test the OpenRouter chat connection"
                     onClick={() => void handleTest()}
                   >
                     {testing ? 'Testing…' : 'Test Connection'}
@@ -1422,9 +1422,9 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
         <CardTitle>OpenRouter</CardTitle>
         <CardDescription>
           Connect to OpenRouter for embeddings (semantic search and automated
-          note indexing) and for chat when Chat Provider is set to
-          OpenAI-compatible. The API key is stored locally in SQLite and is
-          never shown again after saving.
+          note indexing) and for chat when Chat Provider is set to OpenRouter.
+          The API key is stored locally in SQLite and is never shown again
+          after saving.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -1566,7 +1566,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                 id="ai-model"
                 name="aiModel"
                 label="AI Model"
-                description="Model used for Chat tool conversations and EMS Ask when Chat Provider is OpenAI-compatible. Chat and Ask use the OpenRouter Base URL and API Key above with this model instead of the Embedding Model."
+                description="Model used for Chat tool conversations and EMS Ask when Chat Provider is OpenRouter. Chat and Ask use the OpenRouter Base URL and API Key above with this model instead of the Embedding Model."
                 placeholder="gpt-4o-mini"
                 value={aiModel}
                 onChange={(value) => {

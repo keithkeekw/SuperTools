@@ -312,16 +312,16 @@ docs/
   the employee detail page with dated, categorized Markdown notes, sentiment,
   attachments, managed note types, and Keyword or Semantic search. Attachments
   up to 5 files × 5 MB are stored locally; text is extracted from TXT/MD/CSV/
-  JSON/LOG, PDF, and DOCX files (no OCR) for background embedding. Configure an
-  OpenAI-compatible embeddings provider under **Settings → AI** (API key stored
-  locally and masked in responses) to enable semantic search and automatic note
-  embedding. **Ask** (beside **Add Note**) opens an AI chat drawer grounded only
-  in that employee’s profile details and embedded notes with streaming answers,
+  JSON/LOG, PDF, and DOCX files (no OCR) for background embedding. Configure
+  OpenRouter under **Settings → AI** (API key stored locally and masked in
+  responses) to enable semantic search and automatic note embedding. **Ask**
+  (beside **Add Note**) opens an AI chat drawer grounded only in that
+  employee’s profile details and embedded notes with streaming answers,
   retrieval steps,
   cited note sources, starter/model-generated follow-up suggestions, and
   persisted multiple conversations per employee; chat uses the provider
   selected in **Settings → AI → Chat Provider** (DeepSeek **Chat Model**, or
-  OpenAI-compatible with the OpenRouter card's Base URL, API Key, and **AI Model**). Export includes
+  OpenRouter with the OpenRouter card's Base URL, API Key, and **AI Model**). Export includes
   notes in a CSV **Notes** column and a separate XLSX **Notes** sheet.
   **Export Notes** in the notes filter bar downloads the currently filtered
   notes as a ZIP containing one MD, DOCX, or PDF document (employee details
@@ -370,9 +370,9 @@ after a successful restore.
 **Settings → AI** has an **OpenRouter** card that configures the shared
 OpenAI-compatible Base URL (default `https://openrouter.ai/api/v1`), API key,
 **Embedding Model** (used for EMS note search and indexing), and **AI Model**
-(used by the Chat tool and EMS Ask when Chat Provider is OpenAI-compatible,
+(used by the Chat tool and EMS Ask when Chat Provider is OpenRouter,
 instead of the Embedding Model), plus a
-**Chat Provider** selector choosing DeepSeek or OpenAI-compatible, a separate
+**Chat Provider** selector choosing DeepSeek or OpenRouter, a separate
 **DeepSeek** settings card (Base URL, masked API key, **Chat Model**, Save, and
 Test Connection), and a **Web Search** card supporting **Tavily** or
 **Firecrawl** (provider, provider-specific Base URL, masked API key, Save, Test

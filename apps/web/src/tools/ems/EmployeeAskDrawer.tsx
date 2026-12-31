@@ -382,7 +382,7 @@ export function EmployeeAskDrawer({
       setupIssues.push(
         chatSettings?.provider === 'deepseek'
           ? 'Configure DeepSeek under Settings → AI.'
-          : 'Configure an OpenAI-compatible chat provider under Settings → AI.',
+          : 'Configure the OpenRouter provider under Settings → AI.',
       );
     }
     if (!embeddingsConfigured) {

@@ -168,7 +168,7 @@ export default function ChatTool() {
       : chatSettings.openaiCompatible.configured);
   const providerLabel =
     chatSettings?.provider === 'openai_compatible'
-      ? 'OpenAI-compatible'
+      ? 'OpenRouter'
       : 'DeepSeek';
   const modelLabel =
     chatSettings?.provider === 'openai_compatible'
