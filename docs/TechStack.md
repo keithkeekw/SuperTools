@@ -163,15 +163,14 @@ lazy
   Status/Department/Team filters (Team narrows to the selected department),
   and sortable columns. Add/Edit/Manage Lists/Bulk Add/Export/Remove dialogs.
   **Export** opens a `ToggleGroup` format chooser (CSV / XLSX) and exports the
-  current filtered/sorted result client-side with all employee fields plus
-  Archived and Archived At (`Archived At` as `dd/mm/yyyy`) and notes. CSV
-  escaping handles commas/quotes/newlines and adds a UTF-8 BOM; the CSV appends
-  a formatted **Notes** column while staying one row per employee. XLSX is
-  generated as Office Open XML parts (workbook, styles, `Employees` and
-  `Notes` worksheets with styled frozen header rows, auto-filter and column
-  widths) zipped with `fflate`, producing `ems-employees-YYYY-MM-DD.csv` /
-  `.xlsx`; the button is disabled when no employees match. Attachments appear
-  as filenames only. Clicking an employee name opens the detail route
+  current filtered/sorted result client-side with employee details only,
+  including Archived and Archived At (`Archived At` as `dd/mm/yyyy`); notes are
+  not included. CSV escaping handles commas/quotes/newlines and adds a UTF-8
+  BOM with one row per employee. XLSX is generated as Office Open XML parts
+  (workbook, styles, and one `Employees` worksheet with styled frozen header
+  rows, auto-filter and column widths) zipped with `fflate`, producing
+  `ems-employees-YYYY-MM-DD.csv` / `.xlsx`; the button is disabled when no
+  employees match. Clicking an employee name opens the detail route
   `/tools/ems/employees/:employeeId` (pencil still edits); EMS list state lives
   in URL query params so Back preserves tab, search, filters, and sort.
   Employee notes (dated `DD/MM/YYYY` input stored ISO, managed note type,

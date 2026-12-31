@@ -74,8 +74,8 @@ export function ExportDialog({
             {count === 1
               ? 'Export 1 employee from the current filtered result.'
               : `Export ${count} employees from the current filtered result.`}{' '}
-            The active tab, search, filters, and sort order are applied. All
-            employee details and their notes are included.
+            The active tab, search, filters, and sort order are applied. Only
+            employee details are included; notes are not exported.
           </DialogDescription>
         </DialogHeader>
 
@@ -116,8 +116,8 @@ export function ExportDialog({
               </ToggleGroup>
               <FieldDescription>
                 {format === 'csv'
-                  ? 'CSV is a plain text file with one row per employee and a formatted Notes column.'
-                  : 'XLSX is an Excel workbook with an Employees sheet and a separate Notes sheet.'}
+                  ? 'CSV is a plain text file with one row per employee.'
+                  : 'XLSX is an Excel workbook with an Employees sheet.'}
               </FieldDescription>
             </Field>
           </FieldGroup>

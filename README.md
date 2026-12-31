@@ -321,8 +321,8 @@ docs/
   cited note sources, starter/model-generated follow-up suggestions, and
   persisted multiple conversations per employee; chat uses the provider
   selected in **Settings → AI → Chat Provider** (DeepSeek **Chat Model**, or
-  OpenRouter with the OpenRouter card's Base URL, API Key, and **AI Model**). Export includes
-  notes in a CSV **Notes** column and a separate XLSX **Notes** sheet.
+  OpenRouter with the OpenRouter card's Base URL, API Key, and **AI Model**).
+  The EMS **Export** dialog exports only employee details (no notes);
   **Export Notes** in the notes filter bar downloads the currently filtered
   notes as a ZIP containing one MD, DOCX, or PDF document (employee details
   followed by notes oldest first with Date, Note Type, Title, Sentiment,

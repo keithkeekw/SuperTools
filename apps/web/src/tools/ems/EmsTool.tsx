@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Employee } from '@supertools/shared';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { getEmsNotesForEmployees } from '@/api';
 import {
   ArchiveIcon,
   Building2Icon,
@@ -331,10 +330,7 @@ export default function EmsTool() {
   async function handleExport(format: EmployeeExportFormat): Promise<boolean> {
     setActionError(null);
     try {
-      const notes = await getEmsNotesForEmployees(
-        visibleEmployees.map((employee) => employee.id),
-      );
-      downloadEmployeesExport(visibleEmployees, format, notes);
+      downloadEmployeesExport(visibleEmployees, format);
       return true;
     } catch (exportError) {
       setActionError(errorMessage(exportError));

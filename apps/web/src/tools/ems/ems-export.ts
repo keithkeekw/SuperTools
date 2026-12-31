@@ -1,7 +1,6 @@
-import type { EmsNote, Employee } from '@supertools/shared';
+import type { Employee } from '@supertools/shared';
 import { strToU8, zipSync } from 'fflate';
 import { formatJoinedDate, statusLabel } from './ems-utils';
-import { formatIsoDate, sentimentLabel } from './ems-note-utils';
 
 export type EmployeeExportFormat = 'csv' | 'xlsx';
 
@@ -17,23 +16,9 @@ const EXPORT_HEADERS = [
   'Status',
   'Archived',
   'Archived At',
-  'Notes',
 ] as const;
 
-const COLUMN_WIDTHS = [28, 22, 16, 32, 24, 20, 12, 14, 12, 10, 14, 60];
-
-const NOTES_SHEET_HEADERS = [
-  'Employee Name',
-  'Employee ID',
-  'Note Date',
-  'Note Type',
-  'Sentiment',
-  'Title',
-  'Body',
-  'Attachments',
-] as const;
-
-const NOTES_COLUMN_WIDTHS = [28, 16, 12, 20, 12, 28, 80, 40];
+const COLUMN_WIDTHS = [28, 22, 16, 32, 24, 20, 12, 14, 12, 10, 14];
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
@@ -47,46 +32,11 @@ function formatArchivedDate(iso: string): string {
   return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
 
-function notesForEmployee(
-  employeeId: string,
-  notes: readonly EmsNote[],
-): EmsNote[] {
-  return notes
-    .filter((note) => note.employeeId === employeeId)
-    .sort(
-      (left, right) =>
-        right.noteDate.localeCompare(left.noteDate) ||
-        right.createdAt.localeCompare(left.createdAt) ||
-        right.id.localeCompare(left.id),
-    );
-}
-
-function attachmentNames(note: EmsNote): string {
-  return note.attachments.map((attachment) => attachment.name).join(', ');
-}
-
-function formatNoteForCsv(note: EmsNote): string {
-  const lines: string[] = [];
-  lines.push(
-    `${formatIsoDate(note.noteDate)} | ${note.noteTypeName} | ${sentimentLabel(note.sentiment)}`,
-  );
-  if (note.title) {
-    lines.push(note.title);
-  }
-  lines.push(note.body);
-  if (note.attachments.length > 0) {
-    lines.push(`Attachments: ${attachmentNames(note)}`);
-  }
-  return lines.join('\n');
-}
-
 export function buildEmployeeExportRows(
   employees: readonly Employee[],
-  notes: readonly EmsNote[] = [],
 ): string[][] {
   const rows: string[][] = [[...EXPORT_HEADERS]];
   for (const employee of employees) {
-    const employeeNotes = notesForEmployee(employee.id, notes);
     rows.push([
       employee.fullLegalName,
       employee.alsoKnownAs ?? '',
@@ -99,30 +49,7 @@ export function buildEmployeeExportRows(
       statusLabel(employee.status),
       employee.archived ? 'Yes' : 'No',
       employee.archivedAt ? formatArchivedDate(employee.archivedAt) : '',
-      employeeNotes.map(formatNoteForCsv).join('\n\n'),
     ]);
-  }
-  return rows;
-}
-
-export function buildNotesExportRows(
-  employees: readonly Employee[],
-  notes: readonly EmsNote[] = [],
-): string[][] {
-  const rows: string[][] = [[...NOTES_SHEET_HEADERS]];
-  for (const employee of employees) {
-    for (const note of notesForEmployee(employee.id, notes)) {
-      rows.push([
-        employee.fullLegalName,
-        employee.employeeId,
-        formatIsoDate(note.noteDate),
-        note.noteTypeName,
-        sentimentLabel(note.sentiment),
-        note.title ?? '',
-        note.body,
-        attachmentNames(note),
-      ]);
-    }
   }
   return rows;
 }
@@ -134,11 +61,8 @@ function escapeCsvField(value: string): string {
   return value;
 }
 
-export function employeesToCsv(
-  employees: readonly Employee[],
-  notes: readonly EmsNote[] = [],
-): string {
-  const rows = buildEmployeeExportRows(employees, notes);
+export function employeesToCsv(employees: readonly Employee[]): string {
+  const rows = buildEmployeeExportRows(employees);
   return `${rows.map((row) => row.map(escapeCsvField).join(',')).join('\r\n')}\r\n`;
 }
 
@@ -176,7 +100,6 @@ const XLSX_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 function buildWorksheetXml(
   rows: string[][],
   widths: readonly number[],
-  selected: boolean,
 ): string {
   const columnCount = Math.max(widths.length, ...[...rows].map((row) => row.length));
   const lastColumn = columnName(columnCount - 1);
@@ -203,36 +126,29 @@ function buildWorksheetXml(
       return `<row r="${rowNumber}">${cells}</row>`;
     })
     .join('');
-  const tabSelected = selected ? ' tabSelected="1"' : '';
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <dimension ref="A1:${lastColumn}${lastRow}"/>
-<sheetViews><sheetView${tabSelected} workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <cols>${colsXml}</cols>
 <sheetData>${sheetRowsXml}</sheetData>
 <autoFilter ref="A1:${lastColumn}${lastRow}"/>
 </worksheet>`;
 }
 
-export function employeesToXlsx(
-  employees: readonly Employee[],
-  notes: readonly EmsNote[] = [],
-): Uint8Array {
-  const employeeRows = buildEmployeeExportRows(employees, notes);
-  const noteRows = buildNotesExportRows(employees, notes);
-  const employeeSheetXml = buildWorksheetXml(employeeRows, COLUMN_WIDTHS, true);
-  const notesSheetXml = buildWorksheetXml(noteRows, NOTES_COLUMN_WIDTHS, false);
+export function employeesToXlsx(employees: readonly Employee[]): Uint8Array {
+  const employeeRows = buildEmployeeExportRows(employees);
+  const employeeSheetXml = buildWorksheetXml(employeeRows, COLUMN_WIDTHS);
 
   const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="Employees" sheetId="1" r:id="rId1"/><sheet name="Notes" sheetId="2" r:id="rId2"/></sheets>
+<sheets><sheet name="Employees" sheetId="1" r:id="rId1"/></sheets>
 </workbook>`;
 
   const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
-<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`;
 
   const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -246,7 +162,6 @@ export function employeesToXlsx(
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`;
 
@@ -258,7 +173,6 @@ export function employeesToXlsx(
       'xl/_rels/workbook.xml.rels': strToU8(workbookRelsXml),
       'xl/styles.xml': strToU8(XLSX_STYLES),
       'xl/worksheets/sheet1.xml': strToU8(employeeSheetXml),
-      'xl/worksheets/sheet2.xml': strToU8(notesSheetXml),
     },
     { level: 6 },
   );
@@ -272,7 +186,6 @@ function exportFileStamp(): string {
 export function downloadEmployeesExport(
   employees: readonly Employee[],
   format: EmployeeExportFormat,
-  notes: readonly EmsNote[] = [],
 ): void {
   const stamp = exportFileStamp();
   const fileBase = `ems-employees-${stamp}`;
@@ -280,12 +193,12 @@ export function downloadEmployeesExport(
   let fileName: string;
 
   if (format === 'csv') {
-    blob = new Blob([`\uFEFF${employeesToCsv(employees, notes)}`], {
+    blob = new Blob([`\uFEFF${employeesToCsv(employees)}`], {
       type: 'text/csv;charset=utf-8',
     });
     fileName = `${fileBase}.csv`;
   } else {
-    const bytes = employeesToXlsx(employees, notes);
+    const bytes = employeesToXlsx(employees);
     blob = new Blob([bytes as BlobPart], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });

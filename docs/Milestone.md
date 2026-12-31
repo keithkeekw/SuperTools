@@ -1274,7 +1274,7 @@ semantic search, managed note types, and note-aware exports.
   `ems-note-utils.ts`
 - `apps/web/src/tools/ems/EmsTool.tsx` — URL query list state and export notes
 - `apps/web/src/tools/ems/ManageListsDialog.tsx` — note types
-- `apps/web/src/tools/ems/ems-export.ts` — Notes column and Notes sheet
+- `apps/web/src/tools/ems/ems-export.ts` — employee-details-only CSV/XLSX export
 - `apps/web/src/pages/SettingsPage.tsx` — AI tab
 - `packages/shared/src/index.ts` — note, attachment, semantic search, and AI
   settings types
@@ -1308,8 +1308,8 @@ semantic search, managed note types, and note-aware exports.
       current model. Changing models flags notes as needing re-embed.
 - [x] Archiving keeps notes; removing an employee cascades notes, attachments,
       and chunks.
-- [x] Export XLSX includes a Notes sheet; CSV remains one row per employee with
-      a formatted Notes column; attachment filenames only.
+- [x] Employee Export includes only employee details (no notes) for both CSV
+      and XLSX; a single Employees sheet is used for XLSX.
 - [x] `npm run typecheck`, `npm test` (22 server tests), and `npm run build`
       pass; browser checks cover the detail page, notes, AI settings, and
       export with no page errors.
@@ -1332,8 +1332,8 @@ semantic search, managed note types, and note-aware exports.
    the API key is masked/not exposed. Change the model and confirm notes show
    **Needs re-embed**; run **Re-embed All Notes** and confirm search works
    again.
-7. Export CSV and XLSX for a filtered list; confirm the CSV Notes column and
-   the XLSX Notes sheet, including attachment filenames only.
+7. Export CSV and XLSX for a filtered list; confirm employee details are
+   included and notes are not.
 8. Remove an employee with notes/attachments and confirm related rows are
    removed; check light/dark, mobile, and `npm run typecheck && npm test &&
    npm run build`.
