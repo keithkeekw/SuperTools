@@ -7,6 +7,7 @@ import type {
   ChatTraceStep,
 } from '@supertools/shared';
 import {
+  ChevronDownIcon,
   CircleAlertIcon,
   CircleCheckIcon,
   FileTextIcon,
@@ -140,107 +141,155 @@ export function ChainOfThoughtTrace({
 }
 
 export function ToolsPanel({ tools }: { tools: ChatToolCall[] }) {
+  const [open, setOpen] = useState(true);
   if (tools.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="flex flex-col gap-1.5"
+    >
+      <CollapsibleTrigger
+        type="button"
+        title={open ? 'Collapse tools' : 'Expand tools'}
+        className="flex w-fit items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ChevronDownIcon
+          className={cn(
+            'size-3.5 transition-transform',
+            !open && '-rotate-90',
+          )}
+          aria-hidden="true"
+        />
         <WrenchIcon className="size-3.5" aria-hidden="true" />
         Tools
-      </div>
-      {tools.map((tool) => (
-        <div
-          key={tool.id}
-          className="rounded-lg border border-border bg-muted/20 p-2 text-xs"
-        >
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-medium text-foreground">{tool.name}</span>
-            <Badge
-              variant="outline"
-              className={cn(
-                'h-5',
-                tool.status === 'complete' &&
-                  'border-success/30 bg-success/10 text-success',
-                tool.status === 'error' &&
-                  'border-destructive/25 bg-destructive/10 text-destructive',
-              )}
+        <span className="rounded-full border border-border bg-muted/40 px-1.5 text-[10px] tabular-nums">
+          {tools.length}
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="flex flex-col gap-1.5">
+          {tools.map((tool) => (
+            <div
+              key={tool.id}
+              className="rounded-lg border border-border bg-muted/20 p-2 text-xs"
             >
-              {tool.status === 'running'
-                ? 'Running'
-                : tool.status === 'error'
-                  ? 'Error'
-                  : 'Done'}
-            </Badge>
-          </div>
-          <p className="m-0 mt-1 break-words text-muted-foreground">
-            <span className="font-medium text-foreground">Input:</span>{' '}
-            {tool.input || '—'}
-          </p>
-          {tool.error ? (
-            <p className="m-0 mt-1 break-words text-destructive">{tool.error}</p>
-          ) : tool.output ? (
-            <details className="mt-1">
-              <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                Result
-              </summary>
-              <pre className="m-0 mt-1 max-h-48 overflow-auto rounded bg-background p-1.5 whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
-                {tool.output.slice(0, 2000)}
-              </pre>
-            </details>
-          ) : null}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-foreground">
+                  {tool.name}
+                </span>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'h-5',
+                    tool.status === 'complete' &&
+                      'border-success/30 bg-success/10 text-success',
+                    tool.status === 'error' &&
+                      'border-destructive/25 bg-destructive/10 text-destructive',
+                  )}
+                >
+                  {tool.status === 'running'
+                    ? 'Running'
+                    : tool.status === 'error'
+                      ? 'Error'
+                      : 'Done'}
+                </Badge>
+              </div>
+              <p className="m-0 mt-1 break-words text-muted-foreground">
+                <span className="font-medium text-foreground">Input:</span>{' '}
+                {tool.input || '—'}
+              </p>
+              {tool.error ? (
+                <p className="m-0 mt-1 break-words text-destructive">
+                  {tool.error}
+                </p>
+              ) : tool.output ? (
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                    Result
+                  </summary>
+                  <pre className="m-0 mt-1 max-h-48 overflow-auto rounded bg-background p-1.5 whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
+                    {tool.output.slice(0, 2000)}
+                  </pre>
+                </details>
+              ) : null}
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
 export function SourcesPanel({ sources }: { sources: ChatSource[] }) {
+  const [open, setOpen] = useState(true);
   if (sources.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="flex flex-col gap-1.5"
+    >
+      <CollapsibleTrigger
+        type="button"
+        title={open ? 'Collapse sources' : 'Expand sources'}
+        className="flex w-fit items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ChevronDownIcon
+          className={cn(
+            'size-3.5 transition-transform',
+            !open && '-rotate-90',
+          )}
+          aria-hidden="true"
+        />
         <FileTextIcon className="size-3.5" aria-hidden="true" />
         Sources
-      </div>
-      <div className="flex flex-col gap-1">
-        {sources.map((source) => (
-          <a
-            key={source.id}
-            href={source.url ?? '#'}
-            target={source.type === 'web' ? '_blank' : undefined}
-            rel={source.type === 'web' ? 'noopener noreferrer' : undefined}
-            download={source.type === 'file' ? source.title : undefined}
-            title={
-              source.type === 'web'
-                ? `Open ${source.url ?? source.title} in a new tab`
-                : `Download ${source.title}`
-            }
-            className="flex min-w-0 items-start gap-2 rounded-lg border border-border bg-muted/20 px-2.5 py-1.5 text-xs transition-colors hover:border-primary/30 hover:bg-muted/50"
-          >
-            {source.type === 'web' ? (
-              <GlobeIcon
-                className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-            ) : (
-              <FileTextIcon
-                className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium text-foreground">
-                {source.title}
-              </span>
-              {source.subtitle && (
-                <span className="block truncate text-[11px] text-muted-foreground">
-                  {source.subtitle}
-                </span>
+        <span className="rounded-full border border-border bg-muted/40 px-1.5 text-[10px] tabular-nums">
+          {sources.length}
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="flex flex-col gap-1">
+          {sources.map((source) => (
+            <a
+              key={source.id}
+              href={source.url ?? '#'}
+              target={source.type === 'web' ? '_blank' : undefined}
+              rel={source.type === 'web' ? 'noopener noreferrer' : undefined}
+              download={source.type === 'file' ? source.title : undefined}
+              title={
+                source.type === 'web'
+                  ? `Open ${source.url ?? source.title} in a new tab`
+                  : `Download ${source.title}`
+              }
+              className="flex min-w-0 items-start gap-2 rounded-lg border border-border bg-muted/20 px-2.5 py-1.5 text-xs transition-colors hover:border-primary/30 hover:bg-muted/50"
+            >
+              {source.type === 'web' ? (
+                <GlobeIcon
+                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              ) : (
+                <FileTextIcon
+                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
               )}
-            </span>
-          </a>
-        ))}
-      </div>
-    </div>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-foreground">
+                  {source.title}
+                </span>
+                {source.subtitle && (
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {source.subtitle}
+                  </span>
+                )}
+              </span>
+            </a>
+          ))}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
