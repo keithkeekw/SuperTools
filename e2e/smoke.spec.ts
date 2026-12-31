@@ -108,6 +108,7 @@ test('supports command menu, settings tabs, theme toggle, and mobile layout', as
   await expect(
     page.locator('label[for="ai-embedding-model"]'),
   ).toHaveText('Embedding Model');
+  await expect(page.locator('label[for="ai-model"]')).toHaveText('AI Model');
   await expect(page.locator('label[for="deepseek-model"]')).toHaveText(
     'Chat Model',
   );
@@ -115,9 +116,8 @@ test('supports command menu, settings tabs, theme toggle, and mobile layout', as
     .getByRole('combobox', { name: 'Provider', exact: true })
     .click();
   await page.getByRole('option', { name: 'OpenAI-compatible' }).click();
-  await expect(page.locator('label[for="chat-openai-model"]')).toHaveText(
-    'Chat Model',
-  );
+  await expect(page.getByText('Using the AI Card')).toBeVisible();
+  await expect(page.locator('#chat-openai-model')).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Shortcuts' }).click();
   await expect(page.getByRole('tab', { name: 'Shortcuts' })).toHaveAttribute(

@@ -564,7 +564,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   // --- AI settings ----------------------------------------------------------
   app.get('/api/ai/settings', async () =>
-    toAiSettings(getStoredAiSettings(app.db)),
+    toAiSettings(
+      getStoredAiSettings(app.db),
+      getStoredAiChatSettings(app.db)?.openaiChatModel,
+    ),
   );
 
   app.put<{ Body: UpdateAiSettingsRequest }>(
@@ -572,7 +575,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     async (request, reply) => {
       try {
         const saved = saveAiSettings(app.db, request.body);
-        return toAiSettings(saved);
+        return toAiSettings(
+          saved,
+          getStoredAiChatSettings(app.db)?.openaiChatModel,
+        );
       } catch (error) {
         if (error instanceof AiError) {
           return reply.code(error.status).send(aiErrorBody(error));

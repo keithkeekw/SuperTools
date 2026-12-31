@@ -6,6 +6,8 @@ import type {
 } from '@supertools/shared';
 import {
   AiError,
+  DEFAULT_AI_MODEL,
+  getStoredAiSettings,
   maskApiKey,
   normalizeApiKey,
   normalizeBaseUrl,
@@ -40,8 +42,55 @@ interface AiChatSettingsRow {
   updated_at: string;
 }
 
+interface EffectiveOpenAiChatConfig {
+  baseUrl: string;
+  apiKey: string | null;
+  chatModel: string;
+  configured: boolean;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasLegacyOpenAiChatConfig(stored: StoredAiChatSettings): boolean {
+  return (
+    stored.openaiApiKey !== null ||
+    stored.openaiBaseUrl !== DEFAULT_OPENAI_BASE_URL ||
+    stored.openaiChatModel !== DEFAULT_OPENAI_CHAT_MODEL
+  );
+}
+
+function resolveEffectiveOpenAiChatConfig(
+  db: DatabaseSync,
+  stored: StoredAiChatSettings | undefined,
+): EffectiveOpenAiChatConfig {
+  const aiSettings = getStoredAiSettings(db);
+  if (aiSettings) {
+    return {
+      baseUrl: aiSettings.baseUrl,
+      apiKey: aiSettings.apiKey,
+      chatModel:
+        aiSettings.aiModel ??
+        stored?.openaiChatModel ??
+        DEFAULT_AI_MODEL,
+      configured: true,
+    };
+  }
+  if (stored && hasLegacyOpenAiChatConfig(stored)) {
+    return {
+      baseUrl: stored.openaiBaseUrl,
+      apiKey: stored.openaiApiKey,
+      chatModel: stored.openaiChatModel,
+      configured: true,
+    };
+  }
+  return {
+    baseUrl: stored?.openaiBaseUrl ?? DEFAULT_OPENAI_BASE_URL,
+    apiKey: stored?.openaiApiKey ?? null,
+    chatModel: stored?.openaiChatModel ?? DEFAULT_AI_MODEL,
+    configured: false,
+  };
 }
 
 export function normalizeChatProvider(value: unknown): AiChatProvider {
@@ -94,15 +143,16 @@ export function toAiChatSettings(
   db: DatabaseSync,
   stored: StoredAiChatSettings | undefined,
 ): AiChatSettings {
+  const openai = resolveEffectiveOpenAiChatConfig(db, stored);
   return {
     provider: stored?.provider ?? DEFAULT_PROVIDER,
     deepseekConfigured: getStoredDeepSeekSettings(db) !== undefined,
     openaiCompatible: {
-      baseUrl: stored?.openaiBaseUrl ?? DEFAULT_OPENAI_BASE_URL,
-      apiKeyConfigured: Boolean(stored?.openaiApiKey),
-      apiKeyMasked: maskApiKey(stored?.openaiApiKey ?? null),
-      chatModel: stored?.openaiChatModel ?? DEFAULT_OPENAI_CHAT_MODEL,
-      configured: stored !== undefined,
+      baseUrl: openai.baseUrl,
+      apiKeyConfigured: Boolean(openai.apiKey),
+      apiKeyMasked: maskApiKey(openai.apiKey),
+      chatModel: openai.chatModel,
+      configured: openai.configured,
     },
     updatedAt: stored?.updatedAt ?? null,
   };
@@ -117,9 +167,15 @@ export function saveAiChatSettings(
   }
   const body = input as Partial<UpdateAiChatSettingsRequest>;
   const provider = normalizeChatProvider(body.provider);
-  const openaiBaseUrl = normalizeBaseUrl(body.openaiBaseUrl);
-  const openaiChatModel = normalizeOpenAiChatModel(body.openaiChatModel);
   const existing = getStoredAiChatSettings(db);
+  const openaiBaseUrl =
+    body.openaiBaseUrl !== undefined
+      ? normalizeBaseUrl(body.openaiBaseUrl)
+      : existing?.openaiBaseUrl ?? DEFAULT_OPENAI_BASE_URL;
+  const openaiChatModel =
+    body.openaiChatModel !== undefined
+      ? normalizeOpenAiChatModel(body.openaiChatModel)
+      : existing?.openaiChatModel ?? DEFAULT_OPENAI_CHAT_MODEL;
 
   let openaiApiKey: string | null;
   if (body.clearOpenaiApiKey === true) {
@@ -165,15 +221,19 @@ export function resolveOpenAiChatTestSettings(
   }
   const body = (input ?? {}) as Record<string, unknown>;
   const existing = getStoredAiChatSettings(db);
+  const aiSettings = getStoredAiSettings(db);
+  const effective = resolveEffectiveOpenAiChatConfig(db, existing);
   const baseUrl =
     typeof body.openaiBaseUrl === 'string' && body.openaiBaseUrl.trim().length > 0
       ? normalizeBaseUrl(body.openaiBaseUrl)
-      : existing?.openaiBaseUrl ?? DEFAULT_OPENAI_BASE_URL;
+      : effective.baseUrl;
   const model =
     typeof body.openaiChatModel === 'string' &&
     body.openaiChatModel.trim().length > 0
       ? normalizeOpenAiChatModel(body.openaiChatModel)
-      : existing?.openaiChatModel ?? DEFAULT_OPENAI_CHAT_MODEL;
+      : aiSettings?.aiModel ??
+        existing?.openaiChatModel ??
+        DEFAULT_OPENAI_CHAT_MODEL;
   let apiKey: string | null;
   if (body.clearOpenaiApiKey === true) {
     apiKey = null;
@@ -182,6 +242,8 @@ export function resolveOpenAiChatTestSettings(
     body.openaiApiKey.trim().length > 0
   ) {
     apiKey = normalizeApiKey(body.openaiApiKey);
+  } else if (aiSettings) {
+    apiKey = aiSettings.apiKey;
   } else {
     apiKey = existing?.openaiApiKey ?? null;
   }
@@ -213,16 +275,17 @@ export function resolveChatProvider(db: DatabaseSync): ResolvedChatProvider {
     };
   }
 
-  if (!stored) {
+  const effective = resolveEffectiveOpenAiChatConfig(db, stored);
+  if (!effective.configured) {
     throw new AiError(
       400,
-      'OpenAI-compatible chat is not configured. Configure Settings → AI → Chat Provider to use Ask.',
+      'OpenAI-compatible chat is not configured. Configure Settings → AI → AI card with the Base URL, API Key, and AI Model to use Ask.',
     );
   }
   return {
     provider: 'openai_compatible',
-    baseUrl: stored.openaiBaseUrl,
-    apiKey: stored.openaiApiKey,
-    model: stored.openaiChatModel,
+    baseUrl: effective.baseUrl,
+    apiKey: effective.apiKey,
+    model: effective.chatModel,
   };
 }

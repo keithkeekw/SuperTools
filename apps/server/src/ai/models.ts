@@ -6,6 +6,7 @@ import type {
 } from '@supertools/shared';
 import {
   AiError,
+  getStoredAiSettings,
   normalizeApiKey,
   normalizeBaseUrl,
 } from './settings.ts';
@@ -69,6 +70,10 @@ function savedApiKeyForScope(
   }
   if (scope === 'deepseek') {
     return getStoredDeepSeekSettings(db)?.apiKey ?? null;
+  }
+  const aiSettings = getStoredAiSettings(db);
+  if (aiSettings) {
+    return aiSettings.apiKey;
   }
   return getStoredAiChatSettings(db)?.openaiApiKey ?? null;
 }

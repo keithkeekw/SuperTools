@@ -320,7 +320,8 @@ docs/
   retrieval steps,
   cited note sources, starter/model-generated follow-up suggestions, and
   persisted multiple conversations per employee; chat uses the provider
-  selected in **Settings → AI** (DeepSeek or OpenAI-compatible). Export includes
+  selected in **Settings → AI → Chat Provider** (DeepSeek **Chat Model**, or
+  OpenAI-compatible with the AI card's Base URL, API Key, and **AI Model**). Export includes
   notes in a CSV **Notes** column and a separate XLSX **Notes** sheet.
   **Export Notes** in the notes filter bar downloads the currently filtered
   notes as a ZIP containing one MD, DOCX, or PDF document (employee details
@@ -356,7 +357,7 @@ docs/
   delete confirmation, and bulk move/tag/delete. Manual backup/restore includes
   Vault file binaries.
 
-- **Chat** (`/tools/chat`) — chat with the AI model configured in **Settings → AI → Chat Provider**. Supports multiple persisted threads (new chat, rename, pin, delete), streaming responses with stop generation, edit & resend (auto-checkpoint before truncating), editable AI plans with approval, conversation checkpoints (restore in place with safety checkpoint, or branch to a new thread), context usage panel, queued follow-up messages while a response is streaming, and a collapsible Chain of Thought trace (provider `reasoning_content` plus plan/tool/source steps). Attach existing **Vault** files, include notes from the **Notes** tool, or upload local documents as context (txt/md/csv/json/log/pdf/docx text extraction, no OCR) with Source cards. Toggle **Web** per thread to let the model use real `web_search` and `web_fetch` tools via Tavily or Firecrawl (selected in **Settings → AI → Web Search** with a locally stored masked API key); other tool cards are UI-only scaffolding. Chat threads/messages/checkpoints/attachments live in SQLite and are included in backups.
+- **Chat** (`/tools/chat`) — chat with the AI provider selected in **Settings → AI → Chat Provider** and the configured **AI Model** (or DeepSeek **Chat Model**). Supports multiple persisted threads (new chat, rename, pin, delete), streaming responses with stop generation, edit & resend (auto-checkpoint before truncating), editable AI plans with approval, conversation checkpoints (restore in place with safety checkpoint, or branch to a new thread), context usage panel, queued follow-up messages while a response is streaming, and a collapsible Chain of Thought trace (provider `reasoning_content` plus plan/tool/source steps). Attach existing **Vault** files, include notes from the **Notes** tool, or upload local documents as context (txt/md/csv/json/log/pdf/docx text extraction, no OCR) with Source cards. Toggle **Web** per thread to let the model use real `web_search` and `web_fetch` tools via Tavily or Firecrawl (selected in **Settings → AI → Web Search** with a locally stored masked API key); other tool cards are UI-only scaffolding. Chat threads/messages/checkpoints/attachments live in SQLite and are included in backups.
 
 All tools appear in the sidebar Apps group and in **Settings → Apps**, where
 each can be enabled or disabled (disabling hides it and blocks its direct URL).
@@ -366,15 +367,16 @@ confirmation; the current database is saved automatically to
 `backups/pre-restore-<timestamp>.db` before replacement, and the app reloads
 after a successful restore.
 
-**Settings → AI** configures the embeddings provider used by EMS note search
-and indexing (**Embedding Model**), a **Chat Provider** selector (DeepSeek or
-OpenAI-compatible chat settings, including **Chat Model**, used by the Chat
-tool and EMS Ask), a separate **DeepSeek** settings card (Base URL, masked API
-key, **Chat Model**, Save, and Test Connection), and a **Web Search** card supporting **Tavily** or **Firecrawl**
-(provider, provider-specific Base URL, masked API key, Save, Test Connection,
-Clear saved key).
-Each model field can retrieve available models from the provider after an API
-key is entered.
+**Settings → AI** has an **AI** card that configures the shared
+OpenAI-compatible Base URL, API key, **Embedding Model** (used for EMS note
+search and indexing), and **AI Model** (used by the Chat tool and EMS Ask when
+Chat Provider is OpenAI-compatible, instead of the Embedding Model), plus a
+**Chat Provider** selector choosing DeepSeek or OpenAI-compatible, a separate
+**DeepSeek** settings card (Base URL, masked API key, **Chat Model**, Save, and
+Test Connection), and a **Web Search** card supporting **Tavily** or
+**Firecrawl** (provider, provider-specific Base URL, masked API key, Save, Test
+Connection, Clear saved key). Each model field can retrieve available models
+from the provider after an API key is entered.
 
 ## Adding a tool
 

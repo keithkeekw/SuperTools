@@ -670,6 +670,7 @@ export interface AiSettings {
   apiKeyConfigured: boolean;
   apiKeyMasked: string | null;
   embeddingModel: string;
+  aiModel: string;
   configured: boolean;
   updatedAt: string | null;
 }
@@ -679,6 +680,7 @@ export interface UpdateAiSettingsRequest {
   apiKey?: string | null;
   clearApiKey?: boolean;
   embeddingModel: string;
+  aiModel?: string;
 }
 
 export interface TestAiSettingsRequest {
@@ -810,10 +812,11 @@ export interface AiChatSettings {
 
 export interface UpdateAiChatSettingsRequest {
   provider: AiChatProvider;
-  openaiBaseUrl: string;
+  /** Legacy fallback fields kept for older clients; the UI now uses the AI card. */
+  openaiBaseUrl?: string;
   openaiApiKey?: string | null;
   clearOpenaiApiKey?: boolean;
-  openaiChatModel: string;
+  openaiChatModel?: string;
 }
 
 export interface TestAiChatSettingsRequest {

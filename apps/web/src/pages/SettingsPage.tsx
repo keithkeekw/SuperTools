@@ -1068,37 +1068,18 @@ const CHAT_PROVIDER_OPTIONS: { value: AiChatProvider; label: string }[] = [
   { value: 'openai_compatible', label: 'OpenAI-compatible' },
 ];
 
-function ChatProviderCard() {
+function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
   const [settings, setSettings] = useState<AiChatSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [provider, setProvider] = useState<AiChatProvider>('deepseek');
-  const [openaiBaseUrl, setOpenaiBaseUrl] = useState('');
-  const [openaiApiKey, setOpenaiApiKey] = useState('');
-  const [clearOpenaiApiKey, setClearOpenaiApiKey] = useState(false);
-  const [openaiChatModel, setOpenaiChatModel] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
-  const modelRetrieval = useModelRetrieval({
-    scope: 'chat',
-    baseUrl: openaiBaseUrl,
-    apiKey: openaiApiKey,
-    useSavedApiKey: !clearOpenaiApiKey,
-  });
-  const canRetrieveModels =
-    openaiBaseUrl.trim().length > 0 &&
-    (openaiApiKey.trim().length > 0 ||
-      (Boolean(settings?.openaiCompatible.apiKeyConfigured) &&
-        !clearOpenaiApiKey));
 
   function applySettings(next: AiChatSettings) {
     setSettings(next);
     setProvider(next.provider);
-    setOpenaiBaseUrl(next.openaiCompatible.baseUrl);
-    setOpenaiChatModel(next.openaiCompatible.chatModel);
-    setOpenaiApiKey('');
-    setClearOpenaiApiKey(false);
   }
 
   async function loadSettings() {
@@ -1114,17 +1095,28 @@ function ChatProviderCard() {
     void loadSettings();
   }, []);
 
-  function currentInput() {
-    return {
-      provider,
-      openaiBaseUrl: openaiBaseUrl.trim(),
-      openaiChatModel: openaiChatModel.trim(),
-      ...(clearOpenaiApiKey
-        ? { clearOpenaiApiKey: true }
-        : openaiApiKey.trim().length > 0
-          ? { openaiApiKey: openaiApiKey.trim() }
-          : {}),
+  useEffect(() => {
+    if (refreshToken === 0) {
+      return;
+    }
+    let cancelled = false;
+    getAiChatSettings().then(
+      (next) => {
+        if (!cancelled) {
+          setSettings(next);
+        }
+      },
+      () => {
+        // Keep the previously loaded values if the refresh fails.
+      },
+    );
+    return () => {
+      cancelled = true;
     };
+  }, [refreshToken]);
+
+  function currentInput() {
+    return { provider };
   }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -1207,13 +1199,6 @@ function ChatProviderCard() {
                   <SparklesIcon className="size-3" aria-hidden="true" />
                   {selectedConfigured ? 'Configured' : 'Not configured'}
                 </span>
-                {provider === 'openai_compatible' &&
-                  settings.openaiCompatible.apiKeyConfigured &&
-                  settings.openaiCompatible.apiKeyMasked && (
-                    <span className="text-xs text-muted-foreground">
-                      Saved key: {settings.openaiCompatible.apiKeyMasked}
-                    </span>
-                  )}
               </div>
 
               <Field>
@@ -1242,8 +1227,8 @@ function ChatProviderCard() {
                 </Select>
                 <FieldDescription>
                   DeepSeek uses the settings in the DeepSeek card below.
-                  OpenAI-compatible uses its own Base URL, API key, and Chat
-                  Model, separate from embeddings.
+                  OpenAI-compatible uses the Base URL, API Key, and AI Model
+                  from the AI card below.
                 </FieldDescription>
               </Field>
 
@@ -1258,104 +1243,15 @@ function ChatProviderCard() {
                   </AlertDescription>
                 </Alert>
               ) : (
-                <>
-                  <Field>
-                    <FieldLabel htmlFor="chat-openai-base-url">
-                      Base URL
-                    </FieldLabel>
-                    <Input
-                      id="chat-openai-base-url"
-                      name="openaiBaseUrl"
-                      type="url"
-                      className="h-10"
-                      placeholder="https://api.openai.com/v1"
-                      value={openaiBaseUrl}
-                      onChange={(event) => {
-                        setOpenaiBaseUrl(event.target.value);
-                        setFormError(null);
-                        setSuccess(null);
-                      }}
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                    <FieldDescription>
-                      OpenAI-compatible chat API root, for example
-                      https://api.openai.com/v1 or a local server URL.
-                    </FieldDescription>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="chat-openai-api-key">
-                      API Key
-                    </FieldLabel>
-                    <Input
-                      id="chat-openai-api-key"
-                      name="openaiApiKey"
-                      type="password"
-                      className="h-10"
-                      placeholder={
-                        settings.openaiCompatible.apiKeyConfigured
-                          ? 'Leave blank to keep the saved key'
-                          : 'Enter your API key'
-                      }
-                      value={openaiApiKey}
-                      onChange={(event) => {
-                        setOpenaiApiKey(event.target.value);
-                        setFormError(null);
-                        setSuccess(null);
-                      }}
-                      onBlur={() => {
-                        if (
-                          openaiApiKey.trim().length > 0 &&
-                          openaiBaseUrl.trim().length > 0
-                        ) {
-                          void modelRetrieval.retrieve();
-                        }
-                      }}
-                      autoComplete="off"
-                      disabled={clearOpenaiApiKey}
-                    />
-                    <FieldDescription>
-                      Stored locally. Responses only ever show a masked key.
-                    </FieldDescription>
-                  </Field>
-
-                  {settings.openaiCompatible.apiKeyConfigured && (
-                    <label className="flex items-center gap-2 text-sm text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={clearOpenaiApiKey}
-                        onChange={(event) => {
-                          setClearOpenaiApiKey(event.target.checked);
-                          setFormError(null);
-                          setSuccess(null);
-                        }}
-                        className="size-4 accent-primary"
-                      />
-                      Clear saved API key
-                    </label>
-                  )}
-
-                  <ModelField
-                    id="chat-openai-model"
-                    name="openaiChatModel"
-                    label="Chat Model"
-                    description="Model used for Chat tool conversations and EMS Ask responses and follow-up suggestions."
-                    placeholder="gpt-4o-mini"
-                    value={openaiChatModel}
-                    onChange={(value) => {
-                      setOpenaiChatModel(value);
-                      setFormError(null);
-                      setSuccess(null);
-                    }}
-                    models={modelRetrieval.models}
-                    presetModels={['gpt-4o-mini', 'gpt-4o']}
-                    retrieving={modelRetrieval.loading}
-                    retrieveError={modelRetrieval.error}
-                    canRetrieve={canRetrieveModels}
-                    onRetrieve={() => void modelRetrieval.retrieve()}
-                  />
-                </>
+                <Alert>
+                  <CircleAlertIcon />
+                  <AlertTitle>Using the AI Card</AlertTitle>
+                  <AlertDescription>
+                    {settings.openaiCompatible.configured
+                      ? `Chat and Ask use the Base URL, API Key, and AI Model (${settings.openaiCompatible.chatModel}) from the AI card below.`
+                      : 'OpenAI-compatible chat is not configured yet. Save the AI card below with its Base URL, API Key, and AI Model before using Chat or Ask.'}
+                  </AlertDescription>
+                </Alert>
               )}
 
               {formError && (
@@ -1403,13 +1299,14 @@ function ChatProviderCard() {
   );
 }
 
-function AiSettingsCard() {
+function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [clearApiKey, setClearApiKey] = useState(false);
   const [embeddingModel, setEmbeddingModel] = useState('');
+  const [aiModel, setAiModel] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -1430,6 +1327,7 @@ function AiSettingsCard() {
     setSettings(next);
     setBaseUrl(next.baseUrl);
     setEmbeddingModel(next.embeddingModel);
+    setAiModel(next.aiModel);
     setApiKey('');
     setClearApiKey(false);
   }
@@ -1451,6 +1349,7 @@ function AiSettingsCard() {
     return {
       baseUrl: baseUrl.trim(),
       embeddingModel: embeddingModel.trim(),
+      aiModel: aiModel.trim(),
       ...(clearApiKey
         ? { clearApiKey: true }
         : apiKey.trim().length > 0
@@ -1470,6 +1369,7 @@ function AiSettingsCard() {
     try {
       const saved = await updateAiSettings(currentInput());
       applySettings(saved);
+      onSaved();
       setSuccess('AI settings saved. New and updated notes will be embedded in the background.');
     } catch (saveError) {
       setFormError(errorMessage(saveError));
@@ -1521,9 +1421,10 @@ function AiSettingsCard() {
       <CardHeader className="gap-1">
         <CardTitle>AI</CardTitle>
         <CardDescription>
-          Connect an OpenAI-compatible embeddings provider for semantic search
-          and automated note indexing. The API key is stored locally in SQLite
-          and is never shown again after saving.
+          Connect an OpenAI-compatible provider for embeddings (semantic search
+          and automated note indexing) and for chat when Chat Provider is set
+          to OpenAI-compatible. The API key is stored locally in SQLite and is
+          never shown again after saving.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -1659,6 +1560,28 @@ function AiSettingsCard() {
                 onRetrieve={() => void modelRetrieval.retrieve()}
               />
 
+              <Separator />
+
+              <ModelField
+                id="ai-model"
+                name="aiModel"
+                label="AI Model"
+                description="Model used for Chat tool conversations and EMS Ask when Chat Provider is OpenAI-compatible. Chat and Ask use the Base URL and API Key above with this model instead of the Embedding Model."
+                placeholder="gpt-4o-mini"
+                value={aiModel}
+                onChange={(value) => {
+                  setAiModel(value);
+                  setFormError(null);
+                  setSuccess(null);
+                }}
+                models={modelRetrieval.models}
+                presetModels={['gpt-4o-mini', 'gpt-4o']}
+                retrieving={modelRetrieval.loading}
+                retrieveError={modelRetrieval.error}
+                canRetrieve={canRetrieveModels}
+                onRetrieve={() => void modelRetrieval.retrieve()}
+              />
+
               {formError && (
                 <Alert variant="destructive">
                   <CircleAlertIcon />
@@ -1679,7 +1602,7 @@ function AiSettingsCard() {
                 <Button
                   type="submit"
                   disabled={saving}
-                  title="Save embeddings settings"
+                  title="Save AI settings"
                 >
                   <SaveIcon data-icon="inline-start" />
                   {saving ? 'Saving…' : 'Save'}
@@ -3820,6 +3743,7 @@ export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const activeTab = parseSettingsTab(searchParams.get('tab'));
+  const [aiSettingsRevision, setAiSettingsRevision] = useState(0);
 
   function openSettingsTab(tab: SettingsTab) {
     if (tab === 'my-settings') {
@@ -3855,7 +3779,7 @@ export default function SettingsPage() {
           id: 'settings-tab-ai',
           group: 'Settings',
           label: 'AI',
-          description: 'Configure chat provider, embeddings, and DeepSeek',
+          description: 'Configure chat provider, AI model, embeddings, and DeepSeek',
           icon: SparklesIcon,
           keywords: [
             'embedding',
@@ -3950,7 +3874,7 @@ export default function SettingsPage() {
           <TabsTrigger
             value="ai"
             className="px-3"
-            title="Configure chat provider, embeddings, and DeepSeek"
+            title="Configure chat provider, AI model, embeddings, and DeepSeek"
           >
             AI
           </TabsTrigger>
@@ -3991,8 +3915,10 @@ export default function SettingsPage() {
           <AppsSettingsCard />
         </TabsContent>
         <TabsContent value="ai" className="flex flex-col gap-4">
-          <ChatProviderCard />
-          <AiSettingsCard />
+          <ChatProviderCard refreshToken={aiSettingsRevision} />
+          <AiSettingsCard
+            onSaved={() => setAiSettingsRevision((value) => value + 1)}
+          />
           <DeepSeekSettingsCard />
           <WebSearchSettingsCard />
         </TabsContent>

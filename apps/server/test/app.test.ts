@@ -193,6 +193,7 @@ describe('database migrations', () => {
       '0030_chat_checkpoint_snapshots.sql',
       '0031_chat_attachment_notes.sql',
       '0032_bookmark_favicons.sql',
+      '0033_ai_model.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -238,6 +239,7 @@ describe('database migrations', () => {
       '0030_chat_checkpoint_snapshots.sql',
       '0031_chat_attachment_notes.sql',
       '0032_bookmark_favicons.sql',
+      '0033_ai_model.sql',
     ]);
     second.close();
   });
@@ -3583,6 +3585,7 @@ describe('AI settings and EMS notes', () => {
         apiKeyConfigured: false,
         apiKeyMasked: null,
         embeddingModel: 'text-embedding-3-small',
+        aiModel: 'gpt-4o-mini',
         configured: false,
         updatedAt: null,
       });
@@ -3600,6 +3603,20 @@ describe('AI settings and EMS notes', () => {
         message: 'Base URL must start with http:// or https://.',
       });
 
+      const invalidAiModel = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'https://ai.example.com/v1',
+          embeddingModel: 'text-embedding-3-small',
+          aiModel: '   ',
+        },
+      });
+      expect(invalidAiModel.statusCode).toBe(400);
+      expect(invalidAiModel.json()).toMatchObject({
+        message: 'AI model is required.',
+      });
+
       const saved = await app.inject({
         method: 'PUT',
         url: '/api/ai/settings',
@@ -3607,6 +3624,7 @@ describe('AI settings and EMS notes', () => {
           baseUrl: 'https://ai.example.com/v1/',
           apiKey: 'sk-secret-value-1234',
           embeddingModel: 'embed-model-1',
+          aiModel: 'chat-model-1',
         },
       });
       expect(saved.statusCode).toBe(200);
@@ -3616,12 +3634,14 @@ describe('AI settings and EMS notes', () => {
         apiKeyConfigured: true,
         apiKeyMasked: '••••1234',
         embeddingModel: 'embed-model-1',
+        aiModel: 'chat-model-1',
         configured: true,
       });
       const storedRow = app.db
-        .prepare('SELECT api_key FROM ai_settings WHERE id = 1')
-        .get() as { api_key: string };
+        .prepare('SELECT api_key, ai_model FROM ai_settings WHERE id = 1')
+        .get() as { api_key: string; ai_model: string };
       expect(storedRow.api_key).toBe('sk-secret-value-1234');
+      expect(storedRow.ai_model).toBe('chat-model-1');
 
       let capturedUrl = '';
       let capturedInit: RequestInit | undefined;
@@ -3682,6 +3702,7 @@ describe('AI settings and EMS notes', () => {
         apiKeyConfigured: true,
         apiKeyMasked: '••••1234',
         embeddingModel: 'embed-model-2',
+        aiModel: 'chat-model-1',
       });
 
       const cleared = await app.inject({
@@ -4023,6 +4044,141 @@ describe('AI settings and EMS notes', () => {
     }
   });
 
+  it('uses the AI card for OpenAI-compatible chat and keeps legacy chat settings as fallback', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+
+    try {
+      const legacyChat = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/chat/settings',
+        payload: {
+          provider: 'openai_compatible',
+          openaiBaseUrl: 'https://chat.example.com/v1',
+          openaiApiKey: 'sk-chat-secret-4321',
+          openaiChatModel: 'legacy-chat-model',
+        },
+      });
+      expect(legacyChat.statusCode).toBe(200);
+      expect(legacyChat.json()).toMatchObject({
+        openaiCompatible: {
+          baseUrl: 'https://chat.example.com/v1',
+          apiKeyMasked: '••••4321',
+          chatModel: 'legacy-chat-model',
+          configured: true,
+        },
+      });
+
+      const embeddingsOnly = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'https://ai.example.com/v1',
+          apiKey: 'sk-ai-secret-9999',
+          embeddingModel: 'embed-model',
+        },
+      });
+      expect(embeddingsOnly.statusCode).toBe(200);
+      expect(embeddingsOnly.json()).toMatchObject({
+        aiModel: 'legacy-chat-model',
+      });
+
+      const aiFallback = await app.inject({
+        method: 'GET',
+        url: '/api/ai/settings',
+      });
+      expect(aiFallback.json()).toMatchObject({
+        aiModel: 'legacy-chat-model',
+      });
+
+      const chatSettings = await app.inject({
+        method: 'GET',
+        url: '/api/ai/chat/settings',
+      });
+      expect(chatSettings.json()).toMatchObject({
+        provider: 'openai_compatible',
+        openaiCompatible: {
+          baseUrl: 'https://ai.example.com/v1',
+          apiKeyConfigured: true,
+          apiKeyMasked: '••••9999',
+          chatModel: 'legacy-chat-model',
+          configured: true,
+        },
+      });
+
+      let capturedUrl = '';
+      let capturedAuth: string | null = null;
+      let capturedModel = '';
+      globalThis.fetch = (async (input, init) => {
+        capturedUrl = String(input);
+        capturedAuth = new Headers(init?.headers).get('Authorization');
+        capturedModel = (JSON.parse(String(init?.body ?? '{}')) as {
+          model?: string;
+        }).model ?? '';
+        return new Response(
+          JSON.stringify({
+            choices: [
+              { index: 0, message: { role: 'assistant', content: 'OK' } },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as typeof fetch;
+
+      const fallbackTest = await app.inject({
+        method: 'POST',
+        url: '/api/ai/chat/test',
+        payload: {},
+      });
+      expect(fallbackTest.statusCode).toBe(200);
+      expect(fallbackTest.json()).toEqual({
+        ok: true,
+        provider: 'openai_compatible',
+        model: 'legacy-chat-model',
+      });
+      expect(capturedUrl).toBe(
+        'https://ai.example.com/v1/chat/completions',
+      );
+      expect(capturedAuth).toBe('Bearer sk-ai-secret-9999');
+      expect(capturedModel).toBe('legacy-chat-model');
+
+      const explicitAiModel = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'https://ai.example.com/v1',
+          embeddingModel: 'embed-model',
+          aiModel: 'ai-chat-model',
+        },
+      });
+      expect(explicitAiModel.statusCode).toBe(200);
+      expect(explicitAiModel.json()).toMatchObject({
+        aiModel: 'ai-chat-model',
+      });
+
+      const explicitTest = await app.inject({
+        method: 'POST',
+        url: '/api/ai/chat/test',
+        payload: {},
+      });
+      expect(explicitTest.statusCode).toBe(200);
+      expect(explicitTest.json()).toEqual({
+        ok: true,
+        provider: 'openai_compatible',
+        model: 'ai-chat-model',
+      });
+      expect(capturedUrl).toBe(
+        'https://ai.example.com/v1/chat/completions',
+      );
+      expect(capturedAuth).toBe('Bearer sk-ai-secret-9999');
+      expect(capturedModel).toBe('ai-chat-model');
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+
   it('retrieves provider models using inline or scoped saved API keys', async () => {
     const dir = makeTempDir();
     const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
@@ -4123,7 +4279,7 @@ describe('AI settings and EMS notes', () => {
       });
       expect(chatSaved.statusCode).toBe(200);
       expect(capturedUrl).toBe('https://chat.example.com/v1/models');
-      expect(capturedAuth).toBe('Bearer saved-chat-key');
+      expect(capturedAuth).toBe('Bearer saved-embed-key');
 
       const ignoredSaved = await app.inject({
         method: 'POST',
@@ -4476,6 +4632,7 @@ describe('AI settings and EMS notes', () => {
           baseUrl: 'http://mock.local/v1',
           apiKey: 'embed-secret',
           embeddingModel: 'model-a',
+          aiModel: 'chat-model-x',
         },
       });
       expect(embeddings.statusCode).toBe(200);
@@ -4674,12 +4831,19 @@ describe('AI settings and EMS notes', () => {
         url: '/api/ai/chat/settings',
         payload: {
           provider: 'openai_compatible',
-          openaiBaseUrl: 'https://openai.mock/v1',
-          openaiApiKey: 'chat-secret',
-          openaiChatModel: 'chat-model-x',
         },
       });
       expect(switchProvider.statusCode).toBe(200);
+      expect(switchProvider.json()).toMatchObject({
+        provider: 'openai_compatible',
+        openaiCompatible: {
+          baseUrl: 'http://mock.local/v1',
+          apiKeyConfigured: true,
+          apiKeyMasked: '••••cret',
+          chatModel: 'chat-model-x',
+          configured: true,
+        },
+      });
 
       const followUp = await app.inject({
         method: 'POST',
@@ -4693,9 +4857,9 @@ describe('AI settings and EMS notes', () => {
       );
       const secondStream = streamRequests[streamRequests.length - 1];
       expect(secondStream?.url).toBe(
-        'https://openai.mock/v1/chat/completions',
+        'http://mock.local/v1/chat/completions',
       );
-      expect(secondStream?.authorization).toBe('Bearer chat-secret');
+      expect(secondStream?.authorization).toBe('Bearer embed-secret');
       expect(secondStream?.body.model).toBe('chat-model-x');
       const secondMessages = secondStream?.body.messages as {
         role: string;

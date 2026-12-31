@@ -83,19 +83,21 @@ lazy
 - **Settings:** shadcn `Tabs` with **My Settings** (admin password change:
   current/new/confirm, 12+ chars with letter, number, and special character),
   **Apps** (per-tool `Switch` toggles backed by `/api/settings/apps`), and
-  **AI** (OpenAI-compatible Base URL, API key, **Embedding Model** for semantic
-  search and note indexing, Save, Test Connection, Clear saved API key, and
-  Re-embed All Notes backed by `/api/ai/*`; a **Chat Provider** card selecting
-  DeepSeek or an OpenAI-compatible chat provider with its own Base URL, masked
-  API key, **Chat Model** used by the Chat tool and EMS Ask, Save, and Test
-  Connection backed by `/api/ai/chat/*`; plus a separate **DeepSeek** card
-  with Base URL, masked API key, **Chat Model**, Save, Test Connection, and
-  Clear saved API key backed by `/api/ai/deepseek/*`), and a
-  **Backup** tab for full SQLite download/restore backed by
-  `/api/settings/backup` and `/api/settings/restore`, and a **Shortcuts** tab
-  for customizing shell keybindings backed by `/api/settings/shortcuts` (see
-  below). All
-  three model fields offer **Retrieve Models** via `POST /api/ai/models`
+  **AI** (shared OpenAI-compatible Base URL, API key, **Embedding Model** for
+  semantic search and note indexing, and **AI Model** used by the Chat tool
+  and EMS Ask when Chat Provider is OpenAI-compatible, Save, Test Connection,
+  Clear saved API key, and Re-embed All Notes backed by `/api/ai/*`; a **Chat
+  Provider** card selecting DeepSeek or OpenAI-compatible with Save and Test
+  Connection backed by `/api/ai/chat/*`, where OpenAI-compatible resolves the
+  AI card's Base URL/API key/`ai_model` and falls back to legacy
+  `ai_chat_settings` OpenAI fields only when the AI card has none; plus a
+  separate **DeepSeek** card with Base URL, masked API key, **Chat Model**,
+  Save, Test Connection, and Clear saved API key backed by
+  `/api/ai/deepseek/*`), and a **Backup** tab for full SQLite download/restore
+  backed by `/api/settings/backup` and `/api/settings/restore`, and a
+  **Shortcuts** tab for customizing shell keybindings backed by
+  `/api/settings/shortcuts` (see below). All
+  model fields offer **Retrieve Models** via `POST /api/ai/models`
   (`GET <Base URL>/models` with inline or scoped saved key, sorted/deduplicated
   model IDs, key redaction; auto-triggers when an API key input blurs and can
   be clicked manually) to populate a selectable model list.
@@ -268,7 +270,10 @@ lazy
   employee's details and notes.” when uncertain. Chat streaming/connection uses `apps/server/src/ai/chat-provider.ts`
   for OpenAI-compatible chat completions and streaming SSE parsing. Data lives
   in `ai_chat_settings`, `ems_ask_threads`, and `ems_ask_messages`
-  (migrations `0017_ai_chat_settings.sql` and `0018_ems_ask.sql`).
+  (migrations `0017_ai_chat_settings.sql`, `0018_ems_ask.sql`, and
+  `0033_ai_model.sql`); OpenAI-compatible chat resolves the AI card's Base
+  URL/API key/`ai_model`, with legacy `ai_chat_settings` OpenAI fields kept
+  only as fallback when the AI card has no settings or no saved model.
 - **Shortcuts and Command Menu:** global `ShortcutHandler` inside the
   authenticated layout binds customizable platform-aware **primary** (Cmd on
   macOS, Ctrl elsewhere) shortcuts from `ShortcutSettingsContext`: defaults
@@ -458,7 +463,9 @@ Usage rules:
   customizable shortcut bindings; `0020_bookmark_login_type.sql` adds
   `bookmarks.login_type` with MS SSO/FreeIPA/Normal Login validation and
   `normal_login` default; `0021_ems_pip_status.sql` rebuilds `employees` to add
-  `pip` to the status CHECK constraint), applied in filename order one
+  `pip` to the status CHECK constraint; later migrations add Vault, Chat, web
+  search, backup/update, login background, favicon cache, and
+  `0033_ai_model.sql` adds `ai_settings.ai_model`), applied in filename order one
   transaction per file and tracked in `schema_migrations`. The migration runner
   disables foreign-key enforcement during each migration (so parent-table
   rebuilds do not cascade-delete child rows), runs `PRAGMA foreign_key_check`
