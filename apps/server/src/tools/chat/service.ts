@@ -144,7 +144,11 @@ function attachmentSource(attachment: SharedChatMessage['attachments'][number]):
     title: attachment.name,
     url,
     subtitle:
-      attachment.kind === 'vault' ? 'Vault file' : 'Uploaded file',
+      attachment.kind === 'vault'
+        ? 'Vault file'
+        : attachment.kind === 'note'
+          ? 'Notes'
+          : 'Uploaded file',
   };
 }
 

@@ -1861,8 +1861,8 @@ configured in Settings → AI → Chat Provider (DeepSeek or OpenAI-compatible).
   order after completion.
 - **Chain of Thought** trace with provider `reasoning_content` when present,
   plus plan/tool/source steps; never fabricates hidden reasoning.
-- **Attachments & Sources**: attach existing Vault files or upload local docs
-  (10 MB max; txt/md/csv/json/log/pdf/docx extraction, no OCR); file text is
+- **Attachments & Sources**: attach existing Vault files, include a Notes tool
+  note, or upload local docs (10 MB max; txt/md/csv/json/log/pdf/docx extraction, no OCR); file/note text is
   included in the prompt within budget and cited as Source cards; uploads
   downloadable from chat.
 - **Tools** UI cards for tool calls/results. Actual execution limited to
@@ -1876,8 +1876,9 @@ configured in Settings → AI → Chat Provider (DeepSeek or OpenAI-compatible).
 ### Data / API
 
 - Migrations `0027_chat.sql`, `0028_web_search_settings.sql`,
-  `0029_web_search_firecrawl_provider.sql`, and
-  `0030_chat_checkpoint_snapshots.sql`.
+  `0029_web_search_firecrawl_provider.sql`,
+  `0030_chat_checkpoint_snapshots.sql`, and
+  `0031_chat_attachment_notes.sql`.
 - Chat routes under `/api/tools/chat` (threads, messages SSE, edit, approve,
   attachments, checkpoints restore/branch) and
   `GET/PUT /api/ai/web-search/settings`, `POST /api/ai/web-search/test`.

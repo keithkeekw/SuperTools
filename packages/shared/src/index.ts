@@ -180,8 +180,9 @@ export interface ChatAttachment {
   id: string;
   threadId: string;
   messageId: string | null;
-  kind: 'vault' | 'upload';
+  kind: 'vault' | 'upload' | 'note';
   vaultFileId: string | null;
+  noteId: string | null;
   name: string;
   mimeType: string;
   size: number;
@@ -273,8 +274,9 @@ export interface EditChatMessageRequest {
 }
 
 export interface AddChatAttachmentRequest {
-  kind: 'vault' | 'upload';
+  kind: 'vault' | 'upload' | 'note';
   vaultFileId?: string;
+  noteId?: string;
   name?: string;
   mimeType?: string;
   dataBase64?: string;

@@ -15,6 +15,7 @@ import {
   GlobeIcon,
   ListChecksIcon,
   MessageSquareIcon,
+  NotebookPenIcon,
   PaperclipIcon,
   PencilIcon,
   PinIcon,
@@ -96,6 +97,7 @@ import {
   ContextUsagePanel,
   QueuePanel,
 } from './chat-components';
+import { NotesPickerDialog } from './NotesPickerDialog';
 import { VaultPickerDialog } from './VaultPickerDialog';
 
 const MAX_ATTACHMENT_FILE_BYTES = 10 * 1024 * 1024;
@@ -144,6 +146,7 @@ export default function ChatTool() {
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [vaultPickerOpen, setVaultPickerOpen] = useState(false);
+  const [notesPickerOpen, setNotesPickerOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<ChatThreadSummary | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -694,6 +697,27 @@ export default function ChatTool() {
     }
   }
 
+  async function handleNoteSelect(note: {
+    id: string;
+    title: string;
+  }) {
+    setNotesPickerOpen(false);
+    setUploadingAttachment(true);
+    setActionError(null);
+    try {
+      const threadId = await ensureThread();
+      const attachment = await uploadChatAttachment(threadId, {
+        kind: 'note',
+        noteId: note.id,
+      });
+      setPendingAttachments((current) => [...current, attachment]);
+    } catch (attachError) {
+      setActionError(errorMessage(attachError));
+    } finally {
+      setUploadingAttachment(false);
+    }
+  }
+
   async function removePendingAttachment(attachment: ChatAttachment) {
     setPendingAttachments((current) =>
       current.filter((item) => item.id !== attachment.id),
@@ -771,7 +795,7 @@ export default function ChatTool() {
       <section className="flex flex-col gap-4">
         <header>
           <h1 className="m-0 text-2xl font-bold tracking-tight md:text-3xl">Chat</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Chat with the AI model configured in Settings.
           </p>
         </header>
@@ -789,7 +813,7 @@ export default function ChatTool() {
       <section>
         <header className="mb-6">
           <h1 className="m-0 text-2xl font-bold tracking-tight md:text-3xl">Chat</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Chat with the AI model configured in Settings.
           </p>
         </header>
@@ -817,7 +841,7 @@ export default function ChatTool() {
       <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="m-0 text-2xl font-bold tracking-tight md:text-3xl">Chat</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Chat with the AI model configured in Settings, with plans,
             checkpoints, attachments, and optional web tools.
           </p>
@@ -1206,6 +1230,17 @@ export default function ChatTool() {
                       variant="outline"
                       size="sm"
                       disabled={!chatConfigured || uploadingAttachment || sending}
+                      title="Include a note from the Notes tool as context"
+                      onClick={() => setNotesPickerOpen(true)}
+                    >
+                      <NotebookPenIcon data-icon="inline-start" />
+                      Notes
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!chatConfigured || uploadingAttachment || sending}
                       title="Upload a local document as context (txt, md, csv, json, pdf, docx)"
                       onClick={() => fileInputRef.current?.click()}
                     >
@@ -1309,6 +1344,13 @@ export default function ChatTool() {
         busy={uploadingAttachment}
         onOpenChange={setVaultPickerOpen}
         onSelect={(file) => void handleVaultFileSelect(file)}
+      />
+
+      <NotesPickerDialog
+        open={notesPickerOpen}
+        busy={uploadingAttachment}
+        onOpenChange={setNotesPickerOpen}
+        onSelect={(note) => void handleNoteSelect(note)}
       />
 
       <Dialog

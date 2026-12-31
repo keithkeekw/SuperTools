@@ -19,6 +19,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import {
   CommandMenuProvider,
   useCommandMenuState,
@@ -158,7 +159,12 @@ function Layout() {
             </span>
             <CommandMenuTrigger />
           </header>
-          <div className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 md:px-6 md:py-8">
+          <div
+            className={cn(
+              'mx-auto w-full flex-1 px-4 py-6 md:px-6 md:py-8',
+              pathname !== '/tools/chat' && 'max-w-screen-2xl',
+            )}
+          >
             <Suspense fallback={<PageSkeleton />}>
               <Outlet />
             </Suspense>

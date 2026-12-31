@@ -191,6 +191,7 @@ describe('database migrations', () => {
       '0028_web_search_settings.sql',
       '0029_web_search_firecrawl_provider.sql',
       '0030_chat_checkpoint_snapshots.sql',
+      '0031_chat_attachment_notes.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -234,6 +235,7 @@ describe('database migrations', () => {
       '0028_web_search_settings.sql',
       '0029_web_search_firecrawl_provider.sql',
       '0030_chat_checkpoint_snapshots.sql',
+      '0031_chat_attachment_notes.sql',
     ]);
     second.close();
   });
@@ -1166,12 +1168,36 @@ describe('chat tool and web search settings', () => {
       });
       const attachmentId = attachment.json().id as string;
 
+      const note = await app.inject({
+        method: 'POST',
+        url: '/api/tools/notes',
+        payload: {
+          title: 'Chat Context Note',
+          content: 'Important note content for chat context.',
+          tags: ['chat'],
+        },
+      });
+      expect(note.statusCode).toBe(201);
+      const noteAttachment = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/attachments`,
+        payload: { kind: 'note', noteId: note.json().id },
+      });
+      expect(noteAttachment.statusCode).toBe(201);
+      expect(noteAttachment.json()).toMatchObject({
+        kind: 'note',
+        noteId: note.json().id,
+        name: 'Chat Context Note',
+        extractStatus: 'extracted',
+      });
+      const noteAttachmentId = noteAttachment.json().id as string;
+
       const sent = await app.inject({
         method: 'POST',
         url: `/api/tools/chat/threads/${threadId}/messages`,
         payload: {
           content: 'Hello chat',
-          attachmentIds: [attachmentId],
+          attachmentIds: [attachmentId, noteAttachmentId],
         },
       });
       expect(sent.statusCode).toBe(200);
@@ -1187,6 +1213,7 @@ describe('chat tool and web search settings', () => {
       };
       expect(userMessage.attachments).toMatchObject([
         { id: attachmentId, name: 'notes.txt' },
+        { id: noteAttachmentId, name: 'Chat Context Note', kind: 'note' },
       ]);
       const doneEvent = sentEvents.find((event) => event.type === 'done');
       expect(doneEvent?.message).toMatchObject({
@@ -1201,6 +1228,7 @@ describe('chat tool and web search settings', () => {
       expect(assistantMessage.sources).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ type: 'file', title: 'notes.txt' }),
+          expect.objectContaining({ type: 'file', title: 'Chat Context Note' }),
         ]),
       );
 

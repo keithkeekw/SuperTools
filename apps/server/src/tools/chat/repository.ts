@@ -66,8 +66,9 @@ interface ChatAttachmentRow {
   id: string;
   thread_id: string;
   message_id: string | null;
-  kind: 'vault' | 'upload';
+  kind: 'vault' | 'upload' | 'note';
   vault_file_id: string | null;
+  note_id: string | null;
   name: string;
   mime_type: string;
   size: number;
@@ -123,6 +124,7 @@ function rowToAttachment(row: ChatAttachmentRow): ChatAttachment {
     messageId: row.message_id,
     kind: row.kind,
     vaultFileId: row.vault_file_id,
+    noteId: row.note_id,
     name: row.name,
     mimeType: row.mime_type,
     size: row.size,
@@ -184,7 +186,7 @@ function getAttachmentRow(
 ): ChatAttachmentRow | undefined {
   return db
     .prepare(
-      `SELECT id, thread_id, message_id, kind, vault_file_id, name, mime_type,
+      `SELECT id, thread_id, message_id, kind, vault_file_id, note_id, name, mime_type,
               size, data, extracted_text, extract_status, extract_error, created_at
        FROM chat_attachments WHERE id = ?`,
     )
@@ -197,7 +199,7 @@ function readAttachmentsByMessage(
 ): Map<string, ChatAttachment[]> {
   const rows = db
     .prepare(
-      `SELECT id, thread_id, message_id, kind, vault_file_id, name, mime_type,
+      `SELECT id, thread_id, message_id, kind, vault_file_id, note_id, name, mime_type,
               size, data, extracted_text, extract_status, extract_error, created_at
        FROM chat_attachments
        WHERE thread_id = ? AND message_id IS NOT NULL
@@ -261,7 +263,7 @@ export function getChatMessage(
   if (!row) return null;
   const attachmentRows = db
     .prepare(
-      `SELECT id, thread_id, message_id, kind, vault_file_id, name, mime_type,
+      `SELECT id, thread_id, message_id, kind, vault_file_id, note_id, name, mime_type,
               size, data, extracted_text, extract_status, extract_error, created_at
        FROM chat_attachments WHERE message_id = ? ORDER BY created_at ASC, rowid ASC`,
     )
@@ -603,12 +605,18 @@ export async function addChatAttachment(
     throw new ChatError(400, 'Attachment details are required.');
   }
   const body = input as Partial<AddChatAttachmentRequest>;
-  let kind: 'vault' | 'upload';
+  let kind: 'vault' | 'upload' | 'note';
   let name: string;
   let mimeType: string;
   let size: number;
   let data: Buffer | null = null;
   let vaultFileId: string | null = null;
+  let noteId: string | null = null;
+  let extraction: {
+    status: 'extracted' | 'empty' | 'unsupported' | 'failed';
+    text: string | null;
+    error: string | null;
+  } | null = null;
 
   if (body.kind === 'vault') {
     if (typeof body.vaultFileId !== 'string' || body.vaultFileId.length === 0) {
@@ -631,6 +639,29 @@ export async function addChatAttachment(
       throw new ChatError(404, 'Vault file content could not be found.');
     }
     kind = 'vault';
+  } else if (body.kind === 'note') {
+    if (typeof body.noteId !== 'string' || body.noteId.length === 0) {
+      throw new ChatError(400, 'Note is required.');
+    }
+    const note = db
+      .prepare('SELECT id, title, content FROM notes WHERE id = ?')
+      .get(body.noteId) as
+      | { id: string; title: string; content: string }
+      | undefined;
+    if (!note) {
+      throw new ChatError(404, 'Note not found.');
+    }
+    const content = note.content ?? '';
+    name = note.title.trim().length > 0 ? note.title.trim() : 'Untitled Note';
+    mimeType = 'text/markdown';
+    data = Buffer.from(content, 'utf8');
+    size = data.length;
+    noteId = note.id;
+    kind = 'note';
+    extraction =
+      content.trim().length > 0
+        ? { status: 'extracted', text: content.slice(0, 500_000), error: null }
+        : { status: 'empty', text: null, error: null };
   } else if (body.kind === 'upload') {
     name = sanitizeAttachmentName(body.name);
     mimeType = sanitizeMimeType(body.mimeType);
@@ -651,31 +682,34 @@ export async function addChatAttachment(
     size = decoded.length;
     kind = 'upload';
   } else {
-    throw new ChatError(400, 'Attachment kind must be vault or upload.');
+    throw new ChatError(400, 'Attachment kind must be vault, upload, or note.');
   }
 
-  const extraction = data
-    ? await extractAttachmentText(name, data)
-    : { status: 'empty' as const, text: null, error: null };
+  const finalExtraction =
+    extraction ??
+    (data
+      ? await extractAttachmentText(name, data)
+      : { status: 'empty' as const, text: null, error: null });
   const id = randomUUID();
   const now = new Date().toISOString();
   db.prepare(
     `INSERT INTO chat_attachments (
-       id, thread_id, message_id, kind, vault_file_id, name, mime_type, size,
+       id, thread_id, message_id, kind, vault_file_id, note_id, name, mime_type, size,
        data, extracted_text, extract_status, extract_error, created_at
-     ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     threadId,
     kind,
     vaultFileId,
+    noteId,
     name,
     mimeType,
     size,
-    kind === 'upload' && data ? data : null,
-    extraction.text,
-    extraction.status,
-    extraction.error,
+    kind !== 'vault' && data ? data : null,
+    finalExtraction.text,
+    finalExtraction.status,
+    finalExtraction.error,
     now,
   );
   return rowToAttachment(getAttachmentRow(db, id)!);
@@ -899,15 +933,16 @@ function copySnapshotAttachments(
     const newId = randomUUID();
     db.prepare(
       `INSERT INTO chat_attachments (
-         id, thread_id, message_id, kind, vault_file_id, name, mime_type, size,
+         id, thread_id, message_id, kind, vault_file_id, note_id, name, mime_type, size,
          data, extracted_text, extract_status, extract_error, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       newId,
       targetThreadId,
       targetMessageId,
       row.kind,
       row.vault_file_id,
+      row.note_id,
       row.name,
       row.mime_type,
       row.size,
