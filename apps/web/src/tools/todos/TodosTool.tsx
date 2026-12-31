@@ -413,7 +413,10 @@ export default function TodosTool() {
                 title="Show active tasks"
               >
                 <ListTodoIcon />
-                Tasks ({activeTodos.length})
+                Tasks{' '}
+                <span className="tabular-nums opacity-70">
+                  ({activeTodos.length})
+                </span>
               </TabsTrigger>
               <TabsTrigger
                 value="logbook"
@@ -421,7 +424,10 @@ export default function TodosTool() {
                 title="Show completed tasks in the Logbook"
               >
                 <BookCheckIcon />
-                Logbook ({doneTodos.length})
+                Logbook{' '}
+                <span className="tabular-nums opacity-70">
+                  ({doneTodos.length})
+                </span>
               </TabsTrigger>
             </TabsList>
           </Tabs>

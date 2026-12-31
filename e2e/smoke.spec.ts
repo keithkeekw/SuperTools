@@ -153,6 +153,21 @@ test('supports command menu, settings tabs, theme toggle, and mobile layout', as
   await page.getByRole('button', { name: 'Switch to Light Mode' }).click();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 
+  await page.goto('/tools/ems');
+  await expect(
+    page.getByRole('tab', { name: /^Active \(\d+\)$/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: /^Archived \(\d+\)$/ }),
+  ).toBeVisible();
+  await page.goto('/tools/todos');
+  await expect(
+    page.getByRole('tab', { name: /^Tasks \(\d+\)$/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('tab', { name: /^Logbook \(\d+\)$/ }),
+  ).toBeVisible();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();

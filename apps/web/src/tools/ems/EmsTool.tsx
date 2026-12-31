@@ -574,14 +574,20 @@ export default function EmsTool() {
                 className="gap-1.5 px-4"
                 title="Show active employees"
               >
-                Active ({activeCount})
+                <UsersIcon />
+                Active{' '}
+                <span className="tabular-nums opacity-70">({activeCount})</span>
               </TabsTrigger>
               <TabsTrigger
                 value="archived"
                 className="gap-1.5 px-4"
                 title="Show archived employees"
               >
-                Archived ({archivedCount})
+                <ArchiveIcon />
+                Archived{' '}
+                <span className="tabular-nums opacity-70">
+                  ({archivedCount})
+                </span>
               </TabsTrigger>
             </TabsList>
           </Tabs>
