@@ -20,7 +20,6 @@ import {
   AlertDescription,
   AlertTitle,
 } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -575,16 +574,14 @@ export default function EmsTool() {
                 className="gap-1.5 px-4"
                 title="Show active employees"
               >
-                Active
-                <Badge variant="secondary">{activeCount}</Badge>
+                Active ({activeCount})
               </TabsTrigger>
               <TabsTrigger
                 value="archived"
                 className="gap-1.5 px-4"
                 title="Show archived employees"
               >
-                Archived
-                <Badge variant="secondary">{archivedCount}</Badge>
+                Archived ({archivedCount})
               </TabsTrigger>
             </TabsList>
           </Tabs>
