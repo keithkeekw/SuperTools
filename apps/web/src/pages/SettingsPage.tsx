@@ -1166,9 +1166,9 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
       <CardHeader className="gap-1">
         <CardTitle>Chat Provider</CardTitle>
         <CardDescription>
-          Select which AI provider the Chat tool and EMS Ask use for
-          conversations. Ask also requires the embeddings settings in the
-          OpenRouter card below for RAG retrieval.
+          Select which AI provider the Chat tool and EMS Ask use: OpenRouter or
+          DeepSeek. Ask also requires the embeddings settings in the OpenRouter
+          card below for RAG retrieval.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -1226,9 +1226,9 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
                   </SelectContent>
                 </Select>
                 <FieldDescription>
-                  DeepSeek uses the settings in the DeepSeek card below.
-                  OpenRouter uses the Base URL, API Key, and AI Model
-                  from the OpenRouter card below.
+                  OpenRouter uses the Base URL, API Key, and AI Model from the
+                  OpenRouter card below. DeepSeek uses the settings in the
+                  DeepSeek card below.
                 </FieldDescription>
               </Field>
 
@@ -3779,7 +3779,7 @@ export default function SettingsPage() {
           id: 'settings-tab-ai',
           group: 'Settings',
           label: 'AI',
-          description: 'Configure chat provider, OpenRouter, embeddings, and DeepSeek',
+          description: 'Configure OpenRouter and DeepSeek AI providers',
           icon: SparklesIcon,
           keywords: [
             'embedding',
@@ -3875,7 +3875,7 @@ export default function SettingsPage() {
           <TabsTrigger
             value="ai"
             className="px-3"
-            title="Configure chat provider, OpenRouter, embeddings, and DeepSeek"
+            title="Configure OpenRouter and DeepSeek AI providers"
           >
             AI
           </TabsTrigger>

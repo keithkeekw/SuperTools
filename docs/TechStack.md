@@ -83,19 +83,19 @@ lazy
 - **Settings:** shadcn `Tabs` with **My Settings** (admin password change:
   current/new/confirm, 12+ chars with letter, number, and special character),
   **Apps** (per-tool `Switch` toggles backed by `/api/settings/apps`), and
-  **AI** (an **OpenRouter** card with shared OpenAI-compatible Base URL
-  (default `https://openrouter.ai/api/v1`), API key, **Embedding Model** for
-  semantic search and note indexing, and **AI Model** used by the Chat tool
-  and EMS Ask when Chat Provider is OpenRouter, Save, Test Connection, Clear
-  saved API key, and Re-embed All Notes backed by `/api/ai/*`; a **Chat
-  Provider** card with a DeepSeek or OpenRouter dropdown (stored internally as
-  `openai_compatible`) with Save and Test Connection backed by
-  `/api/ai/chat/*`, where OpenRouter resolves the OpenRouter card's Base
-  URL/API key/`ai_model` and falls back to legacy `ai_chat_settings` OpenAI
-  fields only when the OpenRouter card has none; plus a
-  separate **DeepSeek** card with Base URL, masked API key, **Chat Model**,
-  Save, Test Connection, and Clear saved API key backed by
-  `/api/ai/deepseek/*`), and a **Backup** tab for full SQLite download/restore
+  **AI** (the app's two AI providers: an **OpenRouter** card with shared
+  OpenAI-compatible Base URL (default `https://openrouter.ai/api/v1`), API
+  key, **Embedding Model** for semantic search and note indexing, and **AI
+  Model** used by the Chat tool and EMS Ask when Chat Provider is OpenRouter,
+  Save, Test Connection, Clear saved API key, and Re-embed All Notes backed
+  by `/api/ai/*`; a **DeepSeek** card with Base URL, masked API key, **Chat
+  Model**, Save, Test Connection, and Clear saved API key backed by
+  `/api/ai/deepseek/*`; and a **Chat Provider** card with a DeepSeek or
+  OpenRouter dropdown (stored internally as `openai_compatible`) with Save and
+  Test Connection backed by `/api/ai/chat/*`, where OpenRouter resolves the
+  OpenRouter card's Base URL/API key/`ai_model` and falls back to legacy
+  `ai_chat_settings` OpenAI fields only when the OpenRouter card has none),
+  and a **Backup** tab for full SQLite download/restore
   backed by `/api/settings/backup` and `/api/settings/restore`, and a
   **Shortcuts** tab for customizing shell keybindings backed by
   `/api/settings/shortcuts` (see below). All

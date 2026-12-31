@@ -968,8 +968,8 @@ export default function ChatTool() {
               <CircleAlertIcon />
               <AlertTitle>Chat Provider Not Configured</AlertTitle>
               <AlertDescription>
-                Configure a chat provider in Settings → AI → Chat Provider
-                before sending messages.
+                Configure OpenRouter or DeepSeek in Settings → AI → Chat
+                Provider before sending messages.
               </AlertDescription>
               <AlertAction>
                 <Link

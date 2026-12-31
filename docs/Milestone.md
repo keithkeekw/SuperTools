@@ -1945,6 +1945,10 @@ Follow-up work after Export Notes and cached bookmark favicons:
   instead of **OpenAI-compatible**; the stored value remains
   `openai_compatible` for settings/API compatibility. Chat provider labels,
   setup messages, and related settings text now use OpenRouter terminology.
+- Two AI providers: Settings → AI presents **OpenRouter** and **DeepSeek** as
+  the app's two AI providers; Chat Provider selects between them. UI
+  descriptions, settings navigation text, Chat/Ask setup messages, and docs
+  now use OpenRouter and DeepSeek provider terminology.
 - Docs/release hygiene: setup, scripts, testing, favicon behavior, and
   cross-platform notes updated; no push/tag/release without explicit request.
 

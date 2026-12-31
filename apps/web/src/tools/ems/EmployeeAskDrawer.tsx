@@ -387,7 +387,7 @@ export function EmployeeAskDrawer({
     }
     if (!embeddingsConfigured) {
       setupIssues.push(
-        'Configure the embeddings provider under Settings → AI so Ask can retrieve this employee’s notes.',
+        'Configure OpenRouter under Settings → AI so Ask can retrieve this employee’s notes.',
       );
     }
   }
@@ -745,7 +745,7 @@ export function EmployeeAskDrawer({
                     title={
                       ready
                         ? 'Ask a question about this employee (Enter to send, Shift+Enter for newline)'
-                        : 'Configure a chat provider and embeddings in Settings → AI to use Ask'
+                        : 'Configure OpenRouter and a chat provider in Settings → AI to use Ask'
                     }
                     maxLength={2000}
                     disabled={!ready}

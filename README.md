@@ -367,17 +367,18 @@ confirmation; the current database is saved automatically to
 `backups/pre-restore-<timestamp>.db` before replacement, and the app reloads
 after a successful restore.
 
-**Settings → AI** has an **OpenRouter** card that configures the shared
-OpenAI-compatible Base URL (default `https://openrouter.ai/api/v1`), API key,
-**Embedding Model** (used for EMS note search and indexing), and **AI Model**
-(used by the Chat tool and EMS Ask when Chat Provider is OpenRouter,
-instead of the Embedding Model), plus a
-**Chat Provider** selector choosing DeepSeek or OpenRouter, a separate
-**DeepSeek** settings card (Base URL, masked API key, **Chat Model**, Save, and
-Test Connection), and a **Web Search** card supporting **Tavily** or
-**Firecrawl** (provider, provider-specific Base URL, masked API key, Save, Test
-Connection, Clear saved key). Each model field can retrieve available models
-from the provider after an API key is entered.
+**Settings → AI** configures the app's two AI providers: **OpenRouter** and
+**DeepSeek**. The **OpenRouter** card holds the shared OpenAI-compatible Base
+URL (default `https://openrouter.ai/api/v1`), API key, **Embedding Model**
+(used for EMS note search and indexing), and **AI Model** (used by the Chat
+tool and EMS Ask when Chat Provider is OpenRouter, instead of the Embedding
+Model). The **DeepSeek** card configures the DeepSeek Base URL, masked API
+key, **Chat Model**, Save, and Test Connection. A **Chat Provider** selector
+chooses which provider the Chat tool and EMS Ask use (DeepSeek or OpenRouter),
+and a **Web Search** card supports **Tavily** or **Firecrawl** (provider,
+provider-specific Base URL, masked API key, Save, Test Connection, Clear saved
+key). Each model field can retrieve available models from the provider after
+an API key is entered.
 
 ## Adding a tool
 
