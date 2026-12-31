@@ -302,19 +302,6 @@ export default function BookmarksTool() {
                   className="h-9 pl-8"
                 />
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9"
-                title="Manage bookmark types and categories"
-                onClick={() => setManageOpen(true)}
-              >
-                <FolderIcon data-icon="inline-start" />
-                Manage Lists
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
               <Select
                 items={typeOptions}
                 value={typeFilter}
@@ -424,14 +411,16 @@ export default function BookmarksTool() {
                   Clear Filters
                 </Button>
               )}
-
-              <span className="ml-auto text-xs text-muted-foreground">
-                {hasActiveFilters
-                  ? `${visibleBookmarks.length} of ${bookmarks.length} bookmarks`
-                  : `${bookmarks.length} ${
-                      bookmarks.length === 1 ? 'bookmark' : 'bookmarks'
-                    }`}
-              </span>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9"
+                title="Manage bookmark types and categories"
+                onClick={() => setManageOpen(true)}
+              >
+                <FolderIcon data-icon="inline-start" />
+                Manage Lists
+              </Button>
             </div>
           </div>
 

@@ -259,14 +259,6 @@ export default function EmsTool() {
     teamFilter,
   );
 
-  const countLabel = filtersActive
-    ? `${visibleEmployees.length} of ${tabTotal} ${tab === 'archived' ? 'archived ' : ''}${
-        tabTotal === 1 ? 'employee' : 'employees'
-      }`
-    : `${tabTotal} ${tab === 'archived' ? 'archived ' : ''}${
-        tabTotal === 1 ? 'employee' : 'employees'
-      }`;
-
   function clearFilters() {
     updateParams({ q: null, status: null, dept: null, team: null });
   }
@@ -702,9 +694,6 @@ export default function EmsTool() {
               </Select>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <p className="m-0 text-sm text-muted-foreground">{countLabel}</p>
-            </div>
           </div>
 
           <EmployeeTable

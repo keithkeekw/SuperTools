@@ -241,91 +241,96 @@ export function NoteEditor({
           </Button>
         </div>
 
-        <Field data-invalid={tagError ? true : undefined} className="gap-1.5">
-          <FieldLabel htmlFor="note-tags" className="text-xs">
-            Tags
-          </FieldLabel>
-          <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-transparent px-2 py-1.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
-            {draft.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" className="h-6 gap-1 pr-1">
-                {tag}
-                <button
-                  type="button"
-                  onClick={() => removeTag(tag)}
-                  aria-label={`Remove tag ${tag}`}
-                  title={`Remove tag ${tag}`}
-                  className="inline-flex size-4 items-center justify-center rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <XIcon aria-hidden="true" className="size-3" />
-                </button>
-              </Badge>
-            ))}
-            <input
-              id="note-tags"
-              type="text"
-              value={tagInput}
-              onChange={(event) => {
-                setTagInput(event.target.value);
-                setTagError(null);
-              }}
-              onKeyDown={handleTagKeyDown}
-              onBlur={() => {
-                if (tagInput.trim().length > 0) {
-                  addTag(tagInput);
+        <div className="flex flex-wrap items-end gap-2">
+          <Field
+            data-invalid={tagError ? true : undefined}
+            className="min-w-40 flex-1 gap-1.5"
+          >
+            <FieldLabel htmlFor="note-tags" className="text-xs">
+              Tags
+            </FieldLabel>
+            <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-transparent px-2 py-1.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
+              {draft.tags.map((tag) => (
+                <Badge key={tag} variant="secondary" className="h-6 gap-1 pr-1">
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => removeTag(tag)}
+                    aria-label={`Remove tag ${tag}`}
+                    title={`Remove tag ${tag}`}
+                    className="inline-flex size-4 items-center justify-center rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <XIcon aria-hidden="true" className="size-3" />
+                  </button>
+                </Badge>
+              ))}
+              <input
+                id="note-tags"
+                type="text"
+                value={tagInput}
+                onChange={(event) => {
+                  setTagInput(event.target.value);
+                  setTagError(null);
+                }}
+                onKeyDown={handleTagKeyDown}
+                onBlur={() => {
+                  if (tagInput.trim().length > 0) {
+                    addTag(tagInput);
+                  }
+                  onFlush();
+                }}
+                placeholder={
+                  draft.tags.length === 0
+                    ? 'Add a tag and press Enter'
+                    : 'Add another tag'
                 }
-                onFlush();
+                aria-invalid={tagError ? true : undefined}
+                aria-describedby={tagError ? 'note-tags-error' : undefined}
+                className="min-w-28 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              />
+            </div>
+            {tagError && <FieldError id="note-tags-error">{tagError}</FieldError>}
+          </Field>
+
+          <div className="flex flex-wrap items-center gap-2 pb-0.5">
+            <ToggleGroup
+              value={[mode]}
+              onValueChange={(values) => {
+                const next = values[0];
+                if (next === 'edit' || next === 'preview') {
+                  onModeChange(next);
+                }
               }}
-              placeholder={
-                draft.tags.length === 0
-                  ? 'Add a tag and press Enter'
-                  : 'Add another tag'
-              }
-              aria-invalid={tagError ? true : undefined}
-              aria-describedby={tagError ? 'note-tags-error' : undefined}
-              className="min-w-28 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              variant="outline"
+              size="sm"
+              spacing={0}
+              aria-label="Note View"
+            >
+              <ToggleGroupItem
+                value="edit"
+                className="gap-1.5 px-3"
+                title="Edit note as Markdown"
+              >
+                <PencilIcon aria-hidden="true" />
+                Edit
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="preview"
+                className="gap-1.5 px-3"
+                title="Preview rendered Markdown"
+              >
+                <EyeIcon aria-hidden="true" />
+                Preview
+              </ToggleGroupItem>
+            </ToggleGroup>
+
+            <SaveStatus
+              saveState={saveState}
+              saveError={saveError}
+              lastSavedAt={lastSavedAt}
+              onRetrySave={onRetrySave}
             />
           </div>
-          {tagError && <FieldError id="note-tags-error">{tagError}</FieldError>}
-        </Field>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <ToggleGroup
-            value={[mode]}
-            onValueChange={(values) => {
-              const next = values[0];
-              if (next === 'edit' || next === 'preview') {
-                onModeChange(next);
-              }
-            }}
-            variant="outline"
-            size="sm"
-            spacing={0}
-            aria-label="Note View"
-          >
-            <ToggleGroupItem
-              value="edit"
-              className="gap-1.5 px-3"
-              title="Edit note as Markdown"
-            >
-              <PencilIcon aria-hidden="true" />
-              Edit
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="preview"
-              className="gap-1.5 px-3"
-              title="Preview rendered Markdown"
-            >
-              <EyeIcon aria-hidden="true" />
-              Preview
-            </ToggleGroupItem>
-          </ToggleGroup>
-
-          <SaveStatus
-            saveState={saveState}
-            saveError={saveError}
-            lastSavedAt={lastSavedAt}
-            onRetrySave={onRetrySave}
-          />
         </div>
       </div>
 

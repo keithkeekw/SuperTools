@@ -139,11 +139,6 @@ export default function TodosTool() {
     [activeTodos, search, priorityFilter, sort],
   );
 
-  const countLabel =
-    visibleTodos.length === activeTodos.length
-      ? `${activeTodos.length} active ${activeTodos.length === 1 ? 'task' : 'tasks'}`
-      : `${visibleTodos.length} of ${activeTodos.length} active tasks`;
-
   const doneTodos = useMemo(
     () => todos.filter((todo) => todo.status === 'done'),
     [todos],
@@ -160,11 +155,6 @@ export default function TodosTool() {
   );
   const logbookActiveFilters =
     search.trim().length > 0 || priorityFilter !== 'all';
-  const logbookCountLabel =
-    logbookTodos.length === doneTodos.length
-      ? `${doneTodos.length} completed ${doneTodos.length === 1 ? 'task' : 'tasks'}`
-      : `${logbookTodos.length} of ${doneTodos.length} completed tasks`;
-
   function openCreateDialog() {
     setDialogState({ open: true, todo: null });
   }
@@ -280,7 +270,7 @@ export default function TodosTool() {
 
   function renderSortControls(showDragHint: boolean) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <span className="text-sm font-medium text-muted-foreground">Sort</span>
         <Select
           items={SORT_OPTIONS}
@@ -423,7 +413,7 @@ export default function TodosTool() {
                 title="Show active tasks"
               >
                 <ListTodoIcon />
-                Tasks
+                Tasks ({activeTodos.length})
               </TabsTrigger>
               <TabsTrigger
                 value="logbook"
@@ -431,7 +421,7 @@ export default function TodosTool() {
                 title="Show completed tasks in the Logbook"
               >
                 <BookCheckIcon />
-                Logbook
+                Logbook ({doneTodos.length})
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -442,6 +432,7 @@ export default function TodosTool() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   {searchField}
                   {priorityFilterField}
+                  {renderSortControls(true)}
 
                   <div className="flex items-center gap-0.5 rounded-lg border border-border bg-background p-0.5">
                     <Button
@@ -469,11 +460,6 @@ export default function TodosTool() {
                       Board
                     </Button>
                   </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {renderSortControls(true)}
-                  <p className="m-0 text-sm text-muted-foreground">{countLabel}</p>
                 </div>
               </div>
 
@@ -519,10 +505,7 @@ export default function TodosTool() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   {searchField}
                   {priorityFilterField}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
                   {renderSortControls(false)}
-                  <p className="m-0 text-sm text-muted-foreground">{logbookCountLabel}</p>
                 </div>
               </div>
 
