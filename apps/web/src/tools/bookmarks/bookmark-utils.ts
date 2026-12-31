@@ -42,24 +42,34 @@ export async function copyTextToClipboard(text: string): Promise<void> {
       await navigator.clipboard.writeText(text);
       return;
     } catch {
-      // Fall back to execCommand when the async clipboard API is unavailable.
+      // Fall back to execCommand when the async clipboard API is blocked.
     }
   }
-  if (typeof document === 'undefined') {
+  if (typeof document === 'undefined' || typeof document.body === 'undefined') {
     throw new Error('Unable to copy URL to the clipboard.');
   }
+  const previousFocus =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
   const textarea = document.createElement('textarea');
   textarea.value = text;
   textarea.setAttribute('readonly', '');
+  textarea.setAttribute('aria-hidden', 'true');
   textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '-9999px';
   textarea.style.opacity = '0';
   document.body.appendChild(textarea);
-  textarea.select();
   let copied = false;
   try {
+    textarea.focus({ preventScroll: true });
+    textarea.select();
+    textarea.setSelectionRange(0, textarea.value.length);
     copied = document.execCommand('copy');
   } finally {
     document.body.removeChild(textarea);
+    previousFocus?.focus({ preventScroll: true });
   }
   if (!copied) {
     throw new Error('Unable to copy URL to the clipboard.');

@@ -91,6 +91,15 @@ test('creates and opens a bookmark without external network access', async ({
   await page
     .context()
     .grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: () =>
+        Promise.reject(
+          new DOMException('Clipboard blocked for test', 'NotAllowedError'),
+        ),
+    });
+  });
   await page
     .getByRole('button', { name: 'Copy URL for Local smoke bookmark' })
     .click();
