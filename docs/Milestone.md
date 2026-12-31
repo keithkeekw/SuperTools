@@ -1370,9 +1370,12 @@ Confluence articles, and external websites.
   new-tab links, loading/empty/error states, Retry, and **Open Bookmarks**.
 - Search is client-side over title, URL, category, and tags. Filters: Type,
   Category, Tag, and Favorites. Favorites sort first, then title.
-- Favicons: all links request `<origin>/favicon.ico` directly with a type-based
-  fallback icon (`WrenchIcon` for Internal Tool, `FileTextIcon` for Confluence,
-  `GlobeIcon` for Website). No third-party favicon service is used.
+- Favicons: links request `<origin>/favicon.ico` directly; if missing/non-image,
+  the origin page HTML is parsed for `<link rel="icon">`/`shortcut icon` (and
+  `apple-touch-icon` as a secondary fallback) before using type-based fallback
+  icons (`WrenchIcon` for Internal Tool, `FileTextIcon` for Confluence,
+  `GlobeIcon` for Website). Valid icons are cached per origin permanently;
+  failures use a 24-hour negative cache. No third-party favicon service is used.
 
 ### Data model
 
@@ -1401,7 +1404,8 @@ Confluence articles, and external websites.
 - [x] Required fields, URL validation, tag limits, and normalized duplicate URL
       rejection are enforced server-side and surfaced in the UI.
 - [x] Bookmark links open in a new tab and use direct `/favicon.ico` favicons
-      with type-based fallback icons; relative `/tools/` paths are rejected.
+      with HTML icon discovery and type-based fallback icons; relative `/tools/`
+      paths are rejected.
 - [x] Sidebar, Dashboard app count, Settings → Apps, and route guard include
       Bookmarks; changes remain uncommitted.
 - [x] `npm run typecheck`, `npm test` (31 server tests), and `npm run build`
@@ -1888,7 +1892,38 @@ configured in Settings → AI → Chat Provider (DeepSeek or OpenAI-compatible).
 - Local SuperTools tool execution (Vault/Notes/Tasks/Bookmarks/EMS as callable
   tools), external MCP tools, regenerate/retry buttons, and prompt editors.
 
-## 19. Later milestones (placeholder)
+## 19. Milestone 15 — Reliability, hardening, and smoke tests
+
+Follow-up work after Export Notes and cached bookmark favicons:
+
+- Favicon cache follow-ups: successful icons never auto-expire; keep the
+  24-hour negative cache for failures. After a failed direct `/favicon.ico`,
+  fetch `${origin}/` HTML with strict timeout/size limits, parse
+  `link rel="icon"`/`shortcut icon` (and `apple-touch-icon`), resolve relative
+  URLs, validate image bytes, and cache the first valid candidate.
+- Outbound HTTP hardening: shared bounded response readers
+  (`apps/server/src/http.ts`) cap provider JSON/error bodies, chat responses,
+  GitHub release metadata, checksum files, and update archive downloads; AI
+  providers and web search keep API-key redaction; `web_fetch` keeps SSRF
+  protections, redirect validation, and size/text caps.
+- Backup/restore, update archive/path, Vault binary embedding, and Windows
+  spawn/script audits: confirm Node APIs (`node:path`, `npm.cmd`, `windowsHide`)
+  and existing cross-platform npm scripts; Windows runtime smoke testing remains
+  deferred.
+- Export Notes: unlimited local exports with server-side employee/note
+  ownership validation and MD/DOCX/PDF + attachment ZIP output.
+- Test automation: Playwright smoke suite (`npm run test:e2e`) runs against a
+  temporary server/data folder using installed Chrome by default, covering
+  sign-in, Notes, Tasks, Bookmarks (without external network), Settings tabs,
+  Command Menu, theme toggle, and mobile overflow. Server tests add bounded
+  response reader and favicon HTML discovery/fallback coverage.
+- UI/UX polish: per-route document titles (`<Page> · SuperTools`), a skip-to-
+  content link, existing Cobalt & Slate light/dark themes and responsive layout
+  preserved.
+- Docs/release hygiene: setup, scripts, testing, favicon behavior, and
+  cross-platform notes updated; no push/tag/release without explicit request.
+
+## 20. Later milestones (placeholder)
 
 - **Project** tool (see [`RoadMap.md`](RoadMap.md)).
 - **Future:** error handling polish, logging, and incremental shell/settings

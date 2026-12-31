@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-const SUCCESS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const FAILURE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_FAVICON_BYTES = 1024 * 1024;
+const MAX_HTML_BYTES = 256 * 1024;
 const FETCH_TIMEOUT_MS = 6000;
+const MAX_ICON_CANDIDATES = 5;
 
 interface FaviconRow {
   origin: string;
@@ -32,13 +33,25 @@ function normalizeBookmarkOrigin(value: unknown): string | null {
   }
 }
 
+function hasValidIconData(row: FaviconRow | undefined): boolean {
+  return Boolean(
+    row &&
+      row.status === 'ok' &&
+      row.mime_type &&
+      row.data &&
+      row.data.byteLength > 0,
+  );
+}
+
 function isFresh(row: FaviconRow): boolean {
+  if (hasValidIconData(row)) {
+    return true;
+  }
   const fetchedAt = Date.parse(row.fetched_at);
   if (Number.isNaN(fetchedAt)) {
     return false;
   }
-  const ttl = row.status === 'ok' ? SUCCESS_TTL_MS : FAILURE_TTL_MS;
-  return Date.now() - fetchedAt < ttl;
+  return Date.now() - fetchedAt < FAILURE_TTL_MS;
 }
 
 function startsWithBytes(
@@ -145,11 +158,26 @@ async function readLimitedBody(
   return output;
 }
 
-async function fetchFavicon(
-  origin: string,
-): Promise<{ mimeType: string; data: Buffer } | null> {
+function isHttpUrl(value: string): boolean {
   try {
-    const response = await fetch(`${origin}/favicon.ico`, {
+    const parsed = new URL(value);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.hostname.length > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function fetchFaviconImage(
+  url: string,
+): Promise<{ mimeType: string; data: Buffer } | null> {
+  if (!isHttpUrl(url)) {
+    return null;
+  }
+  try {
+    const response = await fetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       redirect: 'follow',
       headers: {
@@ -177,6 +205,118 @@ async function fetchFavicon(
   } catch {
     return null;
   }
+}
+
+async function fetchPageHtml(origin: string): Promise<string | null> {
+  try {
+    const response = await fetch(`${origin}/`, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      redirect: 'follow',
+      headers: {
+        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+        'User-Agent': 'SuperTools Bookmark Favicon Fetcher',
+      },
+    });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      return null;
+    }
+    const contentType =
+      response.headers.get('content-type')?.toLowerCase() ?? '';
+    if (
+      contentType.length > 0 &&
+      !contentType.includes('text/html') &&
+      !contentType.includes('application/xhtml+xml')
+    ) {
+      void response.body?.cancel().catch(() => undefined);
+      return null;
+    }
+    const bytes = await readLimitedBody(response, MAX_HTML_BYTES);
+    if (!bytes || bytes.byteLength === 0) {
+      return null;
+    }
+    const html = Buffer.from(bytes).toString('utf8');
+    if (!/<(?:!doctype\s+html|html|head|link)\b/i.test(html)) {
+      return null;
+    }
+    return html;
+  } catch {
+    return null;
+  }
+}
+
+function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+function parseAttributes(tag: string): Map<string, string> {
+  const attributes = new Map<string, string>();
+  const pattern =
+    /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+  for (const match of tag.matchAll(pattern)) {
+    const name = match[1]?.toLowerCase();
+    if (!name) {
+      continue;
+    }
+    attributes.set(name, decodeHtmlEntities(match[2] ?? match[3] ?? match[4] ?? ''));
+  }
+  return attributes;
+}
+
+function extractIconCandidates(html: string, origin: string): string[] {
+  const primary: string[] = [];
+  const secondary: string[] = [];
+  const seen = new Set<string>();
+  for (const match of html.matchAll(/<link\b[^>]*>/gi)) {
+    const attributes = parseAttributes(match[0]);
+    const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
+    const href = attributes.get('href')?.trim();
+    if (!href) {
+      continue;
+    }
+    const isIcon = rel.includes('icon');
+    const isAppleIcon = rel.includes('apple-touch-icon');
+    if (!isIcon && !isAppleIcon) {
+      continue;
+    }
+    let resolved: string;
+    try {
+      resolved = new URL(href, `${origin}/`).href;
+    } catch {
+      continue;
+    }
+    if (!isHttpUrl(resolved) || seen.has(resolved)) {
+      continue;
+    }
+    seen.add(resolved);
+    (isIcon ? primary : secondary).push(resolved);
+  }
+  return [...primary, ...secondary].slice(0, MAX_ICON_CANDIDATES);
+}
+
+async function fetchFavicon(
+  origin: string,
+): Promise<{ mimeType: string; data: Buffer } | null> {
+  const direct = await fetchFaviconImage(`${origin}/favicon.ico`);
+  if (direct) {
+    return direct;
+  }
+  const html = await fetchPageHtml(origin);
+  if (!html) {
+    return null;
+  }
+  for (const candidate of extractIconCandidates(html, origin)) {
+    const icon = await fetchFaviconImage(candidate);
+    if (icon) {
+      return icon;
+    }
+  }
+  return null;
 }
 
 export class BookmarkFaviconCache {
@@ -228,16 +368,11 @@ export class BookmarkFaviconCache {
   }
 
   private rowResult(row: FaviconRow | undefined): BookmarkFaviconResult {
-    if (
-      row?.status === 'ok' &&
-      row.mime_type &&
-      row.data &&
-      row.data.byteLength > 0
-    ) {
+    if (row && hasValidIconData(row)) {
       return {
         status: 'ok',
-        mimeType: row.mime_type,
-        data: Buffer.from(row.data),
+        mimeType: row.mime_type!,
+        data: Buffer.from(row.data!),
       };
     }
     return { status: 'missing' };
@@ -253,17 +388,12 @@ export class BookmarkFaviconCache {
       this.saveRow(origin, 'ok', fetched.mimeType, fetched.data, now);
       return { status: 'ok', ...fetched };
     }
-    if (
-      existing?.status === 'ok' &&
-      existing.mime_type &&
-      existing.data &&
-      existing.data.byteLength > 0
-    ) {
+    if (existing && hasValidIconData(existing)) {
       this.saveRow(
         origin,
         'ok',
-        existing.mime_type,
-        existing.data,
+        existing.mime_type!,
+        existing.data!,
         now,
       );
       return this.rowResult(existing);

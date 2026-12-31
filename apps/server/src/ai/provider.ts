@@ -1,3 +1,4 @@
+import { HTTP_BODY_LIMITS, readResponseTextLimited } from '../http.ts';
 import { AiError, type StoredAiSettings } from './settings.ts';
 
 const BATCH_SIZE = 64;
@@ -95,7 +96,11 @@ async function requestBatch(
   }
 
   let body: unknown = null;
-  const text = await response.text().catch(() => '');
+  const text =
+    (await readResponseTextLimited(
+      response,
+      HTTP_BODY_LIMITS.providerJson,
+    )) ?? '';
   if (text.length > 0) {
     try {
       body = JSON.parse(text);

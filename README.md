@@ -246,6 +246,15 @@ Only non-prerelease GitHub Releases are offered by the app.
 | `npm start` | Runs the launcher (installed updated version if present, else the local checkout), serving the built web app |
 | `npm run typecheck` | `tsc --noEmit` across all workspaces |
 | `npm test` | Server tests (Vitest) |
+| `npm run test:e2e` | Builds the web app, then runs Playwright smoke tests against a temporary server/data directory using installed Chrome (`PLAYWRIGHT_CHANNEL` overrides) |
+
+### Smoke tests
+
+`npm run test:e2e` starts the built app on `http://127.0.0.1:4399` with a
+throwaway data folder and exercises sign-in, Notes autosave/preview, Tasks,
+Bookmarks (using the app's own origin so no external network is needed),
+Settings tabs, Command Menu, theme switching, and mobile overflow. It never
+touches your real SuperTools database or calls live AI/search services.
 
 ## Configuration
 
@@ -327,9 +336,11 @@ docs/
   Login; default Normal Login), plus Tags and Favorite. All URLs must be
   valid `http://` or `https://` addresses. Duplicate URLs and invalid URLs are
   rejected; clicking a bookmark or its title opens it in a new tab. Includes
-  client-side search, Type/Category/Tag/Favorite filters, and direct
-  `/favicon.ico` favicons fetched once per origin and cached locally with
-  fallback icons. Favorite bookmarks are also
+  client-side search, Type/Category/Tag/Favorite filters, and favicons fetched
+  server-side once per origin (direct `/favicon.ico` first, then the page's
+  `<link rel="icon">`/`apple-touch-icon`), cached locally permanently on
+  success with a 24-hour retry window for failures, and type-based fallback
+  icons. Favorite bookmarks are also
   listed in a **Favorite Bookmarks** card on the Dashboard.
 
 - **Vault** (`/tools/vault`) — store files locally with automatic metadata

@@ -1,4 +1,5 @@
 import type { UpdateReleaseInfo } from '@supertools/shared';
+import { HTTP_BODY_LIMITS, readResponseTextLimited } from '../http.ts';
 
 export const DEFAULT_GITHUB_REPO = 'keithkeekw/SuperTools';
 export const DEFAULT_GITHUB_API_BASE_URL = 'https://api.github.com';
@@ -214,7 +215,12 @@ export async function fetchLatestRelease({
   if (!response.ok) {
     let detail = '';
     try {
-      const body = (await response.json()) as { message?: unknown };
+      const text =
+        (await readResponseTextLimited(
+          response,
+          HTTP_BODY_LIMITS.updateJson,
+        )) ?? '';
+      const body = JSON.parse(text) as { message?: unknown };
       if (typeof body.message === 'string') {
         detail = body.message;
       }
@@ -230,7 +236,14 @@ export async function fetchLatestRelease({
 
   let body: GithubRelease;
   try {
-    body = (await response.json()) as GithubRelease;
+    const text = await readResponseTextLimited(
+      response,
+      HTTP_BODY_LIMITS.updateJson,
+    );
+    if (text === null) {
+      throw new Error('Response too large');
+    }
+    body = JSON.parse(text) as GithubRelease;
   } catch {
     throw new UpdateError(
       502,

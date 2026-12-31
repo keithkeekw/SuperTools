@@ -1,3 +1,4 @@
+import { HTTP_BODY_LIMITS, readResponseTextLimited } from '../http.ts';
 import { AiError } from './settings.ts';
 import type { ResolvedChatProvider } from './chat-settings.ts';
 
@@ -120,7 +121,11 @@ async function fetchChatResponse(
   }
 
   if (!response.ok) {
-    const text = await response.text().catch(() => '');
+    const text =
+      (await readResponseTextLimited(
+        response,
+        HTTP_BODY_LIMITS.providerError,
+      )) ?? '';
     let body: unknown = null;
     if (text.length > 0) {
       try {
@@ -151,7 +156,8 @@ export async function chatCompletion(
     ...options,
     stream: false,
   });
-  const text = await response.text().catch(() => '');
+  const text =
+    (await readResponseTextLimited(response, HTTP_BODY_LIMITS.chatJson)) ?? '';
   let body: unknown = null;
   if (text.length > 0) {
     try {

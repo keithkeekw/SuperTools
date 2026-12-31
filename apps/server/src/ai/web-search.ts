@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { HTTP_BODY_LIMITS, readResponseTextLimited } from '../http.ts';
 import { AiError } from './settings.ts';
 import type { StoredWebSearchSettings } from './web-search-settings.ts';
 
@@ -183,7 +184,11 @@ export async function tavilySearch(
     );
   }
   let body: unknown = null;
-  const text = await response.text().catch(() => '');
+  const text =
+    (await readResponseTextLimited(
+      response,
+      HTTP_BODY_LIMITS.providerJson,
+    )) ?? '';
   if (text.length > 0) {
     try {
       body = JSON.parse(text);
@@ -289,7 +294,11 @@ export async function firecrawlSearch(
     );
   }
   let body: unknown = null;
-  const text = await response.text().catch(() => '');
+  const text =
+    (await readResponseTextLimited(
+      response,
+      HTTP_BODY_LIMITS.providerJson,
+    )) ?? '';
   if (text.length > 0) {
     try {
       body = JSON.parse(text);
@@ -467,6 +476,7 @@ export async function webFetchUrl(
     throw new AiError(502, 'Unable to fetch URL.');
   }
   if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
     throw new AiError(502, `URL returned HTTP ${response.status}.`);
   }
   const contentType = ((response.headers.get('content-type') ?? '').split(';')[0] ?? '')
@@ -483,6 +493,7 @@ export async function webFetchUrl(
     'text/xml',
   ];
   if (contentType && !allowed.includes(contentType)) {
+    await response.body?.cancel().catch(() => undefined);
     throw new AiError(
       400,
       `Unsupported content type for web fetch: ${contentType}.`,
@@ -490,6 +501,7 @@ export async function webFetchUrl(
   }
   const contentLength = Number(response.headers.get('content-length') ?? '0');
   if (Number.isFinite(contentLength) && contentLength > MAX_FETCH_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
     throw new AiError(400, 'Web page is too large to fetch.');
   }
   const reader = response.body?.getReader();

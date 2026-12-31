@@ -1,3 +1,4 @@
+import { HTTP_BODY_LIMITS, readResponseTextLimited } from '../http.ts';
 import { AiError } from './settings.ts';
 import type { StoredDeepSeekSettings } from './deepseek.ts';
 
@@ -73,7 +74,9 @@ export async function testDeepSeekConnection(
   }
 
   let body: unknown = null;
-  const text = await response.text().catch(() => '');
+  const text =
+    (await readResponseTextLimited(response, HTTP_BODY_LIMITS.providerError)) ??
+    '';
   if (text.length > 0) {
     try {
       body = JSON.parse(text);

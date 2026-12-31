@@ -6224,6 +6224,14 @@ describe('bookmarks tool', () => {
           title: 'Bad Favicon',
           url: 'https://badfav.example.com/',
         },
+        {
+          title: 'HTML Icon',
+          url: 'https://htmlfav.example.com/page',
+        },
+        {
+          title: 'Fallback Icon',
+          url: 'https://fallbackfav.example.com/',
+        },
       ]) {
         const created = await app.inject({
           method: 'POST',
@@ -6239,6 +6247,9 @@ describe('bookmarks tool', () => {
 
       const requests: string[] = [];
       const iconBytes = new Uint8Array([0, 0, 1, 0, 1, 2, 3, 4]);
+      const pngBytes = new Uint8Array([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4,
+      ]);
       globalThis.fetch = (async (input: string | URL | Request) => {
         const url =
           typeof input === 'string'
@@ -6257,6 +6268,58 @@ describe('bookmarks tool', () => {
           return new Response('<html>Not a favicon</html>', {
             status: 200,
             headers: { 'content-type': 'text/html' },
+          });
+        }
+        if (url === 'https://badfav.example.com/') {
+          return new Response('<html><head><title>Bad</title></head></html>', {
+            status: 200,
+            headers: { 'content-type': 'text/html' },
+          });
+        }
+        if (url === 'https://htmlfav.example.com/favicon.ico') {
+          return new Response('missing', { status: 404 });
+        }
+        if (url === 'https://htmlfav.example.com/') {
+          return new Response(
+            '<html><head><link rel="icon" href="/assets/icon.png"></head></html>',
+            {
+              status: 200,
+              headers: { 'content-type': 'text/html; charset=utf-8' },
+            },
+          );
+        }
+        if (url === 'https://htmlfav.example.com/assets/icon.png') {
+          return new Response(Buffer.from(pngBytes), {
+            status: 200,
+            headers: { 'content-type': 'image/png' },
+          });
+        }
+        if (url === 'https://fallbackfav.example.com/favicon.ico') {
+          return new Response('not found', { status: 404 });
+        }
+        if (url === 'https://fallbackfav.example.com/') {
+          return new Response(
+            `<html><head>
+              <link rel="icon" href="data:image/png;base64,AAAA">
+              <link rel="icon" href="not-an-icon.txt">
+              <link rel="apple-touch-icon" href="icons/touch.png">
+            </head></html>`,
+            {
+              status: 200,
+              headers: { 'content-type': 'text/html' },
+            },
+          );
+        }
+        if (url === 'https://fallbackfav.example.com/not-an-icon.txt') {
+          return new Response('plain text', {
+            status: 200,
+            headers: { 'content-type': 'text/plain' },
+          });
+        }
+        if (url === 'https://fallbackfav.example.com/icons/touch.png') {
+          return new Response(Buffer.from(pngBytes), {
+            status: 200,
+            headers: { 'content-type': 'image/png' },
           });
         }
         throw new Error(`Unexpected fetch: ${url}`);
@@ -6293,6 +6356,61 @@ describe('bookmarks tool', () => {
         requests.filter((url) => url.includes('favicon.example.com')),
       ).toHaveLength(1);
 
+      app.db
+        .prepare(
+          "UPDATE bookmark_favicons SET fetched_at = '2020-01-01T00:00:00.000Z' WHERE origin = ?",
+        )
+        .run('https://favicon.example.com');
+      const oldCached = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://favicon.example.com'),
+      });
+      expect(oldCached.statusCode).toBe(200);
+      expect(Buffer.from(oldCached.rawPayload)).toEqual(Buffer.from(iconBytes));
+      expect(
+        requests.filter((url) => url.includes('favicon.example.com')),
+      ).toHaveLength(1);
+
+      const htmlFirst = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://htmlfav.example.com'),
+      });
+      expect(htmlFirst.statusCode).toBe(200);
+      expect(htmlFirst.headers['content-type']).toContain('image/png');
+      expect(Buffer.from(htmlFirst.rawPayload)).toEqual(Buffer.from(pngBytes));
+      expect(
+        requests.filter((url) => url.includes('htmlfav.example.com')),
+      ).toEqual([
+        'https://htmlfav.example.com/favicon.ico',
+        'https://htmlfav.example.com/',
+        'https://htmlfav.example.com/assets/icon.png',
+      ]);
+      const htmlSecond = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://htmlfav.example.com'),
+      });
+      expect(htmlSecond.statusCode).toBe(200);
+      expect(Buffer.from(htmlSecond.rawPayload)).toEqual(Buffer.from(pngBytes));
+      expect(
+        requests.filter((url) => url.includes('htmlfav.example.com')),
+      ).toHaveLength(3);
+
+      const fallback = await app.inject({
+        method: 'GET',
+        url: faviconUrl('https://fallbackfav.example.com'),
+      });
+      expect(fallback.statusCode).toBe(200);
+      expect(fallback.headers['content-type']).toContain('image/png');
+      expect(Buffer.from(fallback.rawPayload)).toEqual(Buffer.from(pngBytes));
+      expect(
+        requests.filter((url) => url.includes('fallbackfav.example.com')),
+      ).toEqual([
+        'https://fallbackfav.example.com/favicon.ico',
+        'https://fallbackfav.example.com/',
+        'https://fallbackfav.example.com/not-an-icon.txt',
+        'https://fallbackfav.example.com/icons/touch.png',
+      ]);
+
       const unknown = await app.inject({
         method: 'GET',
         url: faviconUrl('https://unknown.example.com'),
@@ -6320,7 +6438,10 @@ describe('bookmarks tool', () => {
       expect(badSecond.statusCode).toBe(404);
       expect(
         requests.filter((url) => url.includes('badfav.example.com')),
-      ).toHaveLength(1);
+      ).toEqual([
+        'https://badfav.example.com/favicon.ico',
+        'https://badfav.example.com/',
+      ]);
 
       const stored = app.db
         .prepare(

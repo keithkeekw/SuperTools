@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { HTTP_BODY_LIMITS, readResponseTextLimited } from '../http.ts';
 import type {
   AiModelScope,
   RetrieveAiModelsRequest,
@@ -128,7 +129,11 @@ export async function retrieveAiModels(
   }
 
   let responseBody: unknown = null;
-  const text = await response.text().catch(() => '');
+  const text =
+    (await readResponseTextLimited(
+      response,
+      HTTP_BODY_LIMITS.providerJson,
+    )) ?? '';
   if (text.length > 0) {
     try {
       responseBody = JSON.parse(text);

@@ -16,6 +16,7 @@ import type {
   UpdateInstallPhase,
   UpdateStatusResponse,
 } from '@supertools/shared';
+import { HTTP_BODY_LIMITS, readResponseBytesLimited, readResponseTextLimited } from '../http.ts';
 import { extractReleaseZip, MAX_RELEASE_BYTES } from './archive.ts';
 import {
   DEFAULT_GITHUB_API_BASE_URL,
@@ -339,21 +340,15 @@ export class UpdateService {
     if (Number.isFinite(contentLength) && contentLength > MAX_RELEASE_BYTES) {
       throw new UpdateError(502, 'The update package is too large.');
     }
-    let buffer: Buffer;
-    try {
-      buffer = Buffer.from(await response.arrayBuffer());
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new UpdateError(
-        502,
-        `Unable to download the update package: ${message}`,
-      );
+    const buffer = await readResponseBytesLimited(
+      response,
+      MAX_RELEASE_BYTES,
+    );
+    if (buffer === null) {
+      throw new UpdateError(502, 'The update package is too large.');
     }
     if (buffer.length === 0) {
       throw new UpdateError(502, 'The update package is empty.');
-    }
-    if (buffer.length > MAX_RELEASE_BYTES) {
-      throw new UpdateError(502, 'The update package is too large.');
     }
     return buffer;
   }
@@ -380,7 +375,9 @@ export class UpdateService {
           `Unable to download the release checksum (HTTP ${response.status}).`,
         );
       }
-      const text = await response.text();
+      const text =
+        (await readResponseTextLimited(response, HTTP_BODY_LIMITS.checksum)) ??
+        '';
       const match = /\b([a-fA-F0-9]{64})\b/.exec(text);
       const checksum = match?.[1];
       if (!checksum) {

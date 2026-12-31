@@ -34,7 +34,8 @@ A tool for users to manage projects.
 
 ## Status
 
-| Tool | Status |
+| Tool / Area | Status |
 | --- | --- |
 | Vault | Implemented (Milestone 13) |
+| Reliability, hardening & Playwright smoke tests | Implemented (Milestone 15) |
 | Project | Planned |

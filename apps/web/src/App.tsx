@@ -117,10 +117,22 @@ function Layout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [dark, setDark] = useState(false);
+  const title = pageTitle(pathname, isToolEnabled);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
+
+  useEffect(() => {
+    document.title = `${title} · SuperTools`;
+  }, [title]);
+
+  useEffect(
+    () => () => {
+      document.title = 'SuperTools';
+    },
+    [],
+  );
 
   useEffect(
     () => () => {
@@ -148,6 +160,12 @@ function Layout() {
           onToggleDark={handleToggleDark}
         />
         <SidebarInset className="min-w-0 bg-background">
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+          >
+            Skip to content
+          </a>
           <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
             <SidebarTrigger
               className="-ml-1"
@@ -155,11 +173,12 @@ function Layout() {
             />
             <span aria-hidden="true" className="h-4 w-px bg-border" />
             <span className="min-w-0 truncate font-title text-sm font-semibold tracking-tight">
-              {pageTitle(pathname, isToolEnabled)}
+              {title}
             </span>
             <CommandMenuTrigger />
           </header>
           <div
+            id="main-content"
             className={cn(
               'mx-auto w-full flex-1 px-4 py-6 md:px-6 md:py-8',
               pathname !== '/tools/chat' && 'max-w-screen-2xl',

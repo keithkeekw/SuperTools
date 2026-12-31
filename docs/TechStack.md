@@ -226,9 +226,14 @@ lazy
   Internal Tool web-app links) must be valid `http://` or `https://` addresses;
   relative paths are not supported. Duplicate URLs are rejected (409) using
   normalized comparison. Clicking a title or row opens a new tab; Edit/Delete
-  are separate and Delete requires confirmation. All bookmark links request
-  `<origin>/favicon.ico` directly with fallback icons (`WrenchIcon`/
-  `FileTextIcon`/`GlobeIcon`) and no third-party favicon service. The Dashboard
+  are separate and Delete requires confirmation. Bookmark favicons are fetched
+  server-side per origin: direct `<origin>/favicon.ico` first, then the origin
+  page's `<link rel="icon">`/`shortcut icon` (with `apple-touch-icon` as a
+  secondary candidate), validated as image bytes with 1 MB image / 256 KB HTML
+  limits and 6s timeouts. Valid icons are cached in SQLite permanently (never
+  auto-expire); failures use a 24-hour negative cache. Fallback icons
+  (`WrenchIcon`/`FileTextIcon`/`GlobeIcon`) remain, with no third-party
+  favicon service. The Dashboard
   has a **Favorite Bookmarks** card listing all star-marked bookmarks with
   new-tab links, loading/empty/error states, and an **Open Bookmarks** link.
   Data lives in `bookmark_types`, `bookmark_categories`, `bookmarks`, and
@@ -476,8 +481,9 @@ Root scripts (from `package.json`):
   EditorConfig-driven tooling beyond the editor settings file).
 - **Release CI only:** `.github/workflows/release.yml` runs on `v*` tags to
   typecheck/test/build, package `supertools-<version>.zip` +
-  `.sha256`, and publish a GitHub Release. No general PR/test CI, e2e tests,
-  Docker, or server bundler.
+  `.sha256`, and publish a GitHub Release. Local Playwright smoke tests exist
+  (`npm run test:e2e`) but are not wired into GitHub Actions; no general
+  PR/test CI, Docker, or server bundler.
 - **TypeScript config** (`tsconfig.base.json`): `target`/`lib` ES2024,
   `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`,
   `noFallthroughCasesInSwitch`, `noUnusedLocals`, `noUnusedParameters`,
@@ -527,7 +533,18 @@ Root scripts (from `package.json`):
   required chat+embeddings setup errors; and mocked streaming RAG tests
   verifying employee-only context, grounded system prompt, provider switching,
   sources, retrieval steps, suggestions, and persisted history.
-- No web tests yet.
+- **Playwright** (`e2e/`, `playwright.config.ts`): `npm run test:e2e` builds
+  the web app, starts the app on `127.0.0.1:4399` with a temporary data folder
+  (`scripts/start-e2e-server.mjs`), and runs smoke tests for sign-in/redirect,
+  Notes autosave/preview, Tasks, Bookmarks (using the app's own origin to avoid
+  external requests), Settings tabs, Command Menu, theme toggle, and mobile
+  overflow. It uses installed Chrome by default (`PLAYWRIGHT_CHANNEL` overrides)
+  and never touches the real data folder.
+- Outbound HTTP reads use `apps/server/src/http.ts` bounded body readers
+  (`readResponseBytesLimited` / `readResponseTextLimited`) with size limits for
+  provider JSON/errors, chat JSON, GitHub update metadata, checksums, and update
+  archives; bookmark favicon HTML/image fetches have separate strict limits.
+- No component/unit tests for web code yet.
 
 ## Platform support
 
@@ -539,7 +556,9 @@ Root scripts (from `package.json`):
   are needed.
 - Line endings normalized to LF via `.gitattributes` (`* text=auto eol=lf`).
 - Verified on macOS only; Windows smoke testing is still pending (including the
-  update restart helper/launcher and `npm ci --omit=dev` path).
+  update restart helper/launcher and `npm ci --omit=dev` path). Scripts/spawns
+  use Node APIs, `npm.cmd` with `shell` on Windows where needed, `windowsHide`,
+  and no POSIX-only npm scripts; the Playwright launcher is cross-platform Node.
 
 ## Deliberately not used
 
