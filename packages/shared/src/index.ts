@@ -166,6 +166,167 @@ export interface RenameVaultTagRequest {
   name: string;
 }
 
+export interface ChatThreadSummary {
+  id: string;
+  title: string;
+  pinned: boolean;
+  webEnabled: boolean;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatAttachment {
+  id: string;
+  threadId: string;
+  messageId: string | null;
+  kind: 'vault' | 'upload';
+  vaultFileId: string | null;
+  name: string;
+  mimeType: string;
+  size: number;
+  extractStatus: 'pending' | 'extracted' | 'empty' | 'unsupported' | 'failed';
+  extractError: string | null;
+  createdAt: string;
+}
+
+export interface ChatSource {
+  id: string;
+  type: 'file' | 'web';
+  title: string;
+  url: string | null;
+  subtitle: string | null;
+}
+
+export interface ChatToolCall {
+  id: string;
+  name: string;
+  status: 'running' | 'complete' | 'error';
+  input: string;
+  output: string | null;
+  error: string | null;
+}
+
+export interface ChatTraceStep {
+  id: string;
+  title: string;
+  status: 'pending' | 'running' | 'complete' | 'error';
+  detail?: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  threadId: string;
+  role: 'user' | 'assistant';
+  kind: 'message' | 'plan';
+  content: string;
+  reasoning: string | null;
+  status: 'streaming' | 'complete' | 'error' | 'stopped';
+  error: string | null;
+  planStatus: 'pending' | 'approved' | null;
+  trace: ChatTraceStep[];
+  tools: ChatToolCall[];
+  sources: ChatSource[];
+  attachments: ChatAttachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatCheckpoint {
+  id: string;
+  threadId: string;
+  messageId: string;
+  label: string;
+  createdAt: string;
+}
+
+export interface ChatThread extends ChatThreadSummary {
+  messages: ChatMessage[];
+  checkpoints: ChatCheckpoint[];
+}
+
+export interface CreateChatThreadRequest {
+  title?: string;
+  webEnabled?: boolean;
+}
+
+export interface UpdateChatThreadRequest {
+  title?: string;
+  pinned?: boolean;
+  webEnabled?: boolean;
+}
+
+export interface ChatMessageRequest {
+  content: string;
+  attachmentIds?: string[];
+  planMode?: boolean;
+}
+
+export interface ApproveChatPlanRequest {
+  plan: string;
+}
+
+export interface EditChatMessageRequest {
+  content: string;
+  attachmentIds?: string[];
+  planMode?: boolean;
+}
+
+export interface AddChatAttachmentRequest {
+  kind: 'vault' | 'upload';
+  vaultFileId?: string;
+  name?: string;
+  mimeType?: string;
+  dataBase64?: string;
+}
+
+export interface CreateChatCheckpointRequest {
+  label?: string;
+}
+
+export type ChatStreamEvent =
+  | { type: 'thread'; thread: ChatThreadSummary }
+  | { type: 'message'; message: ChatMessage }
+  | { type: 'message-updated'; message: ChatMessage }
+  | { type: 'delta'; messageId: string; delta: string }
+  | { type: 'reasoning'; messageId: string; delta: string }
+  | { type: 'trace'; messageId: string; trace: ChatTraceStep[] }
+  | { type: 'tools'; messageId: string; tools: ChatToolCall[] }
+  | { type: 'sources'; messageId: string; sources: ChatSource[] }
+  | { type: 'checkpoints'; threadId: string; checkpoints: ChatCheckpoint[] }
+  | { type: 'done'; message: ChatMessage }
+  | { type: 'error'; message: string; messageId?: string };
+
+export type WebSearchProvider = 'tavily' | 'firecrawl';
+
+export interface WebSearchSettings {
+  provider: WebSearchProvider;
+  baseUrl: string;
+  apiKeyConfigured: boolean;
+  apiKeyMasked: string | null;
+  configured: boolean;
+  updatedAt: string | null;
+}
+
+export interface UpdateWebSearchSettingsRequest {
+  provider?: WebSearchProvider;
+  baseUrl: string;
+  apiKey?: string | null;
+  clearApiKey?: boolean;
+}
+
+export interface TestWebSearchSettingsRequest {
+  provider?: WebSearchProvider;
+  baseUrl?: string;
+  apiKey?: string | null;
+  clearApiKey?: boolean;
+}
+
+export interface TestWebSearchSettingsResponse {
+  ok: true;
+  provider: WebSearchProvider;
+}
+
 export interface BookmarkType {
   id: string;
   name: string;

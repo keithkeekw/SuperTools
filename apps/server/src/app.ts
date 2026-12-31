@@ -16,7 +16,10 @@ import type {
   UpdateCheckResponse,
   UpdateInstallRequest,
   UpdateLoginBackgroundRequest,
+  TestWebSearchSettingsRequest,
+  TestWebSearchSettingsResponse,
   UpdateShortcutSettingsRequest,
+  UpdateWebSearchSettingsRequest,
   UpdateWorldClockSettingsRequest,
   TestAiChatSettingsRequest,
   TestAiChatSettingsResponse,
@@ -48,6 +51,13 @@ import {
   toAiChatSettings,
 } from './ai/chat-settings.ts';
 import { testChatConnection } from './ai/chat-provider.ts';
+import {
+  getStoredWebSearchSettings,
+  resolveWebSearchTestSettings,
+  saveWebSearchSettings,
+  toWebSearchSettings,
+} from './ai/web-search-settings.ts';
+import { testWebSearchConnection } from './ai/web-search.ts';
 import { retrieveAiModels } from './ai/models.ts';
 import { EmbeddingService } from './ai/service.ts';
 import {
@@ -657,6 +667,44 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       try {
         const saved = saveAiChatSettings(app.db, request.body);
         return toAiChatSettings(app.db, saved);
+      } catch (error) {
+        if (error instanceof AiError) {
+          return reply.code(error.status).send(aiErrorBody(error));
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.get('/api/ai/web-search/settings', async () =>
+    toWebSearchSettings(getStoredWebSearchSettings(app.db)),
+  );
+
+  app.put<{ Body: UpdateWebSearchSettingsRequest }>(
+    '/api/ai/web-search/settings',
+    async (request, reply) => {
+      try {
+        const saved = saveWebSearchSettings(app.db, request.body);
+        return toWebSearchSettings(saved);
+      } catch (error) {
+        if (error instanceof AiError) {
+          return reply.code(error.status).send(aiErrorBody(error));
+        }
+        throw error;
+      }
+    },
+  );
+
+  app.post<{ Body: TestWebSearchSettingsRequest }>(
+    '/api/ai/web-search/test',
+    async (request, reply) => {
+      try {
+        const settings = resolveWebSearchTestSettings(app.db, request.body);
+        const result = await testWebSearchConnection(settings);
+        return {
+          ok: true,
+          provider: result.provider,
+        } satisfies TestWebSearchSettingsResponse;
       } catch (error) {
         if (error instanceof AiError) {
           return reply.code(error.status).send(aiErrorBody(error));

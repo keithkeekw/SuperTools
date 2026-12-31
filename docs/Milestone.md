@@ -1836,7 +1836,58 @@ nested folders, and free-form tags.
   versioning.
 - Very large files above 50 MB and cloud/sync storage.
 
-## 18. Later milestones (placeholder)
+## 18. Milestone 14 — Chat tool (id: chat)
+
+Sixth registered tool: a general-purpose AI chat interface using the provider
+configured in Settings → AI → Chat Provider (DeepSeek or OpenAI-compatible).
+
+### Goals
+
+- Multiple persisted SQLite threads with New Chat, rename, delete, pin, and
+  automatic titles from the first user message.
+- Streaming SSE responses with Stop generation and Edit & resend (auto-saves a
+  `Before edit` checkpoint, truncates later messages, then resends).
+- Built-in default system prompt; provider/model shown read-only; setup links
+  when unconfigured.
+- **Plan mode** composer toggle: model returns a structured plan; user can edit
+  and approve; approval streams the final answer with the plan saved in the
+  thread.
+- **Checkpoints**: snapshot any message; Restore in place (with `Before restore`
+  safety checkpoint; messages rebuilt and attachments relinked) or Branch to a
+  new thread including attachment copies.
+- **Context** usage panel (approx tokens, message/attachment counts, provider
+  and model, Web state).
+- **Queue**: follow-up messages typed during streaming are queued and sent in
+  order after completion.
+- **Chain of Thought** trace with provider `reasoning_content` when present,
+  plus plan/tool/source steps; never fabricates hidden reasoning.
+- **Attachments & Sources**: attach existing Vault files or upload local docs
+  (10 MB max; txt/md/csv/json/log/pdf/docx extraction, no OCR); file text is
+  included in the prompt within budget and cited as Source cards; uploads
+  downloadable from chat.
+- **Tools** UI cards for tool calls/results. Actual execution limited to
+  `web_search` and `web_fetch` when the per-thread **Web** toggle is enabled;
+  other tools are UI scaffolding.
+- **Web Search settings** in Settings → AI: Tavily or Firecrawl provider,
+  Base URL, masked API key, Save, Test Connection, Clear key; `web_fetch` has SSRF protections,
+  redirect validation, timeouts, size/text caps, and treats fetched content as
+  untrusted evidence.
+
+### Data / API
+
+- Migrations `0027_chat.sql`, `0028_web_search_settings.sql`,
+  `0029_web_search_firecrawl_provider.sql`, and
+  `0030_chat_checkpoint_snapshots.sql`.
+- Chat routes under `/api/tools/chat` (threads, messages SSE, edit, approve,
+  attachments, checkpoints restore/branch) and
+  `GET/PUT /api/ai/web-search/settings`, `POST /api/ai/web-search/test`.
+
+### Out of scope for Milestone 14
+
+- Local SuperTools tool execution (Vault/Notes/Tasks/Bookmarks/EMS as callable
+  tools), external MCP tools, regenerate/retry buttons, and prompt editors.
+
+## 19. Later milestones (placeholder)
 
 - **Project** tool (see [`RoadMap.md`](RoadMap.md)).
 - **Future:** error handling polish, logging, and incremental shell/settings

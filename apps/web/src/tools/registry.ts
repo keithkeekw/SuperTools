@@ -4,6 +4,7 @@ import {
   BookmarkIcon,
   IdCardIcon,
   ListChecksIcon,
+  MessageSquareIcon,
   NotebookPenIcon,
   VaultIcon,
 } from 'lucide-react';
@@ -73,5 +74,13 @@ export const toolRegistry: readonly ToolDefinition[] = [
     path: '/tools/vault',
     icon: VaultIcon,
     component: lazy(() => import('./vault/VaultTool')),
+  },
+  {
+    id: 'chat',
+    name: 'Chat',
+    description: 'Chat with the configured AI model, with plans, checkpoints, and web tools.',
+    path: '/tools/chat',
+    icon: MessageSquareIcon,
+    component: lazy(() => import('./chat/ChatTool')),
   },
 ];

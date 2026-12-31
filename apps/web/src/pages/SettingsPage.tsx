@@ -12,6 +12,8 @@ import type {
   LoginBackgroundSettings,
   UpdateShortcutSettingsRequest,
   UpdateStatusResponse,
+  WebSearchProvider,
+  WebSearchSettings,
   WorldClockInput,
 } from '@supertools/shared';
 import {
@@ -41,6 +43,7 @@ import {
   DatabaseBackupIcon,
   DownloadIcon,
   ExternalLinkIcon,
+  GlobeIcon,
   GripVerticalIcon,
   ImageIcon,
   KeyboardIcon,
@@ -65,6 +68,7 @@ import {
   getDeepSeekSettings,
   getLoginBackgroundSettings,
   getUpdateStatus,
+  getWebSearchSettings,
   getWorldClockSettings,
   reembedAllNotes,
   resetLoginBackground,
@@ -74,10 +78,12 @@ import {
   testAiChatSettings,
   testAiSettings,
   testDeepSeekSettings,
+  testWebSearchSettings,
   updateAiChatSettings,
   updateAiSettings,
   updateDeepSeekSettings,
   updateLoginBackground,
+  updateWebSearchSettings,
   updateWorldClockSettings,
 } from '@/api';
 import {
@@ -96,6 +102,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
@@ -1978,6 +1985,320 @@ function DeepSeekSettingsCard() {
   );
 }
 
+const WEB_SEARCH_PROVIDER_OPTIONS: {
+  value: WebSearchProvider;
+  label: string;
+  baseUrl: string;
+}[] = [
+  { value: 'tavily', label: 'Tavily', baseUrl: 'https://api.tavily.com' },
+  {
+    value: 'firecrawl',
+    label: 'Firecrawl',
+    baseUrl: 'https://api.firecrawl.dev',
+  },
+];
+
+function WebSearchSettingsCard() {
+  const [settings, setSettings] = useState<WebSearchSettings | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [provider, setProvider] = useState<WebSearchProvider>('tavily');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [clearApiKey, setClearApiKey] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+
+  const providerLabel =
+    WEB_SEARCH_PROVIDER_OPTIONS.find((option) => option.value === provider)
+      ?.label ?? 'Tavily';
+  const providerItems = WEB_SEARCH_PROVIDER_OPTIONS.map((option) => ({
+    value: option.value,
+    label: option.label,
+  }));
+
+  function applySettings(next: WebSearchSettings) {
+    setSettings(next);
+    setProvider(next.provider);
+    setBaseUrl(next.baseUrl);
+    setApiKey('');
+    setClearApiKey(false);
+  }
+
+  async function loadSettings() {
+    setLoadError(null);
+    try {
+      applySettings(await getWebSearchSettings());
+    } catch (loadFailure) {
+      setLoadError(errorMessage(loadFailure));
+    }
+  }
+
+  useEffect(() => {
+    void loadSettings();
+  }, []);
+
+  function currentInput() {
+    return {
+      provider,
+      baseUrl: baseUrl.trim(),
+      ...(clearApiKey
+        ? { clearApiKey: true }
+        : apiKey.trim().length > 0
+          ? { apiKey: apiKey.trim() }
+          : {}),
+    };
+  }
+
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    setFormError(null);
+    setSuccess(null);
+    setSaving(true);
+    try {
+      const saved = await updateWebSearchSettings(currentInput());
+      applySettings(saved);
+      setSuccess('Web Search settings saved.');
+    } catch (saveError) {
+      setFormError(errorMessage(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleTest() {
+    if (testing) return;
+    setFormError(null);
+    setSuccess(null);
+    setTesting(true);
+    try {
+      const result = await testWebSearchSettings(currentInput());
+      setSuccess(
+        `Connection successful. ${
+          result.provider === 'firecrawl' ? 'Firecrawl' : 'Tavily'
+        } search is ready.`,
+      );
+    } catch (testError) {
+      setFormError(errorMessage(testError));
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="gap-1">
+        <div className="flex items-center gap-2">
+          <GlobeIcon
+            aria-hidden="true"
+            className="size-4 text-muted-foreground"
+          />
+          <CardTitle>Web Search</CardTitle>
+        </div>
+        <CardDescription>
+          Configure Tavily or Firecrawl web search for Chat web tools. The
+          API key is stored locally in SQLite and is never shown again after
+          saving.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {settings === null && loadError === null ? (
+          <div role="status" className="flex flex-col gap-4">
+            <span className="sr-only">Loading Web Search Settings…</span>
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : settings === null ? (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>Unable to Load Web Search Settings</AlertTitle>
+            <AlertDescription>
+              {loadError ?? 'Unable to load Web Search settings.'}
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void loadSettings()}
+              >
+                Retry
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : (
+          <form onSubmit={handleSave} noValidate>
+            <FieldGroup className="gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">Provider: {providerLabel}</Badge>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  {settings.configured && provider === settings.provider
+                    ? 'Configured'
+                    : 'Not configured'}
+                </span>
+                {settings.apiKeyConfigured &&
+                  settings.apiKeyMasked &&
+                  provider === settings.provider && (
+                    <span className="text-xs text-muted-foreground">
+                      Saved key: {settings.apiKeyMasked}
+                    </span>
+                  )}
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="web-search-provider">Provider</FieldLabel>
+                <Select
+                  items={providerItems}
+                  value={provider}
+                  onValueChange={(value) => {
+                    if (typeof value !== 'string') return;
+                    const option = WEB_SEARCH_PROVIDER_OPTIONS.find(
+                      (item) => item.value === value,
+                    );
+                    if (!option) return;
+                    setProvider(option.value);
+                    setBaseUrl(option.baseUrl);
+                    setApiKey('');
+                    setClearApiKey(false);
+                    setFormError(null);
+                    setSuccess(null);
+                  }}
+                >
+                  <SelectTrigger
+                    id="web-search-provider"
+                    aria-label="Web search provider"
+                    title="Choose the web search provider"
+                    className="h-10 w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providerItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription>
+                  Provider used by Chat&apos;s web_search tool. Switching
+                  providers requires entering that provider&apos;s API key.
+                </FieldDescription>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="web-search-base-url">Base URL</FieldLabel>
+                <Input
+                  id="web-search-base-url"
+                  type="url"
+                  className="h-10"
+                  placeholder={
+                    provider === 'firecrawl'
+                      ? 'https://api.firecrawl.dev'
+                      : 'https://api.tavily.com'
+                  }
+                  value={baseUrl}
+                  onChange={(event) => {
+                    setBaseUrl(event.target.value);
+                    setFormError(null);
+                    setSuccess(null);
+                  }}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <FieldDescription>
+                  {provider === 'firecrawl'
+                    ? 'Firecrawl API root. The default is https://api.firecrawl.dev.'
+                    : 'Tavily API root. The default is https://api.tavily.com.'}
+                </FieldDescription>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="web-search-api-key">API Key</FieldLabel>
+                <Input
+                  id="web-search-api-key"
+                  type="password"
+                  className="h-10"
+                  placeholder={
+                    settings.apiKeyConfigured &&
+                    provider === settings.provider
+                      ? 'Leave blank to keep the saved key'
+                      : `Enter your ${providerLabel} API key`
+                  }
+                  value={apiKey}
+                  onChange={(event) => {
+                    setApiKey(event.target.value);
+                    setFormError(null);
+                    setSuccess(null);
+                  }}
+                  autoComplete="off"
+                  disabled={clearApiKey}
+                />
+                <FieldDescription>
+                  Stored locally. Responses only ever show a masked key.
+                </FieldDescription>
+              </Field>
+
+              {settings.apiKeyConfigured && provider === settings.provider && (
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={clearApiKey}
+                    onChange={(event) => {
+                      setClearApiKey(event.target.checked);
+                      setFormError(null);
+                      setSuccess(null);
+                    }}
+                    className="size-4 accent-primary"
+                  />
+                  Clear saved API key
+                </label>
+              )}
+
+              {formError && (
+                <Alert variant="destructive">
+                  <CircleAlertIcon />
+                  <AlertTitle>Web Search Request Failed</AlertTitle>
+                  <AlertDescription>{formError}</AlertDescription>
+                </Alert>
+              )}
+
+              {success && (
+                <Alert>
+                  <CircleCheckIcon />
+                  <AlertTitle>Web Search Settings</AlertTitle>
+                  <AlertDescription>{success}</AlertDescription>
+                </Alert>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="submit"
+                  disabled={saving}
+                  title="Save Web Search settings"
+                >
+                  <SaveIcon data-icon="inline-start" />
+                  {saving ? 'Saving…' : 'Save'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={testing || saving}
+                  title={`Test the ${providerLabel} web search connection`}
+                  onClick={() => void handleTest()}
+                >
+                  {testing ? 'Testing…' : 'Test Connection'}
+                </Button>
+              </div>
+            </FieldGroup>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 const MAX_BACKUP_FILE_BYTES = 200 * 1024 * 1024;
 
 function formatBackupSize(bytes: number): string {
@@ -3672,6 +3993,7 @@ export default function SettingsPage() {
           <ChatProviderCard />
           <AiSettingsCard />
           <DeepSeekSettingsCard />
+          <WebSearchSettingsCard />
         </TabsContent>
         <TabsContent value="shortcuts">
           <ShortcutsCard />

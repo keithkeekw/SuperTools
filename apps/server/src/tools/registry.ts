@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ToolSummary } from '@supertools/shared';
 import { bookmarksTool } from './bookmarks/index.ts';
+import { chatTool } from './chat/index.ts';
 import { emsTool } from './ems/index.ts';
 import { notesTool } from './notes/index.ts';
 import { todosTool } from './todos/index.ts';
@@ -23,6 +24,7 @@ export const tools: readonly ToolModule[] = [
   emsTool,
   bookmarksTool,
   vaultTool,
+  chatTool,
 ];
 
 export function listTools(): ToolSummary[] {

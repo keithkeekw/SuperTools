@@ -694,13 +694,20 @@ function WorldClocks() {
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [connection, setConnection] = useState<ConnectionState>({ status: 'loading' });
-  const { status: appsStatus, enabledCount } = useAppSettings();
+  const { status: appsStatus, enabledCount, isToolEnabled } = useAppSettings();
+  const showTasksCard =
+    appsStatus !== 'loading' && isToolEnabled('todos');
+  const showBookmarksCard =
+    appsStatus !== 'loading' && isToolEnabled('bookmarks');
+  const showVaultCard =
+    appsStatus !== 'loading' && isToolEnabled('vault');
 
   useRegisterScreenCommands(
     'dashboard',
-    useMemo<ScreenCommand[]>(
-      () => [
-        {
+    useMemo<ScreenCommand[]>(() => {
+      const commands: ScreenCommand[] = [];
+      if (showTasksCard) {
+        commands.push({
           id: 'dashboard-open-tasks',
           group: 'Dashboard',
           label: 'Open Tasks',
@@ -708,8 +715,10 @@ export default function DashboardPage() {
           icon: ListTodoIcon,
           keywords: ['todos', 'today', 'overdue'],
           run: () => navigate('/tools/todos'),
-        },
-        {
+        });
+      }
+      if (showBookmarksCard) {
+        commands.push({
           id: 'dashboard-open-bookmarks',
           group: 'Dashboard',
           label: 'Open Bookmarks',
@@ -717,10 +726,21 @@ export default function DashboardPage() {
           icon: BookmarkIcon,
           keywords: ['links', 'favorites'],
           run: () => navigate('/tools/bookmarks'),
-        },
-      ],
-      [navigate],
-    ),
+        });
+      }
+      if (showVaultCard) {
+        commands.push({
+          id: 'dashboard-open-vault',
+          group: 'Dashboard',
+          label: 'Open Vault',
+          description: 'Go to the Vault app',
+          icon: VaultIcon,
+          keywords: ['files', 'favorites', 'vault'],
+          run: () => navigate('/tools/vault'),
+        });
+      }
+      return commands;
+    }, [navigate, showTasksCard, showBookmarksCard, showVaultCard]),
   );
 
   useEffect(() => {
@@ -825,11 +845,18 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
           <WorldClocks />
-          <div className="grid items-stretch gap-4 lg:grid-cols-2">
-            <DashboardTasksCard />
-            <DashboardFavoriteBookmarksCard />
-          </div>
-          <DashboardFavoriteVaultFilesCard />
+          {(showTasksCard || showBookmarksCard) && (
+            <div
+              className={cn(
+                'grid items-stretch gap-4',
+                showTasksCard && showBookmarksCard && 'lg:grid-cols-2',
+              )}
+            >
+              {showTasksCard && <DashboardTasksCard />}
+              {showBookmarksCard && <DashboardFavoriteBookmarksCard />}
+            </div>
+          )}
+          {showVaultCard && <DashboardFavoriteVaultFilesCard />}
         </div>
       )}
     </section>

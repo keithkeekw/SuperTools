@@ -11,10 +11,20 @@ import type {
   BookmarkType,
   BulkImportEmployeeError,
   BulkImportEmployeesResponse,
+  AddChatAttachmentRequest,
+  ApproveChatPlanRequest,
   ChangePasswordRequest,
   ChangePasswordResponse,
+  ChatAttachment,
+  ChatCheckpoint,
+  ChatMessageRequest,
+  ChatStreamEvent,
+  ChatThread,
+  ChatThreadSummary,
   CreateAskThreadRequest,
   CreateBookmarkCategoryRequest,
+  CreateChatCheckpointRequest,
+  CreateChatThreadRequest,
   CreateBookmarkRequest,
   CreateBookmarkTypeRequest,
   CreateEmployeeRequest,
@@ -23,6 +33,7 @@ import type {
   CreateTodoRequest,
   CreateVaultFolderRequest,
   DeepSeekSettings,
+  EditChatMessageRequest,
   EmsDepartment,
   EmsNote,
   EmsNoteType,
@@ -49,7 +60,12 @@ import type {
   TestAiSettingsResponse,
   TestDeepSeekSettingsRequest,
   TestDeepSeekSettingsResponse,
+  TestWebSearchSettingsRequest,
+  TestWebSearchSettingsResponse,
   Todo,
+  UpdateChatThreadRequest,
+  UpdateWebSearchSettingsRequest,
+  WebSearchSettings,
   ToolSummary,
   UpdateAiChatSettingsRequest,
   UpdateAiSettingsRequest,
@@ -421,6 +437,217 @@ export function deleteBookmarkType(id: string): Promise<void> {
   return requestJson<void>(
     `/api/tools/bookmarks/types/${encodeURIComponent(id)}`,
     { method: 'DELETE' },
+  );
+}
+
+export function getWebSearchSettings(): Promise<WebSearchSettings> {
+  return requestJson<WebSearchSettings>('/api/ai/web-search/settings');
+}
+
+export function updateWebSearchSettings(
+  input: UpdateWebSearchSettingsRequest,
+): Promise<WebSearchSettings> {
+  return requestJson<WebSearchSettings>('/api/ai/web-search/settings', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export function testWebSearchSettings(
+  input: TestWebSearchSettingsRequest,
+): Promise<TestWebSearchSettingsResponse> {
+  return requestJson<TestWebSearchSettingsResponse>('/api/ai/web-search/test', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function getChatThreads(): Promise<ChatThreadSummary[]> {
+  return requestJson<ChatThreadSummary[]>('/api/tools/chat/threads');
+}
+
+export function createChatThread(
+  input: CreateChatThreadRequest = {},
+): Promise<ChatThreadSummary> {
+  return requestJson<ChatThreadSummary>('/api/tools/chat/threads', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function getChatThread(id: string): Promise<ChatThread> {
+  return requestJson<ChatThread>(
+    `/api/tools/chat/threads/${encodeURIComponent(id)}`,
+  );
+}
+
+export function updateChatThread(
+  id: string,
+  input: UpdateChatThreadRequest,
+): Promise<ChatThreadSummary> {
+  return requestJson<ChatThreadSummary>(
+    `/api/tools/chat/threads/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteChatThread(id: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/chat/threads/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function uploadChatAttachment(
+  threadId: string,
+  input: AddChatAttachmentRequest,
+): Promise<ChatAttachment> {
+  return requestJson<ChatAttachment>(
+    `/api/tools/chat/threads/${encodeURIComponent(threadId)}/attachments`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteChatAttachment(id: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/chat/attachments/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function createChatCheckpoint(
+  threadId: string,
+  messageId: string,
+  input: CreateChatCheckpointRequest = {},
+): Promise<ChatCheckpoint> {
+  return requestJson<ChatCheckpoint>(
+    `/api/tools/chat/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/checkpoints`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function restoreChatCheckpoint(id: string): Promise<ChatThread> {
+  return requestJson<ChatThread>(
+    `/api/tools/chat/checkpoints/${encodeURIComponent(id)}/restore`,
+    { method: 'POST' },
+  );
+}
+
+export function branchChatCheckpoint(id: string): Promise<ChatThread> {
+  return requestJson<ChatThread>(
+    `/api/tools/chat/checkpoints/${encodeURIComponent(id)}/branch`,
+    { method: 'POST' },
+  );
+}
+
+async function streamChatEvents(
+  path: string,
+  payload: unknown,
+  options: {
+    signal?: AbortSignal;
+    onEvent: (event: ChatStreamEvent) => void;
+  },
+): Promise<void> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {
+      Accept: 'text/event-stream',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+    signal: options.signal,
+  });
+  if (!response.ok) {
+    throw await apiErrorFromResponse(response);
+  }
+  if (!response.body) {
+    throw new ApiError(502, 'The Chat response stream was empty.');
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const processBlock = (block: string) => {
+    for (const rawLine of block.split('\n')) {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data.length === 0) continue;
+      try {
+        options.onEvent(JSON.parse(data) as ChatStreamEvent);
+      } catch {
+        // Ignore malformed stream events.
+      }
+    }
+  };
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      let separator = buffer.indexOf('\n\n');
+      while (separator !== -1) {
+        processBlock(buffer.slice(0, separator));
+        buffer = buffer.slice(separator + 2);
+        separator = buffer.indexOf('\n\n');
+      }
+    }
+    buffer += decoder.decode().replace(/\r\n/g, '\n');
+    if (buffer.trim().length > 0) {
+      processBlock(buffer);
+    }
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // Ignore cancellation errors.
+    }
+  }
+}
+
+export function streamChatMessage(
+  threadId: string,
+  input: ChatMessageRequest,
+  options: { signal?: AbortSignal; onEvent: (event: ChatStreamEvent) => void },
+): Promise<void> {
+  return streamChatEvents(
+    `/api/tools/chat/threads/${encodeURIComponent(threadId)}/messages`,
+    input,
+    options,
+  );
+}
+
+export function streamEditChatMessage(
+  threadId: string,
+  messageId: string,
+  input: EditChatMessageRequest,
+  options: { signal?: AbortSignal; onEvent: (event: ChatStreamEvent) => void },
+): Promise<void> {
+  return streamChatEvents(
+    `/api/tools/chat/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/edit`,
+    input,
+    options,
+  );
+}
+
+export function streamApproveChatPlan(
+  threadId: string,
+  messageId: string,
+  input: ApproveChatPlanRequest,
+  options: { signal?: AbortSignal; onEvent: (event: ChatStreamEvent) => void },
+): Promise<void> {
+  return streamChatEvents(
+    `/api/tools/chat/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/approve`,
+    input,
+    options,
   );
 }
 

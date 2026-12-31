@@ -339,6 +339,8 @@ docs/
   delete confirmation, and bulk move/tag/delete. Manual backup/restore includes
   Vault file binaries.
 
+- **Chat** (`/tools/chat`) — chat with the AI model configured in **Settings → AI → Chat Provider**. Supports multiple persisted threads (new chat, rename, pin, delete), streaming responses with stop generation, edit & resend (auto-checkpoint before truncating), editable AI plans with approval, conversation checkpoints (restore in place with safety checkpoint, or branch to a new thread), context usage panel, queued follow-up messages while a response is streaming, and a collapsible Chain of Thought trace (provider `reasoning_content` plus plan/tool/source steps). Attach existing **Vault** files or upload local documents as context (txt/md/csv/json/log/pdf/docx text extraction, no OCR) with Source cards. Toggle **Web** per thread to let the model use real `web_search` and `web_fetch` tools via Tavily or Firecrawl (selected in **Settings → AI → Web Search** with a locally stored masked API key); other tool cards are UI-only scaffolding. Chat threads/messages/checkpoints/attachments live in SQLite and are included in backups.
+
 All tools appear in the sidebar Apps group and in **Settings → Apps**, where
 each can be enabled or disabled (disabling hides it and blocks its direct URL).
 **Settings → Backup** downloads a complete consistent SQLite backup
@@ -349,9 +351,12 @@ after a successful restore.
 
 **Settings → AI** configures the embeddings provider used by EMS note search,
 a **Chat Provider** selector (DeepSeek or OpenAI-compatible chat settings used
-by Ask), and a separate **DeepSeek** settings card (Base URL, masked API key,
-Model, Save, and Test Connection). Each model field can retrieve available
-models from the provider after an API key is entered.
+by Ask and Chat), a separate **DeepSeek** settings card (Base URL, masked API
+key, Model, Save, and Test Connection), and a **Web Search** card supporting **Tavily** or **Firecrawl**
+(provider, provider-specific Base URL, masked API key, Save, Test Connection,
+Clear saved key).
+Each model field can retrieve available models from the provider after an API
+key is entered.
 
 ## Adding a tool
 

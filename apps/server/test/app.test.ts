@@ -16,6 +16,7 @@ import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp, APP_VERSION } from '../src/app.ts';
 import { openDatabase } from '../src/db/open.ts';
+import { webFetchUrl, webSearch } from '../src/ai/web-search.ts';
 import { tools, type ToolModule } from '../src/tools/registry.ts';
 import { extractReleaseZip } from '../src/update/archive.ts';
 import {
@@ -86,6 +87,11 @@ describe('buildApp', () => {
         id: 'vault',
         name: 'Vault',
         description: 'Store and organize files locally with folders and tags.',
+      },
+      {
+        id: 'chat',
+        name: 'Chat',
+        description: 'Chat with the configured AI model, with plans, checkpoints, and web tools.',
       },
     ]);
 
@@ -181,6 +187,10 @@ describe('database migrations', () => {
       '0024_vault.sql',
       '0025_vault_file_notes.sql',
       '0026_vault_file_favorite.sql',
+      '0027_chat.sql',
+      '0028_web_search_settings.sql',
+      '0029_web_search_firecrawl_provider.sql',
+      '0030_chat_checkpoint_snapshots.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -220,6 +230,10 @@ describe('database migrations', () => {
       '0024_vault.sql',
       '0025_vault_file_notes.sql',
       '0026_vault_file_favorite.sql',
+      '0027_chat.sql',
+      '0028_web_search_settings.sql',
+      '0029_web_search_firecrawl_provider.sql',
+      '0030_chat_checkpoint_snapshots.sql',
     ]);
     second.close();
   });
@@ -1038,6 +1052,429 @@ describe('vault tool', () => {
   });
 });
 
+function parseSseEvents(payload: string): Record<string, unknown>[] {
+  const events: Record<string, unknown>[] = [];
+  for (const block of payload.split('\n\n')) {
+    for (const rawLine of block.split('\n')) {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (!data) continue;
+      try {
+        events.push(JSON.parse(data) as Record<string, unknown>);
+      } catch {
+        // Ignore malformed test stream lines.
+      }
+    }
+  }
+  return events;
+}
+
+describe('chat tool and web search settings', () => {
+  it('streams chat messages, plans, attachments, checkpoints, edits, and branches', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    const app = await buildApp({ dbPath, logger: false });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (
+      input: Parameters<typeof fetch>[0],
+      init?: Parameters<typeof fetch>[1],
+    ) => {
+      const url =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (!url.endsWith('/chat/completions')) {
+        throw new Error(`Unexpected fetch: ${url}`);
+      }
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        stream?: boolean;
+        messages?: { role: string; content?: string }[];
+      };
+      const messages = body.messages ?? [];
+      const systemText = String(messages[0]?.content ?? '');
+      const lastUser = [...messages]
+        .reverse()
+        .find((message) => message.role === 'user');
+      const lastUserText = String(lastUser?.content ?? '');
+      const isPlan = systemText.includes('Plan mode is enabled');
+      const content = isPlan
+        ? '1. Research the topic\n2. Provide the answer'
+        : lastUserText.includes('Edited question')
+          ? 'Edited answer'
+          : 'Final answer';
+      if (!body.stream) {
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: 'OK' } }],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      const streamPayload =
+        `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: 'Considering the request. ' } }] })}\n\n` +
+        `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n` +
+        'data: [DONE]\n\n';
+      return new Response(streamPayload, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    }) as typeof fetch;
+
+    try {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/tools/chat/threads',
+        payload: {},
+      });
+      expect(created.statusCode).toBe(201);
+      const threadId = created.json().id as string;
+      expect(created.json()).toMatchObject({
+        title: 'New Chat',
+        pinned: false,
+        webEnabled: false,
+      });
+
+      const settings = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/chat/settings',
+        payload: {
+          provider: 'openai_compatible',
+          openaiBaseUrl: 'https://mock.test/v1',
+          openaiChatModel: 'mock-model',
+        },
+      });
+      expect(settings.statusCode).toBe(200);
+
+      const attachment = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/attachments`,
+        payload: {
+          kind: 'upload',
+          name: 'notes.txt',
+          mimeType: 'text/plain',
+          dataBase64: Buffer.from('Attachment text content').toString('base64'),
+        },
+      });
+      expect(attachment.statusCode).toBe(201);
+      expect(attachment.json()).toMatchObject({
+        name: 'notes.txt',
+        kind: 'upload',
+        extractStatus: 'extracted',
+      });
+      const attachmentId = attachment.json().id as string;
+
+      const sent = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/messages`,
+        payload: {
+          content: 'Hello chat',
+          attachmentIds: [attachmentId],
+        },
+      });
+      expect(sent.statusCode).toBe(200);
+      expect(sent.headers['content-type']).toContain('text/event-stream');
+      const sentEvents = parseSseEvents(sent.body);
+      const userEvent = sentEvents.find(
+        (event) => event.type === 'message' && (event.message as { role?: string })?.role === 'user',
+      );
+      expect(userEvent).toBeTruthy();
+      const userMessage = userEvent?.message as {
+        id: string;
+        attachments: { id: string; name: string }[];
+      };
+      expect(userMessage.attachments).toMatchObject([
+        { id: attachmentId, name: 'notes.txt' },
+      ]);
+      const doneEvent = sentEvents.find((event) => event.type === 'done');
+      expect(doneEvent?.message).toMatchObject({
+        role: 'assistant',
+        content: 'Final answer',
+        reasoning: 'Considering the request. ',
+        status: 'complete',
+      });
+      const assistantMessage = doneEvent?.message as {
+        sources: { type: string; title: string }[];
+      };
+      expect(assistantMessage.sources).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ type: 'file', title: 'notes.txt' }),
+        ]),
+      );
+
+      const afterSend = await app.inject({
+        method: 'GET',
+        url: `/api/tools/chat/threads/${threadId}`,
+      });
+      expect(afterSend.statusCode).toBe(200);
+      expect(afterSend.json()).toMatchObject({
+        title: 'Hello chat',
+        messageCount: 2,
+      });
+      expect(afterSend.json().messages).toHaveLength(2);
+
+      const planSent = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/messages`,
+        payload: { content: 'Make a plan', planMode: true },
+      });
+      expect(planSent.statusCode).toBe(200);
+      const planEvents = parseSseEvents(planSent.body);
+      const planDone = planEvents.find((event) => event.type === 'done');
+      expect(planDone?.message).toMatchObject({
+        role: 'assistant',
+        kind: 'plan',
+        planStatus: 'pending',
+        status: 'complete',
+      });
+      const planMessage = planDone?.message as {
+        id: string;
+        content: string;
+        planStatus: string;
+      };
+      expect(planMessage.content).toContain('Research the topic');
+
+      const approved = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/messages/${planMessage.id}/approve`,
+        payload: { plan: '1. Edited plan' },
+      });
+      expect(approved.statusCode).toBe(200);
+      const approvedEvents = parseSseEvents(approved.body);
+      expect(
+        approvedEvents.find((event) => event.type === 'message-updated')?.message,
+      ).toMatchObject({
+        id: planMessage.id,
+        content: '1. Edited plan',
+        planStatus: 'approved',
+      });
+      expect(approvedEvents.find((event) => event.type === 'done')?.message).toMatchObject({
+        role: 'assistant',
+        kind: 'message',
+        content: 'Final answer',
+      });
+
+      const checkpoint = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/messages/${userMessage.id}/checkpoints`,
+        payload: {},
+      });
+      expect(checkpoint.statusCode).toBe(201);
+      const checkpointId = checkpoint.json().id as string;
+      expect(checkpoint.json()).toMatchObject({
+        threadId,
+        messageId: userMessage.id,
+      });
+
+      const edited = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/threads/${threadId}/messages/${userMessage.id}/edit`,
+        payload: { content: 'Edited question' },
+      });
+      expect(edited.statusCode).toBe(200);
+      const editEvents = parseSseEvents(edited.body);
+      expect(editEvents.find((event) => event.type === 'checkpoints')).toBeTruthy();
+      expect(editEvents.find((event) => event.type === 'done')?.message).toMatchObject({
+        content: 'Edited answer',
+      });
+      const afterEdit = await app.inject({
+        method: 'GET',
+        url: `/api/tools/chat/threads/${threadId}`,
+      });
+      expect(afterEdit.json().messages).toHaveLength(2);
+      expect(afterEdit.json().messages[0]).toMatchObject({
+        id: userMessage.id,
+        content: 'Edited question',
+      });
+
+      const restored = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/checkpoints/${checkpointId}/restore`,
+      });
+      expect(restored.statusCode).toBe(200);
+      expect(restored.json().messages).toHaveLength(1);
+      expect(restored.json().messages[0]).toMatchObject({
+        id: userMessage.id,
+        content: 'Hello chat',
+      });
+      expect(restored.json().checkpoints.length).toBeGreaterThanOrEqual(2);
+
+      const branched = await app.inject({
+        method: 'POST',
+        url: `/api/tools/chat/checkpoints/${checkpointId}/branch`,
+      });
+      expect(branched.statusCode).toBe(200);
+      expect(branched.json().title).toContain('(branch)');
+      expect(branched.json().messages).toHaveLength(1);
+      const branchId = branched.json().id as string;
+      expect(branchId).not.toBe(threadId);
+
+      const threads = await app.inject({
+        method: 'GET',
+        url: '/api/tools/chat/threads',
+      });
+      expect(threads.json()).toHaveLength(2);
+
+      const deleted = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/chat/threads/${threadId}`,
+      });
+      expect(deleted.statusCode).toBe(204);
+    } finally {
+      globalThis.fetch = originalFetch;
+      await app.close();
+    }
+  });
+
+  it('validates web search settings and blocks private web fetch URLs', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    try {
+      const initial = await app.inject({
+        method: 'GET',
+        url: '/api/ai/web-search/settings',
+      });
+      expect(initial.statusCode).toBe(200);
+      expect(initial.json()).toMatchObject({
+        provider: 'tavily',
+        configured: false,
+        apiKeyConfigured: false,
+      });
+      const saved = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/web-search/settings',
+        payload: {
+          baseUrl: 'https://api.tavily.com',
+          apiKey: 'tvly-secret-key-1234',
+        },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json()).toMatchObject({
+        provider: 'tavily',
+        configured: true,
+        apiKeyConfigured: true,
+        apiKeyMasked: '••••1234',
+      });
+      expect(JSON.stringify(saved.json())).not.toContain('tvly-secret-key-1234');
+
+      const switched = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/web-search/settings',
+        payload: { provider: 'firecrawl' },
+      });
+      expect(switched.statusCode).toBe(200);
+      expect(switched.json()).toMatchObject({
+        provider: 'firecrawl',
+        baseUrl: 'https://api.firecrawl.dev',
+        configured: false,
+        apiKeyConfigured: false,
+      });
+
+      const firecrawlSaved = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/web-search/settings',
+        payload: {
+          provider: 'firecrawl',
+          baseUrl: 'https://api.firecrawl.dev',
+          apiKey: 'fc-secret-key-5678',
+        },
+      });
+      expect(firecrawlSaved.statusCode).toBe(200);
+      expect(firecrawlSaved.json()).toMatchObject({
+        provider: 'firecrawl',
+        configured: true,
+        apiKeyConfigured: true,
+        apiKeyMasked: '••••5678',
+      });
+      expect(JSON.stringify(firecrawlSaved.json())).not.toContain('fc-secret-key-5678');
+
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (async (
+        input: Parameters<typeof fetch>[0],
+        init?: Parameters<typeof fetch>[1],
+      ) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        expect(url).toBe('https://api.firecrawl.dev/v2/search');
+        const headers = new Headers(init?.headers);
+        expect(headers.get('authorization')).toBe('Bearer fc-secret-key-5678');
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          query?: string;
+          limit?: number;
+          sources?: string[];
+        };
+        expect(body).toMatchObject({
+          query: 'test query',
+          limit: 5,
+          sources: ['web'],
+        });
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              web: [
+                {
+                  title: 'Firecrawl Result',
+                  url: 'https://example.com/result',
+                  description: 'Result description',
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }) as typeof fetch;
+      try {
+        const results = await webSearch(
+          {
+            provider: 'firecrawl',
+            baseUrl: 'https://api.firecrawl.dev',
+            apiKey: 'fc-secret-key-5678',
+            updatedAt: '',
+          },
+          'test query',
+        );
+        expect(results).toEqual({
+          query: 'test query',
+          results: [
+            {
+              title: 'Firecrawl Result',
+              url: 'https://example.com/result',
+              content: 'Result description',
+              score: null,
+            },
+          ],
+        });
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+
+      const cleared = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/web-search/settings',
+        payload: { provider: 'firecrawl', clearApiKey: true },
+      });
+      expect(cleared.json()).toMatchObject({
+        provider: 'firecrawl',
+        configured: false,
+        apiKeyConfigured: false,
+      });
+      await expect(webFetchUrl('http://127.0.0.1:4310/api/health')).rejects.toThrow(
+        /blocked private/,
+      );
+      await expect(webFetchUrl('http://localhost/admin')).rejects.toThrow(
+        /blocked private/,
+      );
+      await expect(webFetchUrl('file:///etc/passwd')).rejects.toThrow(
+        /http:\/\/ and https:\/\//,
+      );
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 function makeReleaseZip(version: string): Buffer {
   const files: Record<string, string> = {
     'package.json': JSON.stringify({ name: 'supertools', version }),
@@ -1742,6 +2179,7 @@ describe('app visibility settings', () => {
           { id: 'ems', enabled: true },
           { id: 'bookmarks', enabled: true },
           { id: 'vault', enabled: true },
+          { id: 'chat', enabled: true },
           { id: 'demo', enabled: true },
         ],
       });
@@ -1762,6 +2200,7 @@ describe('app visibility settings', () => {
           { id: 'ems', enabled: true },
           { id: 'bookmarks', enabled: true },
           { id: 'vault', enabled: true },
+          { id: 'chat', enabled: true },
           { id: 'demo', enabled: false },
         ],
       });
@@ -1791,6 +2230,7 @@ describe('app visibility settings', () => {
           { id: 'ems', enabled: true },
           { id: 'bookmarks', enabled: true },
           { id: 'vault', enabled: true },
+          { id: 'chat', enabled: true },
           { id: 'demo', enabled: false },
         ],
       });
@@ -1806,7 +2246,7 @@ describe('app visibility settings', () => {
         method: 'PUT',
         url: '/api/settings/apps/order',
         payload: {
-          ids: ['demo', 'ems', 'todos', 'notes', 'bookmarks', 'vault'],
+          ids: ['demo', 'ems', 'todos', 'notes', 'bookmarks', 'vault', 'chat'],
         },
       });
       expect(reordered.statusCode).toBe(200);
@@ -1817,6 +2257,7 @@ describe('app visibility settings', () => {
         'notes',
         'bookmarks',
         'vault',
+        'chat',
       ]);
 
       const afterReorder = await app.inject({ method: 'GET', url: '/api/settings/apps' });
@@ -1827,6 +2268,7 @@ describe('app visibility settings', () => {
         'notes',
         'bookmarks',
         'vault',
+        'chat',
       ]);
 
       const invalidOrder = await app.inject({
@@ -1861,6 +2303,7 @@ describe('app visibility settings', () => {
         'notes',
         'bookmarks',
         'vault',
+        'chat',
       ]);
 
       await app.close();
