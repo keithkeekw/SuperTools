@@ -102,6 +102,70 @@ export interface UpdateLoginBackgroundRequest {
   dataBase64: string;
 }
 
+export interface VaultFolder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VaultTag {
+  id: string;
+  name: string;
+  fileCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VaultFile {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  extension: string;
+  size: number;
+  createdAt: string;
+  lastModifiedAt: string;
+  updatedAt: string;
+  folderId: string | null;
+  folderName: string | null;
+  tags: string[];
+  notes: string | null;
+  favorite: boolean;
+}
+
+export interface CreateVaultFolderRequest {
+  name: string;
+  parentId?: string | null;
+}
+
+export interface UpdateVaultFolderRequest {
+  name?: string;
+  parentId?: string | null;
+}
+
+export interface UploadVaultFileRequest {
+  name: string;
+  mimeType?: string;
+  lastModified: string;
+  folderId?: string | null;
+  tags?: string[];
+  notes?: string | null;
+  dataBase64: string;
+}
+
+export interface UpdateVaultFileRequest {
+  name?: string;
+  folderId?: string | null;
+  tags?: string[];
+  notes?: string | null;
+  favorite?: boolean;
+}
+
+export interface RenameVaultTagRequest {
+  name: string;
+}
+
 export interface BookmarkType {
   id: string;
   name: string;

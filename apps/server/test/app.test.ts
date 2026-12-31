@@ -82,6 +82,11 @@ describe('buildApp', () => {
         name: 'Bookmarks',
         description: 'Consolidate links to tools, Confluence articles, and websites.',
       },
+      {
+        id: 'vault',
+        name: 'Vault',
+        description: 'Store and organize files locally with folders and tags.',
+      },
     ]);
 
     await app.close();
@@ -173,6 +178,9 @@ describe('database migrations', () => {
       '0021_ems_pip_status.sql',
       '0022_world_clocks.sql',
       '0023_login_background.sql',
+      '0024_vault.sql',
+      '0025_vault_file_notes.sql',
+      '0026_vault_file_favorite.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -209,6 +217,9 @@ describe('database migrations', () => {
       '0021_ems_pip_status.sql',
       '0022_world_clocks.sql',
       '0023_login_background.sql',
+      '0024_vault.sql',
+      '0025_vault_file_notes.sql',
+      '0026_vault_file_favorite.sql',
     ]);
     second.close();
   });
@@ -657,6 +668,370 @@ describe('login background image', () => {
         url: '/api/login/background',
       });
       expect(afterReset.statusCode).toBe(404);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('vault tool', () => {
+  it('stores files with metadata, folders, tags, previews, and persistence', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    let app = await buildApp({ dbPath, logger: false });
+
+    try {
+      const work = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/folders',
+        payload: { name: 'Work' },
+      });
+      expect(work.statusCode).toBe(201);
+      expect(work.json()).toMatchObject({ name: 'Work', parentId: null });
+      const workId = work.json().id as string;
+
+      const reports = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/folders',
+        payload: { name: 'Reports', parentId: workId },
+      });
+      expect(reports.statusCode).toBe(201);
+      const reportsId = reports.json().id as string;
+
+      const duplicate = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/folders',
+        payload: { name: 'reports', parentId: workId },
+      });
+      expect(duplicate.statusCode).toBe(409);
+
+      const cycle = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/vault/folders/${workId}`,
+        payload: { parentId: reportsId },
+      });
+      expect(cycle.statusCode).toBe(400);
+
+      const pdfBytes = Buffer.from('%PDF-1.4 sample content');
+      const uploaded = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/files',
+        payload: {
+          name: 'Report.PDF',
+          mimeType: 'application/pdf',
+          lastModified: '2026-01-02T03:04:05.000Z',
+          folderId: reportsId,
+          tags: ['Finance', 'Important'],
+          notes: 'Initial notes about the report',
+          dataBase64: pdfBytes.toString('base64'),
+        },
+      });
+      expect(uploaded.statusCode).toBe(201);
+      const pdf = uploaded.json();
+      expect(pdf).toMatchObject({
+        originalName: 'Report.PDF',
+        mimeType: 'application/pdf',
+        extension: 'pdf',
+        size: pdfBytes.length,
+        folderId: reportsId,
+        folderName: 'Reports',
+        tags: ['Finance', 'Important'],
+        notes: 'Initial notes about the report',
+        favorite: false,
+        lastModifiedAt: '2026-01-02T03:04:05.000Z',
+      });
+      expect(typeof pdf.createdAt).toBe('string');
+      expect(readdirSync(join(dir, 'vault'))).toHaveLength(1);
+
+      const pngBytes = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      );
+      const pngUpload = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/files',
+        payload: {
+          name: 'note.png',
+          mimeType: '',
+          lastModified: '2026-01-03T00:00:00.000Z',
+          tags: ['Finance'],
+          dataBase64: pngBytes.toString('base64'),
+        },
+      });
+      expect(pngUpload.statusCode).toBe(201);
+      expect(pngUpload.json()).toMatchObject({
+        originalName: 'note.png',
+        mimeType: 'image/png',
+        extension: 'png',
+        folderId: null,
+        folderName: null,
+        tags: ['Finance'],
+      });
+      const pngId = pngUpload.json().id as string;
+
+      const list = await app.inject({
+        method: 'GET',
+        url: '/api/tools/vault/files',
+      });
+      expect(list.statusCode).toBe(200);
+      expect(list.json()).toHaveLength(2);
+
+      const tagsResponse = await app.inject({
+        method: 'GET',
+        url: '/api/tools/vault/tags',
+      });
+      expect(tagsResponse.statusCode).toBe(200);
+      expect(
+        tagsResponse
+          .json()
+          .map((tag: { name: string; fileCount: number }) => ({
+            name: tag.name,
+            fileCount: tag.fileCount,
+          })),
+      ).toEqual([
+        { name: 'Finance', fileCount: 2 },
+        { name: 'Important', fileCount: 1 },
+      ]);
+      const financeTagId = tagsResponse
+        .json()
+        .find((tag: { name: string }) => tag.name === 'Finance').id as string;
+
+      const download = await app.inject({
+        method: 'GET',
+        url: `/api/tools/vault/files/${pdf.id}/content`,
+      });
+      expect(download.statusCode).toBe(200);
+      expect(download.headers['content-type']).toContain('application/pdf');
+      expect(download.headers['content-disposition']).toContain('attachment');
+      expect(download.rawPayload.equals(pdfBytes)).toBe(true);
+
+      const preview = await app.inject({
+        method: 'GET',
+        url: `/api/tools/vault/files/${pngId}/preview`,
+      });
+      expect(preview.statusCode).toBe(200);
+      expect(preview.headers['content-type']).toContain('image/png');
+      expect(preview.headers['content-disposition']).toContain('inline');
+
+      const invalidUpload = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/files',
+        payload: {
+          name: 'empty.txt',
+          lastModified: '2026-01-03T00:00:00.000Z',
+          dataBase64: '',
+        },
+      });
+      expect(invalidUpload.statusCode).toBe(400);
+
+      const invalidDate = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/files',
+        payload: {
+          name: 'bad-date.txt',
+          lastModified: 'not-a-date',
+          dataBase64: Buffer.from('hello').toString('base64'),
+        },
+      });
+      expect(invalidDate.statusCode).toBe(400);
+
+      const badFolder = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/files',
+        payload: {
+          name: 'bad-folder.txt',
+          lastModified: '2026-01-03T00:00:00.000Z',
+          folderId: 'missing-folder',
+          dataBase64: Buffer.from('hello').toString('base64'),
+        },
+      });
+      expect(badFolder.statusCode).toBe(400);
+
+      const updatedPdf = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/vault/files/${pdf.id}`,
+        payload: {
+          name: 'Renamed.pdf',
+          folderId: workId,
+          tags: ['Finance', 'New'],
+          notes: '  Updated notes\nSecond line  ',
+        },
+      });
+      expect(updatedPdf.statusCode).toBe(200);
+      expect(updatedPdf.json()).toMatchObject({
+        originalName: 'Renamed.pdf',
+        extension: 'pdf',
+        folderId: workId,
+        folderName: 'Work',
+        tags: ['Finance', 'New'],
+        notes: 'Updated notes\nSecond line',
+        favorite: false,
+      });
+
+      const favorited = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/vault/files/${pdf.id}`,
+        payload: { favorite: true },
+      });
+      expect(favorited.statusCode).toBe(200);
+      expect(favorited.json()).toMatchObject({
+        id: pdf.id,
+        favorite: true,
+        originalName: 'Renamed.pdf',
+        notes: 'Updated notes\nSecond line',
+      });
+
+      const invalidFavorite = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/vault/files/${pdf.id}`,
+        payload: { favorite: 'yes' },
+      });
+      expect(invalidFavorite.statusCode).toBe(400);
+
+      const afterRetag = await app.inject({
+        method: 'GET',
+        url: '/api/tools/vault/tags',
+      });
+      expect(
+        afterRetag
+          .json()
+          .map((tag: { name: string }) => tag.name),
+      ).toEqual(['Finance', 'New']);
+
+      const renamedTag = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/vault/tags/${financeTagId}`,
+        payload: { name: 'Money' },
+      });
+      expect(renamedTag.statusCode).toBe(200);
+      expect(renamedTag.json()).toMatchObject({ name: 'Money', fileCount: 2 });
+
+      const filesAfterRename = await app.inject({
+        method: 'GET',
+        url: '/api/tools/vault/files',
+      });
+      expect(
+        filesAfterRename
+          .json()
+          .find((file: { id: string }) => file.id === pdf.id).tags,
+      ).toEqual(['Money', 'New']);
+
+      const deletePng = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/vault/files/${pngId}`,
+      });
+      expect(deletePng.statusCode).toBe(204);
+      expect(readdirSync(join(dir, 'vault'))).toHaveLength(1);
+
+      const deleteFolder = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/vault/folders/${workId}`,
+      });
+      expect(deleteFolder.statusCode).toBe(204);
+      const foldersAfterDelete = await app.inject({
+        method: 'GET',
+        url: '/api/tools/vault/folders',
+      });
+      expect(foldersAfterDelete.json()).toEqual([]);
+      const unfiledPdf = await app.inject({
+        method: 'GET',
+        url: '/api/tools/vault/files',
+      });
+      expect(unfiledPdf.json()[0]).toMatchObject({
+        id: pdf.id,
+        folderId: null,
+        folderName: null,
+        tags: ['Money', 'New'],
+        notes: 'Updated notes\nSecond line',
+        favorite: true,
+      });
+
+      await app.close();
+      app = await buildApp({ dbPath, logger: false });
+      const persisted = await app.inject({
+        method: 'GET',
+        url: '/api/tools/vault/files',
+      });
+      expect(persisted.json()).toHaveLength(1);
+      expect(persisted.json()[0]).toMatchObject({
+        id: pdf.id,
+        originalName: 'Renamed.pdf',
+        tags: ['Money', 'New'],
+        notes: 'Updated notes\nSecond line',
+        favorite: true,
+      });
+      const persistedContent = await app.inject({
+        method: 'GET',
+        url: `/api/tools/vault/files/${pdf.id}/content`,
+      });
+      expect(persistedContent.statusCode).toBe(200);
+      expect(persistedContent.rawPayload.equals(pdfBytes)).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('includes Vault files in backup and restore', async () => {
+    const dir = makeTempDir();
+    const dbPath = join(dir, 'test.db');
+    const app = await buildApp({ dbPath, logger: false });
+
+    try {
+      const firstBytes = Buffer.from('vault backup file content');
+      const first = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/files',
+        payload: {
+          name: 'backup.txt',
+          mimeType: 'text/plain',
+          lastModified: '2026-02-01T00:00:00.000Z',
+          dataBase64: firstBytes.toString('base64'),
+        },
+      });
+      expect(first.statusCode).toBe(201);
+      const firstId = first.json().id as string;
+
+      const backup = await app.inject({
+        method: 'GET',
+        url: '/api/settings/backup',
+      });
+      expect(backup.statusCode).toBe(200);
+
+      const second = await app.inject({
+        method: 'POST',
+        url: '/api/tools/vault/files',
+        payload: {
+          name: 'after-backup.txt',
+          mimeType: 'text/plain',
+          lastModified: '2026-02-02T00:00:00.000Z',
+          dataBase64: Buffer.from('after backup').toString('base64'),
+        },
+      });
+      expect(second.statusCode).toBe(201);
+
+      const restored = await app.inject({
+        method: 'POST',
+        url: '/api/settings/restore',
+        headers: { 'content-type': 'application/octet-stream' },
+        payload: backup.rawPayload,
+      });
+      expect(restored.statusCode).toBe(200);
+
+      const files = await app.inject({
+        method: 'GET',
+        url: '/api/tools/vault/files',
+      });
+      expect(files.statusCode).toBe(200);
+      expect(files.json().map((file: { id: string }) => file.id)).toEqual([
+        firstId,
+      ]);
+      const content = await app.inject({
+        method: 'GET',
+        url: `/api/tools/vault/files/${firstId}/content`,
+      });
+      expect(content.statusCode).toBe(200);
+      expect(content.rawPayload.equals(firstBytes)).toBe(true);
+      expect(readdirSync(join(dir, 'vault'))).toHaveLength(1);
     } finally {
       await app.close();
     }
@@ -1366,6 +1741,7 @@ describe('app visibility settings', () => {
           { id: 'notes', enabled: true },
           { id: 'ems', enabled: true },
           { id: 'bookmarks', enabled: true },
+          { id: 'vault', enabled: true },
           { id: 'demo', enabled: true },
         ],
       });
@@ -1385,6 +1761,7 @@ describe('app visibility settings', () => {
           { id: 'notes', enabled: true },
           { id: 'ems', enabled: true },
           { id: 'bookmarks', enabled: true },
+          { id: 'vault', enabled: true },
           { id: 'demo', enabled: false },
         ],
       });
@@ -1413,6 +1790,7 @@ describe('app visibility settings', () => {
           { id: 'notes', enabled: true },
           { id: 'ems', enabled: true },
           { id: 'bookmarks', enabled: true },
+          { id: 'vault', enabled: true },
           { id: 'demo', enabled: false },
         ],
       });
@@ -1427,7 +1805,9 @@ describe('app visibility settings', () => {
       const reordered = await app.inject({
         method: 'PUT',
         url: '/api/settings/apps/order',
-        payload: { ids: ['demo', 'ems', 'todos', 'notes', 'bookmarks'] },
+        payload: {
+          ids: ['demo', 'ems', 'todos', 'notes', 'bookmarks', 'vault'],
+        },
       });
       expect(reordered.statusCode).toBe(200);
       expect(reordered.json().apps.map((item: { id: string }) => item.id)).toEqual([
@@ -1436,6 +1816,7 @@ describe('app visibility settings', () => {
         'todos',
         'notes',
         'bookmarks',
+        'vault',
       ]);
 
       const afterReorder = await app.inject({ method: 'GET', url: '/api/settings/apps' });
@@ -1445,6 +1826,7 @@ describe('app visibility settings', () => {
         'todos',
         'notes',
         'bookmarks',
+        'vault',
       ]);
 
       const invalidOrder = await app.inject({
@@ -1478,6 +1860,7 @@ describe('app visibility settings', () => {
         'todos',
         'notes',
         'bookmarks',
+        'vault',
       ]);
 
       await app.close();

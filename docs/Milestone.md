@@ -1786,8 +1786,59 @@ without touching user data.
   channels, private repository tokens, delta updates, signed installers/`.app`/
   `.exe` packaging, and Windows runtime smoke testing (still pending).
 
-## 17. Later milestones (placeholder)
+## 17. Milestone 13 — Vault tool (id: vault)
 
+Fifth registered tool: a local file vault with automatic metadata extraction,
+nested folders, and free-form tags.
+
+### Goals
+
+- Upload files by drag-and-drop or file picker, one or multiple at a time.
+- Store file binaries in `<dataDir>/vault/` and metadata, folders, and tags in
+  SQLite (`0024_vault.sql`).
+- Extract metadata automatically without AI: File Name, Type (MIME + extension),
+  Size, Created Date (upload timestamp), and Last Modified Date
+  (`File.lastModified`).
+- Organize files with nested folders: create, rename, move, delete. Files not
+  assigned to a folder (and files left after a folder is deleted) simply stay
+  under **All Files**. Deleting a folder removes the folder subtree and leaves
+  its files under All Files.
+- Free-form tags: assign multiple tags per file, create tags by typing them,
+  filter by one or more tags, rename/delete tags without deleting files, and
+  view tags with file counts.
+- File Details includes optional Notes (up to 10,000 characters) stored in
+  `vault_files.notes` (`0025_vault_file_notes.sql`) and included in Vault search.
+- Files can be favorited/pinned (`vault_files.favorite`,
+  `0026_vault_file_favorite.sql`); favorites sort first and can be filtered.
+- Vault UI: folder tree/sidebar with All Files count and root folders nested
+  under All Files, tag filter
+  checklist, search, type/folder/tag filters, sorting by name/type/size/
+  created/last modified, preview/details, download, delete confirmation, and
+  bulk move/tag/delete.
+- Register Vault in the registry/sidebar/Settings → Apps/Command Menu.
+- Include Vault file binaries in manual backup/restore via `backup_vault_files`
+  inside the SQLite backup snapshot; restore extracts/cleans `<dataDir>/vault/`.
+
+### API
+
+- Files: `GET/POST /api/tools/vault/files`,
+  `PATCH/DELETE /api/tools/vault/files/:id`,
+  `GET /api/tools/vault/files/:id/content`,
+  `GET /api/tools/vault/files/:id/preview`
+- Folders: `GET/POST /api/tools/vault/folders`,
+  `PATCH/DELETE /api/tools/vault/folders/:id`
+- Tags: `GET /api/tools/vault/tags`,
+  `PATCH/DELETE /api/tools/vault/tags/:id`
+
+### Out of scope for Milestone 13
+
+- AI tagging, summaries, OCR/content extraction, semantic search, and file
+  versioning.
+- Very large files above 50 MB and cloud/sync storage.
+
+## 18. Later milestones (placeholder)
+
+- **Project** tool (see [`RoadMap.md`](RoadMap.md)).
 - **Future:** error handling polish, logging, and incremental shell/settings
   improvements.
 - **Optional future:** real authentication (sessions, protected API) if the app

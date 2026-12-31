@@ -326,6 +326,19 @@ docs/
   `/favicon.ico` favicons with fallback icons. Favorite bookmarks are also
   listed in a **Favorite Bookmarks** card on the Dashboard.
 
+- **Vault** (`/tools/vault`) — store files locally with automatic metadata
+  extraction (File Name, Type, Size, Created Date as upload timestamp, and Last
+  Modified Date from the original file). Files are stored in `<dataDir>/vault/`
+  with metadata in SQLite. Supports drag-and-drop or file-picker uploads (up to
+  50 MB per file), nested folders with rename/move/delete (files without a
+  folder stay under All Files, including after a folder is deleted), free-form
+  tags with rename/delete management and
+  multi-tag filtering, file notes, favorites/pinning (favorites sort first and
+  can be filtered, and are listed in a **Favorite Vault Files** Dashboard card),
+  search, type filters, sorting, preview/details, download,
+  delete confirmation, and bulk move/tag/delete. Manual backup/restore includes
+  Vault file binaries.
+
 All tools appear in the sidebar Apps group and in **Settings → Apps**, where
 each can be enabled or disabled (disabling hides it and blocks its direct URL).
 **Settings → Backup** downloads a complete consistent SQLite backup

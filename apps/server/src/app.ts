@@ -98,6 +98,7 @@ import { listTools, registerTools } from './tools/registry.ts';
 declare module 'fastify' {
   interface FastifyInstance {
     db: DatabaseSync;
+    dataDir: string;
     embeddings: EmbeddingService;
   }
 }
@@ -208,6 +209,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     (options.dbPath === ':memory:'
       ? process.cwd()
       : dirname(options.dbPath));
+  app.decorate('dataDir', dataDir);
   const updateService = new UpdateService({
     db,
     dbPath: options.dbPath,
@@ -439,7 +441,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   app.get('/api/settings/backup', async (_request, reply) => {
     const filename = buildBackupFilename();
-    const buffer = await createBackupBuffer(app.db);
+    const buffer = await createBackupBuffer(app.db, dataDir);
     return reply
       .header('Content-Type', 'application/vnd.sqlite3')
       .header('Content-Disposition', `attachment; filename="${filename}"`)
@@ -463,6 +465,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
         const result = await restoreBackupFromBuffer({
           db: app.db,
           dbPath: options.dbPath,
+          dataDir,
           buffer: body,
           stopService: async () => {
             await app.embeddings.close();

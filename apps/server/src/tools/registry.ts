@@ -4,6 +4,7 @@ import { bookmarksTool } from './bookmarks/index.ts';
 import { emsTool } from './ems/index.ts';
 import { notesTool } from './notes/index.ts';
 import { todosTool } from './todos/index.ts';
+import { vaultTool } from './vault/index.ts';
 
 /**
  * A backend tool module. Each tool lives in its own folder under
@@ -21,6 +22,7 @@ export const tools: readonly ToolModule[] = [
   notesTool,
   emsTool,
   bookmarksTool,
+  vaultTool,
 ];
 
 export function listTools(): ToolSummary[] {

@@ -21,6 +21,7 @@ import type {
   CreateEmsNoteRequest,
   CreateNoteRequest,
   CreateTodoRequest,
+  CreateVaultFolderRequest,
   DeepSeekSettings,
   EmsDepartment,
   EmsNote,
@@ -59,7 +60,13 @@ import type {
   UpdateEmsNoteRequest,
   UpdateNoteRequest,
   UpdateTodoRequest,
+  UpdateVaultFileRequest,
+  UpdateVaultFolderRequest,
   UpdateWorldClockSettingsRequest,
+  UploadVaultFileRequest,
+  VaultFile,
+  VaultFolder,
+  VaultTag,
   VerifyCredentialsRequest,
   VerifyCredentialsResponse,
   ReorderAppSettingsRequest,
@@ -413,6 +420,93 @@ export function createBookmarkType(name: string): Promise<BookmarkType> {
 export function deleteBookmarkType(id: string): Promise<void> {
   return requestJson<void>(
     `/api/tools/bookmarks/types/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function getVaultFiles(): Promise<VaultFile[]> {
+  return requestJson<VaultFile[]>('/api/tools/vault/files');
+}
+
+export function uploadVaultFile(
+  input: UploadVaultFileRequest,
+): Promise<VaultFile> {
+  return requestJson<VaultFile>('/api/tools/vault/files', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateVaultFile(
+  id: string,
+  input: UpdateVaultFileRequest,
+): Promise<VaultFile> {
+  return requestJson<VaultFile>(
+    `/api/tools/vault/files/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteVaultFile(id: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/vault/files/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function getVaultFolders(): Promise<VaultFolder[]> {
+  return requestJson<VaultFolder[]>('/api/tools/vault/folders');
+}
+
+export function createVaultFolder(
+  input: CreateVaultFolderRequest,
+): Promise<VaultFolder> {
+  return requestJson<VaultFolder>('/api/tools/vault/folders', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateVaultFolder(
+  id: string,
+  input: UpdateVaultFolderRequest,
+): Promise<VaultFolder> {
+  return requestJson<VaultFolder>(
+    `/api/tools/vault/folders/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteVaultFolder(id: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/vault/folders/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function getVaultTags(): Promise<VaultTag[]> {
+  return requestJson<VaultTag[]>('/api/tools/vault/tags');
+}
+
+export function renameVaultTag(id: string, name: string): Promise<VaultTag> {
+  return requestJson<VaultTag>(
+    `/api/tools/vault/tags/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    },
+  );
+}
+
+export function deleteVaultTag(id: string): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/vault/tags/${encodeURIComponent(id)}`,
     { method: 'DELETE' },
   );
 }

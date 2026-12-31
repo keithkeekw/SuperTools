@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   unlinkSync,
@@ -35,11 +36,101 @@ export function buildBackupFilename(date = new Date()): string {
   return `supertools-backup-${timestampForFilename(date)}.db`;
 }
 
-export async function createBackupBuffer(db: DatabaseSync): Promise<Buffer> {
+function isSafeVaultStoredName(name: string): boolean {
+  return (
+    name.length > 0 &&
+    name !== '.' &&
+    name !== '..' &&
+    !name.includes('..') &&
+    /^[A-Za-z0-9._-]+$/.test(name)
+  );
+}
+
+function embedVaultFilesInBackup(
+  snapshotFile: string,
+  dataDir: string,
+): void {
+  const snapshot = new DatabaseSync(snapshotFile);
+  try {
+    const hasVaultFiles = snapshot
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vault_files'",
+      )
+      .get();
+    if (!hasVaultFiles) {
+      return;
+    }
+    snapshot.exec(
+      `CREATE TABLE backup_vault_files (
+         stored_name TEXT PRIMARY KEY,
+         data BLOB NOT NULL
+       )`,
+    );
+    const rows = snapshot
+      .prepare('SELECT stored_name FROM vault_files')
+      .all() as { stored_name: string }[];
+    const insert = snapshot.prepare(
+      'INSERT OR REPLACE INTO backup_vault_files (stored_name, data) VALUES (?, ?)',
+    );
+    const vaultDir = join(dataDir, 'vault');
+    for (const row of rows) {
+      if (!isSafeVaultStoredName(row.stored_name)) {
+        continue;
+      }
+      const path = join(vaultDir, row.stored_name);
+      if (existsSync(path)) {
+        insert.run(row.stored_name, readFileSync(path));
+      }
+    }
+  } finally {
+    snapshot.close();
+  }
+}
+
+function restoreVaultFilesFromBackup(
+  db: DatabaseSync,
+  dataDir: string,
+): void {
+  const hasBackupVaultFiles = db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'backup_vault_files'",
+    )
+    .get();
+  if (!hasBackupVaultFiles) {
+    return;
+  }
+  const rows = db
+    .prepare('SELECT stored_name, data FROM backup_vault_files')
+    .all() as { stored_name: string; data: Uint8Array }[];
+  const vaultDir = join(dataDir, 'vault');
+  mkdirSync(vaultDir, { recursive: true });
+  const restoredNames = new Set<string>();
+  for (const row of rows) {
+    if (!isSafeVaultStoredName(row.stored_name)) {
+      continue;
+    }
+    writeFileSync(join(vaultDir, row.stored_name), Buffer.from(row.data));
+    restoredNames.add(row.stored_name);
+  }
+  for (const existing of readdirSync(vaultDir)) {
+    if (!restoredNames.has(existing)) {
+      rmSync(join(vaultDir, existing), { recursive: true, force: true });
+    }
+  }
+  db.exec('DROP TABLE backup_vault_files');
+}
+
+export async function createBackupBuffer(
+  db: DatabaseSync,
+  dataDir?: string,
+): Promise<Buffer> {
   const dir = mkdtempSync(join(tmpdir(), 'supertools-backup-'));
   const file = join(dir, 'backup.db');
   try {
     await sqliteBackup(db, file);
+    if (dataDir) {
+      embedVaultFilesInBackup(file, dataDir);
+    }
     return readFileSync(file);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -155,12 +246,14 @@ function openRestoredDatabase(db: DatabaseSync): void {
 export async function restoreBackupFromBuffer({
   db,
   dbPath,
+  dataDir,
   buffer,
   stopService,
   startService,
 }: {
   db: DatabaseSync;
   dbPath: string;
+  dataDir?: string;
   buffer: Buffer;
   stopService: () => Promise<void>;
   startService: () => void;
@@ -185,6 +278,7 @@ export async function restoreBackupFromBuffer({
     removeDatabaseSidecars(dbPath);
     copyFileSync(uploadPath, dbPath);
     openRestoredDatabase(db);
+    restoreVaultFilesFromBackup(db, dataDir ?? dirname(dbPath));
     startService();
     return {
       safetyBackup,

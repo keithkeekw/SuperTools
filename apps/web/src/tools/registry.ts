@@ -5,6 +5,7 @@ import {
   IdCardIcon,
   ListChecksIcon,
   NotebookPenIcon,
+  VaultIcon,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -64,5 +65,13 @@ export const toolRegistry: readonly ToolDefinition[] = [
     path: '/tools/bookmarks',
     icon: BookmarkIcon,
     component: lazy(() => import('./bookmarks/BookmarksTool')),
+  },
+  {
+    id: 'vault',
+    name: 'Vault',
+    description: 'Store and organize files locally with folders and tags.',
+    path: '/tools/vault',
+    icon: VaultIcon,
+    component: lazy(() => import('./vault/VaultTool')),
   },
 ];

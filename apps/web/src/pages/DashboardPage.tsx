@@ -3,6 +3,7 @@ import type {
   Bookmark,
   HealthResponse,
   Todo,
+  VaultFile,
   WorldClock as WorldClockSetting,
 } from '@supertools/shared';
 import {
@@ -15,9 +16,16 @@ import {
   ServerIcon,
   StarIcon,
   SunIcon,
+  VaultIcon,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getBookmarks, getHealth, getTodos, getWorldClockSettings } from '@/api';
+import {
+  getBookmarks,
+  getHealth,
+  getTodos,
+  getVaultFiles,
+  getWorldClockSettings,
+} from '@/api';
 import { DashboardSkeleton } from '@/components/page-skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,6 +53,12 @@ import {
   priorityBadgeClass,
   todayIsoDate,
 } from '@/tools/todos/todo-utils';
+import {
+  formatVaultFileSize,
+  vaultCategoryBadgeClass,
+  vaultCategoryLabel,
+  vaultFileCategory,
+} from '@/tools/vault/vault-utils';
 import { toolRegistry } from '@/tools/registry';
 
 type ConnectionState =
@@ -226,63 +240,66 @@ function DashboardTasksCard() {
               const dueToday = !overdue && todo.dueDate === today;
               const todoToday = todo.todoDate === today;
               return (
-                <li
-                  key={todo.id}
-                  className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 px-3 py-2"
-                >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
-                      title={todo.title}
-                    >
-                      {todo.title}
-                    </span>
-                    {overdue && (
-                      <Badge
-                        variant="outline"
-                        className="border-destructive/25 bg-destructive/10 text-destructive"
+                <li key={todo.id}>
+                  <Link
+                    to={`/tools/todos?edit=${encodeURIComponent(todo.id)}`}
+                    title={`Edit task: ${todo.title}`}
+                    className="flex flex-col gap-1 rounded-lg border border-border bg-muted/30 px-3 py-2 transition-colors hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
+                        title={todo.title}
                       >
-                        Overdue
-                      </Badge>
-                    )}
-                    {dueToday && (
-                      <Badge
-                        variant="outline"
-                        className="border-warning/30 bg-warning/10 text-warning"
-                      >
-                        Due Today
-                      </Badge>
-                    )}
-                    {todoToday && (
-                      <Badge
-                        variant="outline"
-                        className="border-cobalt-200 bg-cobalt-50 text-cobalt-700 dark:border-cobalt-800 dark:bg-cobalt-950/40 dark:text-cobalt-300"
-                      >
-                        Todo Today
-                      </Badge>
-                    )}
-                    <Badge
-                      variant="outline"
-                      className={cn(priorityBadgeClass(todo.priority))}
-                    >
-                      {todo.priority === 'high'
-                        ? 'High'
-                        : todo.priority === 'medium'
-                          ? 'Medium'
-                          : 'Low'}
-                    </Badge>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-                    <span>Todo Date: {formatDisplayDate(todo.todoDate)}</span>
-                    <span
-                      className={cn(
-                        overdue && 'font-medium text-destructive',
-                        dueToday && 'font-medium text-warning',
+                        {todo.title}
+                      </span>
+                      {overdue && (
+                        <Badge
+                          variant="outline"
+                          className="border-destructive/25 bg-destructive/10 text-destructive"
+                        >
+                          Overdue
+                        </Badge>
                       )}
-                    >
-                      Due Date: {formatDisplayDate(todo.dueDate)}
-                    </span>
-                  </div>
+                      {dueToday && (
+                        <Badge
+                          variant="outline"
+                          className="border-warning/30 bg-warning/10 text-warning"
+                        >
+                          Due Today
+                        </Badge>
+                      )}
+                      {todoToday && (
+                        <Badge
+                          variant="outline"
+                          className="border-cobalt-200 bg-cobalt-50 text-cobalt-700 dark:border-cobalt-800 dark:bg-cobalt-950/40 dark:text-cobalt-300"
+                        >
+                          Todo Today
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className={cn(priorityBadgeClass(todo.priority))}
+                      >
+                        {todo.priority === 'high'
+                          ? 'High'
+                          : todo.priority === 'medium'
+                            ? 'Medium'
+                            : 'Low'}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                      <span>Todo Date: {formatDisplayDate(todo.todoDate)}</span>
+                      <span
+                        className={cn(
+                          overdue && 'font-medium text-destructive',
+                          dueToday && 'font-medium text-warning',
+                        )}
+                      >
+                        Due Date: {formatDisplayDate(todo.dueDate)}
+                      </span>
+                    </div>
+                  </Link>
                 </li>
               );
             })}
@@ -414,6 +431,139 @@ function DashboardFavoriteBookmarksCard() {
                 </a>
               </li>
             ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+type DashboardVaultState =
+  | { status: 'loading' }
+  | { status: 'ready'; files: VaultFile[] }
+  | { status: 'error'; message: string };
+
+function DashboardFavoriteVaultFilesCard() {
+  const [vaultState, setVaultState] = useState<DashboardVaultState>({
+    status: 'loading',
+  });
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setVaultState({ status: 'loading' });
+    getVaultFiles().then(
+      (files) => {
+        if (!cancelled) {
+          setVaultState({ status: 'ready', files });
+        }
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setVaultState({ status: 'error', message: errorMessage(error) });
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
+  const favoriteFiles = useMemo(() => {
+    if (vaultState.status !== 'ready') {
+      return [];
+    }
+    return vaultState.files
+      .filter((file) => file.favorite)
+      .sort((left, right) =>
+        left.originalName.localeCompare(right.originalName, undefined, {
+          sensitivity: 'base',
+        }),
+      );
+  }, [vaultState]);
+
+  return (
+    <Card className="py-0">
+      <CardContent className="p-4">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <StarIcon
+              aria-hidden="true"
+              className="size-4 fill-current text-warning"
+            />
+            <h2 className="m-0 text-sm font-medium text-foreground">
+              Favorite Vault Files
+            </h2>
+          </div>
+          <Link
+            to="/tools/vault"
+            title="Open the Vault app"
+            className="text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Open Vault
+          </Link>
+        </div>
+        {vaultState.status === 'loading' ? (
+          <div role="status" className="flex flex-col gap-2">
+            <span className="sr-only">Loading favorite Vault files…</span>
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        ) : vaultState.status === 'error' ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+            <p className="m-0 flex items-center gap-1.5 text-sm text-destructive">
+              <CircleAlertIcon className="size-4 shrink-0" />
+              Unable to load Vault files: {vaultState.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => setReloadToken((value) => value + 1)}
+              title="Retry loading Vault files"
+              className="text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Retry
+            </button>
+          </div>
+        ) : favoriteFiles.length === 0 ? (
+          <p className="m-0 rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
+            No favorite Vault files yet. Star a file in Vault to show it here.
+          </p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {favoriteFiles.map((file) => {
+              const category = vaultFileCategory(file);
+              return (
+                <li key={file.id}>
+                  <Link
+                    to={`/tools/vault?file=${encodeURIComponent(file.id)}`}
+                    title={`Open ${file.originalName} in Vault`}
+                    className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 transition-colors hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                      <VaultIcon className="size-4" aria-hidden="true" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {file.originalName}
+                      </span>
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        {file.folderName ?? 'All Files'} ·{' '}
+                        {formatVaultFileSize(file.size)}
+                      </span>
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'hidden shrink-0 sm:inline-flex',
+                        vaultCategoryBadgeClass(category),
+                      )}
+                    >
+                      {vaultCategoryLabel(category)}
+                    </Badge>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </CardContent>
@@ -679,6 +829,7 @@ export default function DashboardPage() {
             <DashboardTasksCard />
             <DashboardFavoriteBookmarksCard />
           </div>
+          <DashboardFavoriteVaultFilesCard />
         </div>
       )}
     </section>
