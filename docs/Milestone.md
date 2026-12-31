@@ -1220,7 +1220,7 @@ semantic search, managed note types, and note-aware exports.
 - Settings → AI also has a separate **DeepSeek** card backed by migration
   `0016_deepseek_settings.sql` and `GET/PUT /api/ai/deepseek/settings`,
   `POST /api/ai/deepseek/test`: Base URL (`https://api.deepseek.com` default),
-  masked API key, Model (`deepseek-chat` default), Save, Test Connection via
+  masked API key, Chat Model (`deepseek-chat` default), Save, Test Connection via
   `POST <Base URL>/chat/completions` with key redaction, and Clear saved API
   key. DeepSeek settings are stored separately from embeddings settings and do
   not affect note indexing.
@@ -1428,8 +1428,8 @@ detail page, grounded strictly in that employee's embedded notes.
   Base URL, API key, and chat model.
 - Settings → AI gains a **Chat Provider** card at the top of the tab:
   - DeepSeek uses the existing DeepSeek card below.
-  - OpenAI-compatible shows its own Base URL, API key (masked/clearable), chat
-    model, Save, and Test Connection.
+  - OpenAI-compatible shows its own Base URL, API key (masked/clearable), Chat
+    Model, Save, and Test Connection.
 - Routes: `GET/PUT /api/ai/chat/settings`, `POST /api/ai/chat/test`. Keys are
   stored locally, masked in responses, and redacted from provider errors.
 - Embedding/DeepSeek/OpenAI-compatible chat model fields support **Retrieve
@@ -1919,7 +1919,10 @@ Follow-up work after Export Notes and cached bookmark favicons:
   response reader and favicon HTML discovery/fallback coverage.
 - UI/UX polish: per-route document titles (`<Page> · SuperTools`), a skip-to-
   content link, existing Cobalt & Slate light/dark themes and responsive layout
-  preserved.
+  preserved. Settings → AI labels clarified: **Embedding Model** indicates the
+  semantic search/note indexing model, and **Chat Model** (in both the DeepSeek
+  card and OpenAI-compatible Chat Provider settings) indicates the model used
+  by the Chat tool and EMS Ask.
 - Docs/release hygiene: setup, scripts, testing, favicon behavior, and
   cross-platform notes updated; no push/tag/release without explicit request.
 

@@ -103,6 +103,22 @@ test('supports command menu, settings tabs, theme toggle, and mobile layout', as
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
+
+  await page.getByRole('tab', { name: 'AI', exact: true }).click();
+  await expect(
+    page.locator('label[for="ai-embedding-model"]'),
+  ).toHaveText('Embedding Model');
+  await expect(page.locator('label[for="deepseek-model"]')).toHaveText(
+    'Chat Model',
+  );
+  await page
+    .getByRole('combobox', { name: 'Provider', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'OpenAI-compatible' }).click();
+  await expect(page.locator('label[for="chat-openai-model"]')).toHaveText(
+    'Chat Model',
+  );
+
   await page.getByRole('tab', { name: 'Shortcuts' }).click();
   await expect(page.getByRole('tab', { name: 'Shortcuts' })).toHaveAttribute(
     'aria-selected',

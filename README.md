@@ -366,10 +366,11 @@ confirmation; the current database is saved automatically to
 `backups/pre-restore-<timestamp>.db` before replacement, and the app reloads
 after a successful restore.
 
-**Settings → AI** configures the embeddings provider used by EMS note search,
-a **Chat Provider** selector (DeepSeek or OpenAI-compatible chat settings used
-by Ask and Chat), a separate **DeepSeek** settings card (Base URL, masked API
-key, Model, Save, and Test Connection), and a **Web Search** card supporting **Tavily** or **Firecrawl**
+**Settings → AI** configures the embeddings provider used by EMS note search
+and indexing (**Embedding Model**), a **Chat Provider** selector (DeepSeek or
+OpenAI-compatible chat settings, including **Chat Model**, used by the Chat
+tool and EMS Ask), a separate **DeepSeek** settings card (Base URL, masked API
+key, **Chat Model**, Save, and Test Connection), and a **Web Search** card supporting **Tavily** or **Firecrawl**
 (provider, provider-specific Base URL, masked API key, Save, Test Connection,
 Clear saved key).
 Each model field can retrieve available models from the provider after an API

@@ -83,13 +83,14 @@ lazy
 - **Settings:** shadcn `Tabs` with **My Settings** (admin password change:
   current/new/confirm, 12+ chars with letter, number, and special character),
   **Apps** (per-tool `Switch` toggles backed by `/api/settings/apps`), and
-  **AI** (OpenAI-compatible Base URL, API key, embedding model, Save, Test
-  Connection, Clear saved API key, and Re-embed All Notes backed by
-  `/api/ai/*`; a **Chat Provider** card selecting DeepSeek or an
-  OpenAI-compatible chat provider with its own Base URL, masked API key, chat
-  model, Save, and Test Connection backed by `/api/ai/chat/*`; plus a separate
-  **DeepSeek** card with Base URL, masked API key, chat model, Save, Test
-  Connection, and Clear saved API key backed by `/api/ai/deepseek/*`), and a
+  **AI** (OpenAI-compatible Base URL, API key, **Embedding Model** for semantic
+  search and note indexing, Save, Test Connection, Clear saved API key, and
+  Re-embed All Notes backed by `/api/ai/*`; a **Chat Provider** card selecting
+  DeepSeek or an OpenAI-compatible chat provider with its own Base URL, masked
+  API key, **Chat Model** used by the Chat tool and EMS Ask, Save, and Test
+  Connection backed by `/api/ai/chat/*`; plus a separate **DeepSeek** card
+  with Base URL, masked API key, **Chat Model**, Save, Test Connection, and
+  Clear saved API key backed by `/api/ai/deepseek/*`), and a
   **Backup** tab for full SQLite download/restore backed by
   `/api/settings/backup` and `/api/settings/restore`, and a **Shortcuts** tab
   for customizing shell keybindings backed by `/api/settings/shortcuts` (see

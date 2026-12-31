@@ -1174,8 +1174,9 @@ function ChatProviderCard() {
       <CardHeader className="gap-1">
         <CardTitle>Chat Provider</CardTitle>
         <CardDescription>
-          Select which AI provider Ask uses for employee note conversations.
-          Ask also requires the embeddings provider below for RAG retrieval.
+          Select which AI provider the Chat tool and EMS Ask use for
+          conversations. Ask also requires the embeddings provider below for
+          RAG retrieval.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -1241,8 +1242,8 @@ function ChatProviderCard() {
                 </Select>
                 <FieldDescription>
                   DeepSeek uses the settings in the DeepSeek card below.
-                  OpenAI-compatible uses its own Base URL, API key, and chat
-                  model, separate from embeddings.
+                  OpenAI-compatible uses its own Base URL, API key, and Chat
+                  Model, separate from embeddings.
                 </FieldDescription>
               </Field>
 
@@ -1252,8 +1253,8 @@ function ChatProviderCard() {
                   <AlertTitle>Using DeepSeek</AlertTitle>
                   <AlertDescription>
                     {settings.deepseekConfigured
-                      ? 'Ask will use the Base URL, API key, and model from the DeepSeek card below.'
-                      : 'DeepSeek is not configured yet. Save the DeepSeek card below before using Ask.'}
+                      ? 'Chat and Ask will use the Base URL, API key, and Chat Model from the DeepSeek card below.'
+                      : 'DeepSeek is not configured yet. Save the DeepSeek card below before using Chat or Ask.'}
                   </AlertDescription>
                 </Alert>
               ) : (
@@ -1339,7 +1340,7 @@ function ChatProviderCard() {
                     id="chat-openai-model"
                     name="openaiChatModel"
                     label="Chat Model"
-                    description="Model used for Ask responses and follow-up suggestions."
+                    description="Model used for Chat tool conversations and EMS Ask responses and follow-up suggestions."
                     placeholder="gpt-4o-mini"
                     value={openaiChatModel}
                     onChange={(value) => {
@@ -1637,7 +1638,7 @@ function AiSettingsCard() {
               <ModelField
                 id="ai-embedding-model"
                 name="embeddingModel"
-                label="Model"
+                label="Embedding Model"
                 description="Embedding model used for semantic search and note indexing. Changing the model makes existing embeddings incompatible; notes are marked as needing re-embed. Use Re-embed All Notes after changing models."
                 placeholder="text-embedding-3-small"
                 value={embeddingModel}
@@ -1810,8 +1811,8 @@ function DeepSeekSettingsCard() {
       <CardHeader className="gap-1">
         <CardTitle>DeepSeek</CardTitle>
         <CardDescription>
-          Configure DeepSeek API access for AI features. The API key is stored
-          locally in SQLite and is never shown again after saving.
+          Configure DeepSeek API access for Chat and EMS Ask. The API key is
+          stored locally in SQLite and is never shown again after saving.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -1925,8 +1926,8 @@ function DeepSeekSettingsCard() {
               <ModelField
                 id="deepseek-model"
                 name="deepseekModel"
-                label="Model"
-                description="DeepSeek chat model, for example deepseek-chat or deepseek-reasoner."
+                label="Chat Model"
+                description="DeepSeek chat model used for Chat tool conversations and EMS Ask responses and follow-up suggestions, for example deepseek-chat or deepseek-reasoner."
                 placeholder="deepseek-chat"
                 value={model}
                 onChange={(value) => {
