@@ -141,7 +141,7 @@ export function ChainOfThoughtTrace({
 }
 
 export function ToolsPanel({ tools }: { tools: ChatToolCall[] }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   if (tools.length === 0) return null;
   return (
     <Collapsible
@@ -222,7 +222,7 @@ export function ToolsPanel({ tools }: { tools: ChatToolCall[] }) {
 }
 
 export function SourcesPanel({ sources }: { sources: ChatSource[] }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   if (sources.length === 0) return null;
   return (
     <Collapsible
