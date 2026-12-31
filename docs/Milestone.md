@@ -281,8 +281,9 @@ with Dashboard and Settings routes.
   sign-in again.
 - `/login` lives outside the app `Layout`. Dashboard, Settings, tool routes, and
   the not-found route are wrapped in `RequireAuth`: signed-out visits redirect
-  to `/login` and return to the requested path after sign-in. Visiting `/login`
-  while already signed in redirects to `/`.
+  to `/login`. Sign-in always directs to the Dashboard (`/`), regardless of the
+  originally requested route. Visiting `/login` while already signed in also
+  redirects to `/`.
 - The app shell includes a **Sign Out** action that clears the session flag and
   returns to `/login`.
 - This is a client-side UI gate only and **not real authentication**; see §4.
@@ -367,8 +368,8 @@ with Dashboard and Settings routes.
 - [x] `/login` shows the split-screen layout on desktop and a stacked layout on
       mobile, with the hero image, H1 "Welcome", and the Lao Tzu quote visible.
 - [x] Empty submit shows inline errors for both username and password.
-- [x] `admin` / `supertools@2810` signs in and returns to the requested route
-      (or `/` by default); any other credentials show an error.
+- [x] `admin` / `supertools@2810` signs in and always lands on the Dashboard
+      (`/`); any other credentials show an error.
 - [x] Remember Me pre-fills only the username after sign-out/revisit; the
       password field stays empty and no password is written to storage.
 - [x] Signed-out visits to app routes redirect to `/login`; signed-in visits to

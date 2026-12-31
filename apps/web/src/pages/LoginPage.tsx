@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { CircleAlertIcon } from 'lucide-react';
 import loginHero from '@/assets/login-hero.webp';
 import { getLoginBackgroundSettings } from '@/api';
@@ -23,28 +23,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
-function destinationFromState(state: unknown): string {
-  if (typeof state !== 'object' || state === null || !('from' in state)) {
-    return '/';
-  }
-
-  const from = (state as { from?: unknown }).from;
-
-  if (
-    typeof from !== 'string' ||
-    !from.startsWith('/') ||
-    from.startsWith('//') ||
-    from.startsWith('/login')
-  ) {
-    return '/';
-  }
-
-  return from;
-}
-
 export function LoginPage() {
   const { isAuthenticated, signIn } = useAuth();
-  const location = useLocation();
 
   const [username, setUsername] = useState(getRememberedUsername);
   const [password, setPassword] = useState('');
@@ -79,10 +59,8 @@ export function LoginPage() {
     };
   }, []);
 
-  const destination = destinationFromState(location.state);
-
   if (isAuthenticated) {
-    return <Navigate to={destination} replace />;
+    return <Navigate to="/" replace />;
   }
 
   function handleUsernameChange(value: string) {

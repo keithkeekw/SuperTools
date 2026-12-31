@@ -14,7 +14,7 @@ async function signIn(page: Page) {
 }
 
 test('requires sign-in and rejects an invalid password', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/tools/bookmarks');
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
 
