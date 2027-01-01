@@ -22,6 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { projectTaskAttachmentUrl } from '@/api';
+import { cn } from '@/lib/utils';
 import {
   MAX_PROJECT_ATTACHMENTS,
   MAX_PROJECT_ATTACHMENT_BYTES,
@@ -222,6 +223,34 @@ export function ProjectTaskDialog({
                     <option key={value} value={value} />
                   ))}
                 </datalist>
+                {categorySuggestions.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {categorySuggestions.map((value) => {
+                      const selected = category.trim() === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={selected}
+                          title={`Use category ${value}`}
+                          onClick={() => setCategory(value)}
+                          className={cn(
+                            'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                            selected
+                              ? 'border-primary/40 bg-primary/10 text-primary'
+                              : 'border-border bg-muted/30 text-muted-foreground hover:border-primary/30 hover:bg-muted hover:text-foreground',
+                          )}
+                        >
+                          {value}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <FieldDescription>
+                    No categories in this project yet. Type a name to create one.
+                  </FieldDescription>
+                )}
               </Field>
             </div>
 
