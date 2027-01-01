@@ -525,22 +525,24 @@ export default function ProjectsTool() {
               {filteredProjects.map((project) => (
                 <TableRow key={project.id}>
                   <TableCell className="w-[30rem] max-w-[30rem] whitespace-nowrap">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Link
-                        to={`/tools/projects/${project.id}`}
-                        title={project.title}
-                        className="max-w-[14rem] shrink-0 truncate font-medium text-foreground hover:text-primary hover:underline"
-                      >
-                        {project.title}
-                      </Link>
-                      {project.archived && (
-                        <Badge variant="secondary" className="shrink-0">
-                          Archived
-                        </Badge>
-                      )}
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Link
+                          to={`/tools/projects/${project.id}`}
+                          title={project.title}
+                          className="max-w-[24rem] truncate font-medium text-foreground hover:text-primary hover:underline"
+                        >
+                          {project.title}
+                        </Link>
+                        {project.archived && (
+                          <Badge variant="secondary" className="shrink-0">
+                            Archived
+                          </Badge>
+                        )}
+                      </div>
                       {project.description && (
                         <span
-                          className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+                          className="block w-full truncate text-xs text-muted-foreground"
                           title={project.description}
                         >
                           {project.description}
