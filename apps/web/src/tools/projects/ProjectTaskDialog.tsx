@@ -65,6 +65,7 @@ export function ProjectTaskDialog({
 }: ProjectTaskDialogProps) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
+  const [categoryOpen, setCategoryOpen] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [notes, setNotes] = useState('');
@@ -81,6 +82,7 @@ export function ProjectTaskDialog({
     if (!open) return;
     setTitle(task?.title ?? '');
     setCategory(task?.category ?? '');
+    setCategoryOpen(false);
     setStartDate(task?.startDate ?? '');
     setDueDate(task?.dueDate ?? '');
     setNotes(task?.notes ?? '');
@@ -102,6 +104,12 @@ export function ProjectTaskDialog({
         .filter((value): value is string => Boolean(value)),
     ),
   ];
+  const categoryQuery = category.trim().toLocaleLowerCase();
+  const matchingCategories = categorySuggestions.filter(
+    (value) =>
+      categoryQuery.length === 0 ||
+      value.toLocaleLowerCase().includes(categoryQuery),
+  );
   const existingAttachments = (task?.attachments ?? []).filter(
     (attachment) => !removedAttachmentIds.includes(attachment.id),
   );
@@ -209,44 +217,63 @@ export function ProjectTaskDialog({
               </Field>
               <Field>
                 <FieldLabel htmlFor="project-task-category">Category</FieldLabel>
-                <Input
-                  id="project-task-category"
-                  list="project-task-categories"
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                  placeholder="Optional category"
-                  maxLength={80}
-                  autoComplete="off"
-                />
-                <datalist id="project-task-categories">
-                  {categorySuggestions.map((value) => (
-                    <option key={value} value={value} />
-                  ))}
-                </datalist>
-                {categorySuggestions.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {categorySuggestions.map((value) => {
-                      const selected = category.trim() === value;
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={selected}
-                          title={`Use category ${value}`}
-                          onClick={() => setCategory(value)}
-                          className={cn(
-                            'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
-                            selected
-                              ? 'border-primary/40 bg-primary/10 text-primary'
-                              : 'border-border bg-muted/30 text-muted-foreground hover:border-primary/30 hover:bg-muted hover:text-foreground',
-                          )}
-                        >
-                          {value}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
+                <div className="relative">
+                  <Input
+                    id="project-task-category"
+                    value={category}
+                    onChange={(event) => {
+                      setCategory(event.target.value);
+                      setCategoryOpen(true);
+                    }}
+                    onFocus={() => setCategoryOpen(true)}
+                    onBlur={() => setCategoryOpen(false)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        setCategoryOpen(false);
+                      }
+                    }}
+                    placeholder="Select or type a category"
+                    maxLength={80}
+                    autoComplete="off"
+                    role="combobox"
+                    aria-expanded={categoryOpen}
+                    aria-controls="project-task-category-list"
+                    aria-autocomplete="list"
+                  />
+                  {categoryOpen && matchingCategories.length > 0 && (
+                    <div
+                      id="project-task-category-list"
+                      role="listbox"
+                      className="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border border-border bg-popover p-1 shadow-md"
+                    >
+                      {matchingCategories.map((value) => {
+                        const selected = category.trim() === value;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setCategory(value);
+                              setCategoryOpen(false);
+                            }}
+                            className={cn(
+                              'flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm transition-colors',
+                              selected
+                                ? 'bg-primary/10 font-medium text-primary'
+                                : 'text-foreground hover:bg-muted',
+                            )}
+                          >
+                            {value}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                {categorySuggestions.length === 0 && (
                   <FieldDescription>
                     No categories in this project yet. Type a name to create one.
                   </FieldDescription>
