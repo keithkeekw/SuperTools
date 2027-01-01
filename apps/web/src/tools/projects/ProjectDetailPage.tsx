@@ -12,6 +12,7 @@ import {
   CalendarRangeIcon,
   ChartGanttIcon,
   CircleAlertIcon,
+  Columns3Icon,
   DownloadIcon,
   ListChecksIcon,
   PaperclipIcon,
@@ -61,6 +62,7 @@ import {
   type ProjectFormValues,
 } from './ProjectFormDialog';
 import { ProjectGantt } from './ProjectGantt';
+import { ProjectKanban } from './ProjectKanban';
 import { ProjectMilestoneDialog } from './ProjectMilestoneDialog';
 import { ProjectProgress } from './ProjectProgress';
 import {
@@ -107,7 +109,12 @@ export default function ProjectDetailPage() {
     null,
   );
   const tabValue = searchParams.get('tab');
-  const tab = tabValue === 'gantt' ? 'gantt' : 'tasks';
+  const tab =
+    tabValue === 'gantt'
+      ? 'gantt'
+      : tabValue === 'kanban'
+        ? 'kanban'
+        : 'tasks';
 
   const loadProject = useCallback(
     async (showLoading: boolean) => {
@@ -135,7 +142,7 @@ export default function ProjectDetailPage() {
     [project?.tasks],
   );
 
-  function setTab(next: 'tasks' | 'gantt') {
+  function setTab(next: 'tasks' | 'gantt' | 'kanban') {
     setSearchParams(
       (current) => {
         const params = new URLSearchParams(current);
@@ -275,6 +282,12 @@ export default function ProjectDetailPage() {
   ) {
     if (!project) return;
     await updateProjectMilestone(project.id, milestoneId, { date });
+    await loadProject(false);
+  }
+
+  async function handleUpdateTaskProgress(taskId: string, progress: number) {
+    if (!project) return;
+    await updateProjectTask(project.id, taskId, { progress });
     await loadProject(false);
   }
 
@@ -481,11 +494,13 @@ export default function ProjectDetailPage() {
       <Tabs
         value={tab}
         onValueChange={(value) => {
-          if (value === 'tasks' || value === 'gantt') setTab(value);
+          if (value === 'tasks' || value === 'gantt' || value === 'kanban') {
+            setTab(value);
+          }
         }}
         className="mb-4"
       >
-        <TabsList className="h-9 w-full max-w-xs p-1">
+        <TabsList className="h-9 w-full max-w-md p-1">
           <TabsTrigger value="tasks" className="gap-1.5 px-4">
             <ListChecksIcon className="size-3.5" />
             Tasks{' '}
@@ -496,6 +511,10 @@ export default function ProjectDetailPage() {
           <TabsTrigger value="gantt" className="gap-1.5 px-4">
             <ChartGanttIcon className="size-3.5" />
             Gantt chart
+          </TabsTrigger>
+          <TabsTrigger value="kanban" className="gap-1.5 px-4">
+            <Columns3Icon className="size-3.5" />
+            Kanban board
           </TabsTrigger>
         </TabsList>
       </Tabs>
@@ -632,7 +651,7 @@ export default function ProjectDetailPage() {
             ))
           )}
         </div>
-      ) : (
+      ) : tab === 'gantt' ? (
         <ProjectGantt
           project={project}
           onUpdateTaskDates={handleUpdateTaskDates}
@@ -651,6 +670,17 @@ export default function ProjectDetailPage() {
             setDeleteMilestoneError(null);
             setDeleteMilestoneTarget(milestone);
           }}
+        />
+      ) : (
+        <ProjectKanban
+          project={project}
+          onUpdateTaskProgress={handleUpdateTaskProgress}
+          onEditTask={openEditTask}
+          onDeleteTask={(task) => {
+            setDeleteTaskError(null);
+            setDeleteTaskTarget(task);
+          }}
+          onAddTask={openCreateTask}
         />
       )}
 
