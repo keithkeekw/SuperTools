@@ -203,6 +203,10 @@ test('creates a project, task, milestone, and Gantt chart', async ({ page }) => 
   await page.getByRole('dialog').getByRole('button', { name: 'Export' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^projects-.*\.xlsx$/);
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Open Projects' })).toBeVisible();
+  await expect(page.locator('a[title="Open project: Smoke Project"]')).toBeVisible();
 });
 
 test('creates and opens a bookmark without external network access', async ({

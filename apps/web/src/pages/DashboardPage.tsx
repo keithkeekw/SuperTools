@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type {
   Bookmark,
   HealthResponse,
+  Project,
   Todo,
   VaultFile,
   WorldClock as WorldClockSetting,
@@ -11,6 +12,7 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   ClockIcon,
+  FolderKanbanIcon,
   ListTodoIcon,
   PackageIcon,
   ServerIcon,
@@ -22,6 +24,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   getBookmarks,
   getHealth,
+  getProjects,
   getTodos,
   getVaultFiles,
   getWorldClockSettings,
@@ -59,6 +62,12 @@ import {
   vaultCategoryLabel,
   vaultFileCategory,
 } from '@/tools/vault/vault-utils';
+import { ProjectProgress } from '@/tools/projects/ProjectProgress';
+import {
+  formatProjectDate,
+  projectStatusBadgeClass,
+  projectStatusLabel,
+} from '@/tools/projects/project-utils';
 import { toolRegistry } from '@/tools/registry';
 
 type ConnectionState =
@@ -571,6 +580,144 @@ function DashboardFavoriteVaultFilesCard() {
   );
 }
 
+type DashboardProjectsState =
+  | { status: 'loading' }
+  | { status: 'ready'; projects: Project[] }
+  | { status: 'error'; message: string };
+
+function DashboardOpenProjectsCard() {
+  const [projectsState, setProjectsState] = useState<DashboardProjectsState>({
+    status: 'loading',
+  });
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setProjectsState({ status: 'loading' });
+    getProjects().then(
+      (projects) => {
+        if (!cancelled) {
+          setProjectsState({ status: 'ready', projects });
+        }
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setProjectsState({ status: 'error', message: errorMessage(error) });
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken]);
+
+  const openProjects = useMemo(() => {
+    if (projectsState.status !== 'ready') return [];
+    return projectsState.projects
+      .filter(
+        (project) => !project.archived && project.status !== 'completed',
+      )
+      .sort((left, right) => {
+        const due = left.dueDate.localeCompare(right.dueDate);
+        if (due !== 0) return due;
+        return left.title.localeCompare(right.title, undefined, {
+          sensitivity: 'base',
+        });
+      });
+  }, [projectsState]);
+
+  return (
+    <Card className="py-0">
+      <CardContent className="p-4">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <FolderKanbanIcon
+              aria-hidden="true"
+              className="size-4 text-muted-foreground"
+            />
+            <h2 className="m-0 text-sm font-medium text-foreground">
+              Open Projects
+            </h2>
+          </div>
+          <Link
+            to="/tools/projects"
+            title="Open the Projects app"
+            className="text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Open Projects
+          </Link>
+        </div>
+        {projectsState.status === 'loading' ? (
+          <div role="status" className="flex flex-col gap-2">
+            <span className="sr-only">Loading open projects…</span>
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </div>
+        ) : projectsState.status === 'error' ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+            <p className="m-0 flex items-center gap-1.5 text-sm text-destructive">
+              <CircleAlertIcon className="size-4 shrink-0" />
+              Unable to load projects: {projectsState.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => setReloadToken((value) => value + 1)}
+              title="Retry loading projects"
+              className="text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Retry
+            </button>
+          </div>
+        ) : openProjects.length === 0 ? (
+          <p className="m-0 rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
+            No open projects yet. Add a project in Projects to show it here.
+          </p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {openProjects.map((project) => (
+              <li key={project.id}>
+                <Link
+                  to={`/tools/projects/${encodeURIComponent(project.id)}`}
+                  title={`Open project: ${project.title}`}
+                  className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 transition-colors hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                    <FolderKanbanIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {project.title}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={projectStatusBadgeClass(project.status)}
+                      >
+                        {projectStatusLabel(project.status)}
+                      </Badge>
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                      <span>Due Date: {formatProjectDate(project.dueDate)}</span>
+                      <span>
+                        {project.taskCount}{' '}
+                        {project.taskCount === 1 ? 'task' : 'tasks'}
+                      </span>
+                    </span>
+                    <ProjectProgress
+                      value={project.progress}
+                      className="max-w-xs"
+                    />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 type WorldClocksState =
   | { status: 'loading' }
   | { status: 'ready'; clocks: WorldClockSetting[] }
@@ -701,6 +848,8 @@ export default function DashboardPage() {
     appsStatus !== 'loading' && isToolEnabled('bookmarks');
   const showVaultCard =
     appsStatus !== 'loading' && isToolEnabled('vault');
+  const showProjectsCard =
+    appsStatus !== 'loading' && isToolEnabled('projects');
 
   useRegisterScreenCommands(
     'dashboard',
@@ -728,6 +877,17 @@ export default function DashboardPage() {
           run: () => navigate('/tools/bookmarks'),
         });
       }
+      if (showProjectsCard) {
+        commands.push({
+          id: 'dashboard-open-projects',
+          group: 'Dashboard',
+          label: 'Open Projects',
+          description: 'Go to the Projects app',
+          icon: FolderKanbanIcon,
+          keywords: ['projects', 'open', 'tasks', 'gantt'],
+          run: () => navigate('/tools/projects'),
+        });
+      }
       if (showVaultCard) {
         commands.push({
           id: 'dashboard-open-vault',
@@ -740,7 +900,7 @@ export default function DashboardPage() {
         });
       }
       return commands;
-    }, [navigate, showTasksCard, showBookmarksCard, showVaultCard]),
+    }, [navigate, showTasksCard, showBookmarksCard, showVaultCard, showProjectsCard]),
   );
 
   useEffect(() => {
@@ -856,6 +1016,7 @@ export default function DashboardPage() {
               {showBookmarksCard && <DashboardFavoriteBookmarksCard />}
             </div>
           )}
+          {showProjectsCard && <DashboardOpenProjectsCard />}
           {showVaultCard && <DashboardFavoriteVaultFilesCard />}
         </div>
       )}
