@@ -33,6 +33,7 @@ interface ProjectRow {
   id: string;
   title: string;
   description: string | null;
+  start_date: string;
   due_date: string;
   status: ProjectStatus;
   created_at: string;
@@ -447,6 +448,7 @@ function rowToProject(
     id: row.id,
     title: row.title,
     description: row.description,
+    startDate: row.start_date,
     dueDate: row.due_date,
     status: row.status,
     progress: metrics.progress,
@@ -563,7 +565,11 @@ export function createProject(db: DatabaseSync, input: unknown): Project {
     'Description',
     MAX_DESCRIPTION_LENGTH,
   );
+  const startDate = normalizeIsoDate(input.startDate, 'Start Date');
   const dueDate = normalizeIsoDate(input.dueDate, 'Due Date');
+  if (startDate > dueDate) {
+    throw new ProjectError(400, 'Start Date must be on or before Due Date.');
+  }
   const onHold = normalizeOnHold(input.onHold);
   const stakeholders = normalizeStakeholders(input.stakeholders);
   const attachments = normalizeAttachments(input.attachments);
@@ -571,9 +577,9 @@ export function createProject(db: DatabaseSync, input: unknown): Project {
   const now = new Date().toISOString();
   inTransaction(db, () => {
     db.prepare(
-      `INSERT INTO projects (id, title, description, due_date, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, title, description, dueDate, onHold ? 'on_hold' : 'initiate', now, now);
+      `INSERT INTO projects (id, title, description, start_date, due_date, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, title, description, startDate, dueDate, onHold ? 'on_hold' : 'initiate', now, now);
     replaceProjectStakeholders(db, id, stakeholders);
     insertProjectAttachments(db, id, attachments, now);
   });
@@ -598,10 +604,17 @@ export function updateProject(
     'description' in input
       ? normalizeNullableText(input.description, 'Description', MAX_DESCRIPTION_LENGTH)
       : current.description;
+  const startDate =
+    'startDate' in input
+      ? normalizeIsoDate(input.startDate, 'Start Date')
+      : current.start_date;
   const dueDate =
     'dueDate' in input
       ? normalizeIsoDate(input.dueDate, 'Due Date')
       : current.due_date;
+  if (startDate > dueDate) {
+    throw new ProjectError(400, 'Start Date must be on or before Due Date.');
+  }
   const onHold =
     'onHold' in input ? normalizeOnHold(input.onHold) : current.status === 'on_hold';
   const stakeholders =
@@ -635,9 +648,9 @@ export function updateProject(
     insertProjectAttachments(db, id, attachments, now);
     db.prepare(
       `UPDATE projects
-       SET title = ?, description = ?, due_date = ?, updated_at = ?
+       SET title = ?, description = ?, start_date = ?, due_date = ?, updated_at = ?
        WHERE id = ?`,
-    ).run(title, description, dueDate, now, id);
+    ).run(title, description, startDate, dueDate, now, id);
     replaceProjectStakeholders(db, id, stakeholders);
     if (onHold) {
       db.prepare("UPDATE projects SET status = 'on_hold' WHERE id = ?").run(id);

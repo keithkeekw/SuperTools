@@ -919,6 +919,7 @@ export interface Project {
   id: string;
   title: string;
   description: string | null;
+  startDate: string;
   dueDate: string;
   status: ProjectStatus;
   progress: number;
@@ -962,6 +963,7 @@ export interface ProjectDetail extends Project {
 export interface CreateProjectRequest {
   title: string;
   description?: string | null;
+  startDate: string;
   dueDate: string;
   onHold?: boolean;
   stakeholders?: string[];
@@ -971,6 +973,7 @@ export interface CreateProjectRequest {
 export interface UpdateProjectRequest {
   title?: string;
   description?: string | null;
+  startDate?: string;
   dueDate?: string;
   onHold?: boolean;
   stakeholders?: string[];

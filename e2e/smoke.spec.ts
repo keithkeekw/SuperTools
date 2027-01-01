@@ -87,6 +87,7 @@ test('creates a project, task, milestone, and Gantt chart', async ({ page }) => 
   await page.getByRole('button', { name: 'Add Project' }).click();
   const projectDialog = page.getByRole('dialog');
   await projectDialog.locator('#project-title').fill('Smoke Project');
+  await projectDialog.locator('#project-start-date').fill('2027-05-01');
   await projectDialog.locator('#project-due-date').fill('2027-06-30');
   await projectDialog.locator('#project-description').fill('Smoke project description');
   await projectDialog.locator('#project-stakeholders').fill('Alice Example');
@@ -101,6 +102,7 @@ test('creates a project, task, milestone, and Gantt chart', async ({ page }) => 
   await projectLink.click();
   await expect(page).toHaveURL(/\/tools\/projects\//);
   await expect(page.getByRole('heading', { name: 'Smoke Project' })).toBeVisible();
+  await expect(page.getByText('01/05/2027')).toBeVisible();
   await expect(page.getByText('Smoke project description')).toBeVisible();
   await expect(page.getByText('Alice Example')).toBeVisible();
   await expect(page.getByText('Bob Example')).toBeVisible();

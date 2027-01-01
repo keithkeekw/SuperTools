@@ -229,6 +229,7 @@ export default function ProjectDetailPage() {
     await updateProject(existing.id, {
       title: values.title,
       description: values.description.length > 0 ? values.description : null,
+      startDate: values.startDate,
       dueDate: values.dueDate,
       onHold: values.onHold,
       stakeholders: values.stakeholders,
@@ -410,6 +411,10 @@ export default function ProjectDetailPage() {
                 >
                   {projectStatusLabel(project.status)}
                 </Badge>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Start Date: </span>
+                {formatProjectDate(project.startDate)}
               </div>
               <div>
                 <span className="text-muted-foreground">Due Date: </span>

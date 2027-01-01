@@ -213,6 +213,7 @@ export default function ProjectsTool() {
     const base = {
       title: values.title,
       description: values.description.length > 0 ? values.description : null,
+      startDate: values.startDate,
       dueDate: values.dueDate,
       onHold: values.onHold,
       stakeholders: values.stakeholders,

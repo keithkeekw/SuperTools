@@ -175,6 +175,7 @@ export function ProjectGantt({
 
   const anchorDate = useMemo(() => {
     const dates = [
+      project.startDate,
       project.dueDate,
       ...project.tasks.map((task) => task.startDate),
       ...project.milestones.map((milestone) => milestone.date),

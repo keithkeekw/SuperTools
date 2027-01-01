@@ -202,6 +202,7 @@ describe('database migrations', () => {
       '0034_chat_deepseek_web.sql',
       '0035_projects.sql',
       '0036_project_stakeholders.sql',
+      '0037_project_start_date.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -251,6 +252,7 @@ describe('database migrations', () => {
       '0034_chat_deepseek_web.sql',
       '0035_projects.sql',
       '0036_project_stakeholders.sql',
+      '0037_project_start_date.sql',
     ]);
     second.close();
   });
@@ -3338,6 +3340,7 @@ describe('projects tool', () => {
         payload: {
           title: 'Website Launch',
           description: 'Launch the new website.',
+          startDate: '2027-05-01',
           dueDate: '2027-06-30',
           stakeholders: ['Alice Example', 'Bob Example', 'alice example'],
           attachments: [
@@ -3354,6 +3357,7 @@ describe('projects tool', () => {
       expect(project).toMatchObject({
         title: 'Website Launch',
         description: 'Launch the new website.',
+        startDate: '2027-05-01',
         dueDate: '2027-06-30',
         status: 'initiate',
         progress: 0,
@@ -3371,6 +3375,13 @@ describe('projects tool', () => {
       expect(updatedStakeholders.json().stakeholders).toEqual([
         'Carol Stakeholder',
       ]);
+
+      const invalidProjectDates = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}`,
+        payload: { startDate: '2027-07-01' },
+      });
+      expect(invalidProjectDates.statusCode).toBe(400);
 
       const listed = await app.inject({
         method: 'GET',

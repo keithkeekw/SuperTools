@@ -35,6 +35,7 @@ import {
 export interface ProjectFormValues {
   title: string;
   description: string;
+  startDate: string;
   dueDate: string;
   onHold: boolean;
   stakeholders: string[];
@@ -57,6 +58,7 @@ export function ProjectFormDialog({
 }: ProjectFormDialogProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [onHold, setOnHold] = useState(false);
   const [stakeholders, setStakeholders] = useState<string[]>([]);
@@ -72,6 +74,7 @@ export function ProjectFormDialog({
     if (!open) return;
     setTitle(project?.title ?? '');
     setDescription(project?.description ?? '');
+    setStartDate(project?.startDate ?? '');
     setDueDate(project?.dueDate ?? '');
     setOnHold(project?.status === 'on_hold');
     setStakeholders(project?.stakeholders ?? []);
@@ -159,7 +162,16 @@ export function ProjectFormDialog({
   }
 
   const titleFilled = title.trim().length > 0 && title.trim().length <= 200;
-  const canSave = titleFilled && dueDate.length > 0 && !saving;
+  const dateError =
+    startDate.length > 0 && dueDate.length > 0 && startDate > dueDate
+      ? 'Start Date must be on or before Due Date.'
+      : null;
+  const canSave =
+    titleFilled &&
+    startDate.length > 0 &&
+    dueDate.length > 0 &&
+    !dateError &&
+    !saving;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -171,6 +183,7 @@ export function ProjectFormDialog({
         {
           title: title.trim(),
           description: description.trim(),
+          startDate,
           dueDate,
           onHold,
           stakeholders,
@@ -226,18 +239,33 @@ export function ProjectFormDialog({
               )}
             </Field>
 
-            <Field>
-              <FieldLabel htmlFor="project-due-date">Due Date</FieldLabel>
-              <Input
-                id="project-due-date"
-                type="date"
-                value={dueDate}
-                onChange={(event) => {
-                  setDueDate(event.target.value);
-                  setFormError(null);
-                }}
-              />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field data-invalid={dateError ? true : undefined}>
+                <FieldLabel htmlFor="project-start-date">Start Date</FieldLabel>
+                <Input
+                  id="project-start-date"
+                  type="date"
+                  value={startDate}
+                  onChange={(event) => {
+                    setStartDate(event.target.value);
+                    setFormError(null);
+                  }}
+                />
+                {dateError && <FieldError>{dateError}</FieldError>}
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="project-due-date">Due Date</FieldLabel>
+                <Input
+                  id="project-due-date"
+                  type="date"
+                  value={dueDate}
+                  onChange={(event) => {
+                    setDueDate(event.target.value);
+                    setFormError(null);
+                  }}
+                />
+              </Field>
+            </div>
 
             <Field>
               <FieldLabel htmlFor="project-description">Description</FieldLabel>

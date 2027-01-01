@@ -165,6 +165,7 @@ function buildProjectsRows(projects: readonly Project[]): string[][] {
   const rows: string[][] = [
     [
       'Title',
+      'Start Date',
       'Due Date',
       'Status',
       'Progress %',
@@ -177,6 +178,7 @@ function buildProjectsRows(projects: readonly Project[]): string[][] {
   for (const project of projects) {
     rows.push([
       project.title,
+      formatProjectDate(project.startDate),
       formatProjectDate(project.dueDate),
       projectStatusLabel(project.status),
       String(project.progress),
@@ -210,7 +212,7 @@ export function downloadProjectsTableExport(
     {
       name: 'Projects',
       rows: buildProjectsRows(projects),
-      widths: [28, 14, 14, 12, 12, 32, 50, 36],
+      widths: [28, 14, 14, 14, 12, 12, 32, 50, 36],
     },
   ]);
   triggerDownload(
@@ -229,6 +231,7 @@ function buildProjectDetailSheets(
     ['Field', 'Value'],
     ['Title', project.title],
     ['Description', project.description ?? ''],
+    ['Start Date', formatProjectDate(project.startDate)],
     ['Due Date', formatProjectDate(project.dueDate)],
     ['Status', projectStatusLabel(project.status)],
     ['Progress %', String(project.progress)],
