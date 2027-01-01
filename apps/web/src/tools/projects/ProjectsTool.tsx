@@ -517,29 +517,30 @@ export default function ProjectsTool() {
                     Progress {sortIcon('progress')}
                   </button>
                 </TableHead>
-                <TableHead>Tasks</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="w-16">Tasks</TableHead>
+                <TableHead className="w-28 text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredProjects.map((project) => (
                 <TableRow key={project.id}>
-                  <TableCell className="w-72 max-w-72 whitespace-normal">
-                    <div className="max-w-72">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <Link
-                          to={`/tools/projects/${project.id}`}
-                          className="font-medium text-foreground hover:text-primary hover:underline"
-                        >
-                          {project.title}
-                        </Link>
-                        {project.archived && (
-                          <Badge variant="secondary">Archived</Badge>
-                        )}
-                      </div>
+                  <TableCell className="w-[30rem] max-w-[30rem] whitespace-nowrap">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Link
+                        to={`/tools/projects/${project.id}`}
+                        title={project.title}
+                        className="max-w-[14rem] shrink-0 truncate font-medium text-foreground hover:text-primary hover:underline"
+                      >
+                        {project.title}
+                      </Link>
+                      {project.archived && (
+                        <Badge variant="secondary" className="shrink-0">
+                          Archived
+                        </Badge>
+                      )}
                       {project.description && (
                         <span
-                          className="block max-w-72 truncate text-xs text-muted-foreground"
+                          className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
                           title={project.description}
                         >
                           {project.description}
@@ -559,8 +560,8 @@ export default function ProjectsTool() {
                   <TableCell className="min-w-44">
                     <ProjectProgress value={project.progress} />
                   </TableCell>
-                  <TableCell>{project.taskCount}</TableCell>
-                  <TableCell>
+                  <TableCell className="w-16">{project.taskCount}</TableCell>
+                  <TableCell className="w-28">
                     <div className="flex justify-end gap-1">
                       <Button
                         type="button"
