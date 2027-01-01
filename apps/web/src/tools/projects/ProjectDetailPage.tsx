@@ -10,7 +10,6 @@ import type {
 import {
   ArchiveIcon,
   ArrowLeftIcon,
-  CalendarRangeIcon,
   ChartGanttIcon,
   CircleAlertIcon,
   Columns3Icon,
@@ -20,7 +19,6 @@ import {
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
-  Trash2Icon,
 } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -54,7 +52,6 @@ import {
   deleteProjectTaskDependency,
   getProject,
   projectAttachmentUrl,
-  projectTaskAttachmentUrl,
   unarchiveProject,
   updateProject,
   updateProjectMilestone,
@@ -67,6 +64,7 @@ import {
 } from './ProjectFormDialog';
 import { ProjectGantt } from './ProjectGantt';
 import { ProjectKanban } from './ProjectKanban';
+import { ProjectTaskGroup } from './ProjectTaskGroup';
 import { ProjectMilestoneDialog } from './ProjectMilestoneDialog';
 import { ProjectProgress } from './ProjectProgress';
 import {
@@ -85,8 +83,6 @@ import {
   groupTasksByCategory,
   projectStatusBadgeClass,
   projectStatusLabel,
-  projectTaskStatusBadgeClass,
-  projectTaskStatusLabel,
 } from './project-utils';
 
 export default function ProjectDetailPage() {
@@ -581,117 +577,18 @@ export default function ProjectDetailPage() {
             </div>
           ) : (
             taskGroups.map((group) => (
-              <div
+              <ProjectTaskGroup
                 key={group.category}
-                className="rounded-2xl border border-border bg-card p-4"
-              >
-                <div className="mb-3 flex items-center gap-2">
-                  <h2 className="m-0 font-heading text-base font-semibold">
-                    {group.category}
-                  </h2>
-                  <Badge variant="secondary">{group.tasks.length}</Badge>
-                </div>
-                <div className="flex flex-col gap-3">
-                  {group.tasks.map((task) => (
-                    <div
-                      key={task.id}
-                      className="rounded-xl border border-border bg-background p-3"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-foreground">
-                              {task.title}
-                            </span>
-                            <Badge
-                              variant="outline"
-                              className={projectTaskStatusBadgeClass(task.status)}
-                            >
-                              {projectTaskStatusLabel(task.status)}
-                            </Badge>
-                            {task.isMilestone && (
-                              <Badge variant="outline">Milestone</Badge>
-                            )}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                            <span className="inline-flex items-center gap-1">
-                              <CalendarRangeIcon className="size-3.5" />
-                              {formatProjectDate(task.startDate)} →{' '}
-                              {formatProjectDate(task.dueDate)}
-                            </span>
-                            {task.dependsOnIds.length > 0 && (
-                              <span>
-                                Depends on:{' '}
-                                {task.dependsOnIds
-                                  .map((id) => taskById.get(id)?.title ?? id)
-                                  .join(', ')}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Edit ${task.title}`}
-                            title={`Edit ${task.title}`}
-                            onClick={() => openEditTask(task)}
-                          >
-                            <PencilIcon />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete ${task.title}`}
-                            title={`Delete ${task.title}`}
-                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => {
-                              setDeleteTaskError(null);
-                              setDeleteTaskTarget(task);
-                            }}
-                          >
-                            <Trash2Icon />
-                          </Button>
-                        </div>
-                      </div>
-                      <ProjectProgress
-                        value={task.progress}
-                        className="mt-3 max-w-md"
-                      />
-                      {task.notes && (
-                        <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                          {task.notes}
-                        </p>
-                      )}
-                      {task.attachments.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {task.attachments.map((attachment) => (
-                            <a
-                              key={attachment.id}
-                              href={projectTaskAttachmentUrl(
-                                project.id,
-                                task.id,
-                                attachment.id,
-                              )}
-                              download={attachment.name}
-                              className="inline-flex max-w-64 items-center gap-1.5 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-xs text-primary hover:bg-muted"
-                              title={`Download ${attachment.name}`}
-                            >
-                              <PaperclipIcon className="size-3 shrink-0" />
-                              <span className="truncate">{attachment.name}</span>
-                              <span className="text-muted-foreground">
-                                {formatFileSize(attachment.size)}
-                              </span>
-                            </a>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
+                projectId={project.id}
+                category={group.category}
+                tasks={group.tasks}
+                taskById={taskById}
+                onEditTask={openEditTask}
+                onDeleteTask={(task) => {
+                  setDeleteTaskError(null);
+                  setDeleteTaskTarget(task);
+                }}
+              />
             ))
           )}
         </div>
