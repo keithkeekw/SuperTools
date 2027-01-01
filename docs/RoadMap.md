@@ -22,15 +22,13 @@ Built in Milestone 13. A local file vault to store various types of files.
 - Search, type/folder/tag filters, sorting, preview/details, download, delete
   confirmation, bulk move/tag/delete, and Backup/Restore coverage.
 
-## Planned Tools
-
 ### Project
 
-A tool for users to manage projects.
+Implemented as Milestone 16. A tool for users to manage projects.
 
 - Create, organize, and track projects.
-- Manage project details, status, and related work in one place.
-- Surface project progress and updates from the SuperTools shell.
+- Manage project details, progress, tasks, milestones, attachments, and Gantt timelines.
+- Search/filter/sort projects and export list/detail views.
 
 ## Status
 
@@ -38,4 +36,4 @@ A tool for users to manage projects.
 | --- | --- |
 | Vault | Implemented (Milestone 13) |
 | Reliability, hardening & Playwright smoke tests | Implemented (Milestone 15) |
-| Project | Planned |
+| Project | Implemented (Milestone 16) |

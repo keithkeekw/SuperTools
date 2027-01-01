@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import type { ComponentType, LazyExoticComponent } from 'react';
 import {
   BookmarkIcon,
+  FolderKanbanIcon,
   IdCardIcon,
   ListChecksIcon,
   MessageSquareIcon,
@@ -82,5 +83,13 @@ export const toolRegistry: readonly ToolDefinition[] = [
     path: '/tools/chat',
     icon: MessageSquareIcon,
     component: lazy(() => import('./chat/ChatTool')),
+  },
+  {
+    id: 'projects',
+    name: 'Projects',
+    description: 'Manage projects, tasks, milestones, and timelines.',
+    path: '/tools/projects',
+    icon: FolderKanbanIcon,
+    component: lazy(() => import('./projects/ProjectsTool')),
   },
 ];

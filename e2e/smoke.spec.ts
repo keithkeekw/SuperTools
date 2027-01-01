@@ -78,6 +78,99 @@ test('creates a note with autosave and preview', async ({ page }) => {
   await expect(page.getByText('Smoke test task').first()).toBeVisible();
 });
 
+test('creates a project, task, milestone, and Gantt chart', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await expect(page).toHaveURL(/\/tools\/projects$/);
+  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add Project' }).click();
+  const projectDialog = page.getByRole('dialog');
+  await projectDialog.locator('#project-title').fill('Smoke Project');
+  await projectDialog.locator('#project-due-date').fill('2027-06-30');
+  await projectDialog.locator('#project-description').fill('Smoke project description');
+  await projectDialog.getByRole('button', { name: 'Create Project' }).click();
+  await expect(projectDialog).not.toBeVisible();
+
+  const projectLink = page.getByRole('link', { name: 'Smoke Project', exact: true });
+  await expect(projectLink).toBeVisible();
+  await projectLink.click();
+  await expect(page).toHaveURL(/\/tools\/projects\//);
+  await expect(page.getByRole('heading', { name: 'Smoke Project' })).toBeVisible();
+  await expect(page.getByText('Smoke project description')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add Task' }).first().click();
+  const taskDialog = page.getByRole('dialog');
+  await taskDialog.locator('#project-task-title').fill('Smoke Task');
+  await taskDialog.locator('#project-task-category').fill('Phase 1');
+  await taskDialog.locator('#project-task-start').fill('2027-06-01');
+  await taskDialog.locator('#project-task-due').fill('2027-06-02');
+  await taskDialog
+    .getByLabel('Task progress percentage')
+    .fill('50');
+  await taskDialog.getByRole('button', { name: 'Create Task' }).click();
+  await expect(taskDialog).not.toBeVisible();
+  await expect(page.getByText('Smoke Task')).toBeVisible();
+  await expect(page.getByText('Phase 1')).toBeVisible();
+  await expect(page.getByText('In-Progress')).toBeVisible();
+  await expect(page.getByText('50%').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add Task' }).first().click();
+  const secondTaskDialog = page.getByRole('dialog');
+  await secondTaskDialog.locator('#project-task-title').fill('Smoke Task 2');
+  await secondTaskDialog.locator('#project-task-category').fill('Phase 2');
+  await secondTaskDialog.locator('#project-task-start').fill('2027-06-03');
+  await secondTaskDialog.locator('#project-task-due').fill('2027-06-04');
+  await secondTaskDialog
+    .getByLabel('Task progress percentage')
+    .fill('100');
+  await secondTaskDialog.getByRole('button', { name: 'Create Task' }).click();
+  await expect(secondTaskDialog).not.toBeVisible();
+  await expect(page.getByText('75%').first()).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Gantt chart' }).click();
+  await expect(page.locator('[data-slot="gantt-bar"]').first()).toBeVisible();
+  const sourceHandle = page.getByLabel('Create dependency from Smoke Task', {
+    exact: true,
+  });
+  const targetBar = page
+    .locator('[data-slot="gantt-bar"]')
+    .filter({ has: page.getByLabel('Create dependency from Smoke Task 2', { exact: true }) });
+  const sourceBox = await sourceHandle.boundingBox();
+  const targetBox = await targetBar.boundingBox();
+  expect(sourceBox).toBeTruthy();
+  expect(targetBox).toBeTruthy();
+  if (sourceBox && targetBox) {
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 8 });
+    await page.mouse.up();
+  }
+  await expect(page.locator('[data-slot="gantt-dependency-hit"]')).toHaveCount(1);
+  await page
+    .locator('[data-slot="gantt-dependency-hit"]')
+    .first()
+    .dispatchEvent('click');
+  await page.getByRole('button', { name: 'Remove dependency' }).click();
+  await expect(page.locator('[data-slot="gantt-dependency-hit"]')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Add Milestone' }).click();
+  const milestoneDialog = page.getByRole('dialog');
+  await milestoneDialog.locator('#project-milestone-title').fill('Approval');
+  await milestoneDialog.locator('#project-milestone-date').fill('2027-06-15');
+  await milestoneDialog.getByRole('button', { name: 'Add Milestone' }).click();
+  await expect(milestoneDialog).not.toBeVisible();
+  await expect(page.getByText('Approval').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Back to Projects' }).click();
+  await expect(page).toHaveURL(/\/tools\/projects$/);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Export' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^projects-.*\.xlsx$/);
+});
+
 test('creates and opens a bookmark without external network access', async ({
   page,
 }) => {

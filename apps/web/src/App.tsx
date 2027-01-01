@@ -43,6 +43,9 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const EmployeeDetailPage = lazy(
   () => import('./tools/ems/EmployeeDetailPage'),
 );
+const ProjectDetailPage = lazy(
+  () => import('./tools/projects/ProjectDetailPage'),
+);
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 
@@ -265,6 +268,14 @@ export function App() {
               element={
                 <ToolRouteGuard toolId="ems" toolName="EMS">
                   <EmployeeDetailPage />
+                </ToolRouteGuard>
+              }
+            />
+            <Route
+              path="/tools/projects/:projectId"
+              element={
+                <ToolRouteGuard toolId="projects" toolName="Projects">
+                  <ProjectDetailPage />
                 </ToolRouteGuard>
               }
             />

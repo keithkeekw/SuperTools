@@ -898,3 +898,118 @@ export type AskStreamEvent =
   | { type: 'suggestions'; suggestions: string[] }
   | { type: 'done'; message: AskMessage }
   | { type: 'error'; message: string };
+
+export type ProjectStatus = 'initiate' | 'in_progress' | 'on_hold' | 'completed';
+
+export interface ProjectAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  createdAt: string;
+}
+
+export interface NewProjectAttachment {
+  name: string;
+  mimeType?: string;
+  dataBase64: string;
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  description: string | null;
+  dueDate: string;
+  status: ProjectStatus;
+  progress: number;
+  taskCount: number;
+  attachments: ProjectAttachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectTask {
+  id: string;
+  projectId: string;
+  title: string;
+  category: string | null;
+  startDate: string;
+  dueDate: string;
+  notes: string | null;
+  progress: number;
+  isMilestone: boolean;
+  dependsOnIds: string[];
+  attachments: ProjectAttachment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectMilestone {
+  id: string;
+  projectId: string;
+  title: string;
+  date: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectDetail extends Project {
+  tasks: ProjectTask[];
+  milestones: ProjectMilestone[];
+}
+
+export interface CreateProjectRequest {
+  title: string;
+  description?: string | null;
+  dueDate: string;
+  onHold?: boolean;
+  attachments?: NewProjectAttachment[];
+}
+
+export interface UpdateProjectRequest {
+  title?: string;
+  description?: string | null;
+  dueDate?: string;
+  onHold?: boolean;
+  attachments?: NewProjectAttachment[];
+  removeAttachmentIds?: string[];
+}
+
+export interface CreateProjectTaskRequest {
+  title: string;
+  category?: string | null;
+  startDate: string;
+  dueDate: string;
+  notes?: string | null;
+  progress: number;
+  isMilestone?: boolean;
+  dependsOnIds?: string[];
+  attachments?: NewProjectAttachment[];
+}
+
+export interface UpdateProjectTaskRequest {
+  title?: string;
+  category?: string | null;
+  startDate?: string;
+  dueDate?: string;
+  notes?: string | null;
+  progress?: number;
+  isMilestone?: boolean;
+  dependsOnIds?: string[];
+  attachments?: NewProjectAttachment[];
+  removeAttachmentIds?: string[];
+}
+
+export interface CreateProjectMilestoneRequest {
+  title: string;
+  date: string;
+}
+
+export interface UpdateProjectMilestoneRequest {
+  title?: string;
+  date?: string;
+}
+
+export interface CreateProjectDependencyRequest {
+  dependsOnTaskId: string;
+}

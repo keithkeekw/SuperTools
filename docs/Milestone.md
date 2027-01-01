@@ -1971,6 +1971,31 @@ Follow-up work after Export Notes and cached bookmark favicons:
 - Docs/release hygiene: setup, scripts, testing, favicon behavior, and
   cross-platform notes updated; no push/tag/release without explicit request.
 
+## 21. Milestone 16 — Projects tool (id: projects)
+
+**Status:** implemented and verified on macOS.
+
+- Registered as the seventh tool (`projects`, `/tools/projects`) with detail
+  route `/tools/projects/:projectId` under the disabled-app guard.
+- Migration `0035_projects.sql`: projects, tasks, project milestones, task
+  dependencies, project attachments, task attachments.
+- Project fields: title, description/notes, due date, auto status, progress
+  average, task count, 5 × 5 MB attachments.
+- Auto status: 0% Initiate, 1–99% In-Progress, 100% Completed; manual On-Hold
+  persists until task progress/add/delete changes recalculate.
+- Projects list: search title/description, status + due date range filters,
+  sortable columns, Add/Edit/Delete dialogs, CSV/XLSX export.
+- Project detail: Project Details card, Tasks tab grouped by optional category
+  with 0–100% progress, start/due dates, notes, attachments, milestone tasks,
+  dependencies, and separate milestones; Gantt tab built on copied ReUI Base UI
+  Gantt with day–year scales, zoom, drag/resize, dependency arrows, milestone
+  diamonds, and connector drag/click-delete extensions.
+- Export: project list CSV/XLSX; detail CSV/XLSX with Project and Tasks sheets
+  and attachment filenames.
+- Tests: server CRUD/progress/status/dependency cycle/attachment/cascade tests,
+  Playwright project/task/milestone/Gantt/export smoke flow.
+- Out of scope: multi-user collaboration, sharing, permissions, cloud sync.
+
 ## 20. Later milestones (placeholder)
 
 - **Project** tool (see [`RoadMap.md`](RoadMap.md)).

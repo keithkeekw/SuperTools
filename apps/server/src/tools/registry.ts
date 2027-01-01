@@ -4,6 +4,7 @@ import { bookmarksTool } from './bookmarks/index.ts';
 import { chatTool } from './chat/index.ts';
 import { emsTool } from './ems/index.ts';
 import { notesTool } from './notes/index.ts';
+import { projectsTool } from './projects/index.ts';
 import { todosTool } from './todos/index.ts';
 import { vaultTool } from './vault/index.ts';
 
@@ -25,6 +26,7 @@ export const tools: readonly ToolModule[] = [
   bookmarksTool,
   vaultTool,
   chatTool,
+  projectsTool,
 ];
 
 export function listTools(): ToolSummary[] {

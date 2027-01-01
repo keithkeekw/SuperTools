@@ -254,6 +254,25 @@ lazy
   Data lives in `bookmark_types`, `bookmark_categories`, `bookmarks`, and
   `bookmark_tags` (migrations `0014_bookmarks.sql`, `0015_bookmark_types.sql`,
   and `0020_bookmark_login_type.sql`).
+- **Projects tool (id `projects`):** seventh registered tool (`/tools/projects`,
+  `/api/tools/projects`, label **Projects**, `FolderKanbanIcon`). Migration
+  `0035_projects.sql` stores projects, tasks, separate project milestones,
+  task dependencies, and project/task attachments (BLOB, max 5 × 5 MB, cascade
+  delete). Project progress is the rounded average of task percentages; status
+  auto-maps 0% → Initiate, 1–99% → In-Progress, 100% → Completed, with manual
+  On-Hold recalculated on task progress/add/delete changes. Project list
+  supports URL-backed search, status/due-date filters, sorting, CRUD dialogs,
+  and CSV/XLSX export; detail pages have Tasks (grouped by optional category)
+  and Gantt tabs. Tasks have start/due dates (Start ≤ Due), 0–100% progress,
+  notes, attachments, milestone flag, and same-project dependencies with
+  server-side cycle rejection. Separate milestones render as diamonds. Gantt
+  uses copied ReUI Base UI Gantt components (`src/components/reui/gantt/`,
+  `date-fns`, `@date-fns/tz`, `react-day-picker`) with Cobalt & Slate styling,
+  drag/resize scheduling via `onEventUpdate`, progress fills, dependency
+  arrows, and copied-source extensions for bar `data-event-id`, connector drag
+  handles, clickable dependency hit paths, and selected connector deletion.
+  Detail export writes CSV or XLSX with Project and Tasks sheets plus
+  attachment filenames.
 - **Backup and restore:** Settings → **Backup** (manual only) downloads a
   consistent SQLite snapshot via `node:sqlite` `backup()` as
   `supertools-backup-<timestamp>.db`. Restore uploads a raw

@@ -43,6 +43,16 @@ import type {
   ExportNoteRequest,
   HealthResponse,
   Note,
+  Project,
+  ProjectDetail,
+  ProjectMilestone,
+  ProjectTask,
+  CreateProjectMilestoneRequest,
+  CreateProjectRequest,
+  CreateProjectTaskRequest,
+  UpdateProjectMilestoneRequest,
+  UpdateProjectRequest,
+  UpdateProjectTaskRequest,
   ReembedAllResponse,
   ReorderTodosRequest,
   RestoreBackupResponse,
@@ -1229,4 +1239,151 @@ export async function streamAskMessage(
       // Ignore cancellation errors.
     }
   }
+}
+
+export function getProjects(): Promise<Project[]> {
+  return requestJson<Project[]>('/api/tools/projects');
+}
+
+export function getProject(id: string): Promise<ProjectDetail> {
+  return requestJson<ProjectDetail>(
+    `/api/tools/projects/${encodeURIComponent(id)}`,
+  );
+}
+
+export function createProject(input: CreateProjectRequest): Promise<Project> {
+  return requestJson<Project>('/api/tools/projects', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateProject(
+  id: string,
+  input: UpdateProjectRequest,
+): Promise<Project> {
+  return requestJson<Project>(`/api/tools/projects/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteProject(id: string): Promise<void> {
+  return requestJson<void>(`/api/tools/projects/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function createProjectTask(
+  projectId: string,
+  input: CreateProjectTaskRequest,
+): Promise<ProjectTask> {
+  return requestJson<ProjectTask>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/tasks`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function updateProjectTask(
+  projectId: string,
+  taskId: string,
+  input: UpdateProjectTaskRequest,
+): Promise<ProjectTask> {
+  return requestJson<ProjectTask>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteProjectTask(
+  projectId: string,
+  taskId: string,
+): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function createProjectMilestone(
+  projectId: string,
+  input: CreateProjectMilestoneRequest,
+): Promise<ProjectMilestone> {
+  return requestJson<ProjectMilestone>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/milestones`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function updateProjectMilestone(
+  projectId: string,
+  milestoneId: string,
+  input: UpdateProjectMilestoneRequest,
+): Promise<ProjectMilestone> {
+  return requestJson<ProjectMilestone>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestoneId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteProjectMilestone(
+  projectId: string,
+  milestoneId: string,
+): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestoneId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function addProjectTaskDependency(
+  projectId: string,
+  taskId: string,
+  dependsOnTaskId: string,
+): Promise<ProjectTask> {
+  return requestJson<ProjectTask>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/dependencies`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ dependsOnTaskId }),
+    },
+  );
+}
+
+export function deleteProjectTaskDependency(
+  projectId: string,
+  taskId: string,
+  dependsOnTaskId: string,
+): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/dependencies/${encodeURIComponent(dependsOnTaskId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function projectAttachmentUrl(
+  projectId: string,
+  attachmentId: string,
+): string {
+  return `/api/tools/projects/${encodeURIComponent(projectId)}/attachments/${encodeURIComponent(attachmentId)}`;
+}
+
+export function projectTaskAttachmentUrl(
+  projectId: string,
+  taskId: string,
+  attachmentId: string,
+): string {
+  return `/api/tools/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`;
 }

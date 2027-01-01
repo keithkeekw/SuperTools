@@ -93,6 +93,11 @@ describe('buildApp', () => {
         name: 'Chat',
         description: 'Chat with the configured AI model, with plans, checkpoints, and web tools.',
       },
+      {
+        id: 'projects',
+        name: 'Projects',
+        description: 'Manage projects, tasks, milestones, and timelines.',
+      },
     ]);
 
     await app.close();
@@ -195,6 +200,7 @@ describe('database migrations', () => {
       '0032_bookmark_favicons.sql',
       '0033_ai_model.sql',
       '0034_chat_deepseek_web.sql',
+      '0035_projects.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -242,6 +248,7 @@ describe('database migrations', () => {
       '0032_bookmark_favicons.sql',
       '0033_ai_model.sql',
       '0034_chat_deepseek_web.sql',
+      '0035_projects.sql',
     ]);
     second.close();
   });
@@ -2530,6 +2537,7 @@ describe('app visibility settings', () => {
           { id: 'bookmarks', enabled: true },
           { id: 'vault', enabled: true },
           { id: 'chat', enabled: true },
+          { id: 'projects', enabled: true },
           { id: 'demo', enabled: true },
         ],
       });
@@ -2551,6 +2559,7 @@ describe('app visibility settings', () => {
           { id: 'bookmarks', enabled: true },
           { id: 'vault', enabled: true },
           { id: 'chat', enabled: true },
+          { id: 'projects', enabled: true },
           { id: 'demo', enabled: false },
         ],
       });
@@ -2581,6 +2590,7 @@ describe('app visibility settings', () => {
           { id: 'bookmarks', enabled: true },
           { id: 'vault', enabled: true },
           { id: 'chat', enabled: true },
+          { id: 'projects', enabled: true },
           { id: 'demo', enabled: false },
         ],
       });
@@ -2596,7 +2606,7 @@ describe('app visibility settings', () => {
         method: 'PUT',
         url: '/api/settings/apps/order',
         payload: {
-          ids: ['demo', 'ems', 'todos', 'notes', 'bookmarks', 'vault', 'chat'],
+          ids: ['demo', 'ems', 'todos', 'notes', 'bookmarks', 'vault', 'chat', 'projects'],
         },
       });
       expect(reordered.statusCode).toBe(200);
@@ -2608,6 +2618,7 @@ describe('app visibility settings', () => {
         'bookmarks',
         'vault',
         'chat',
+        'projects',
       ]);
 
       const afterReorder = await app.inject({ method: 'GET', url: '/api/settings/apps' });
@@ -2619,6 +2630,7 @@ describe('app visibility settings', () => {
         'bookmarks',
         'vault',
         'chat',
+        'projects',
       ]);
 
       const invalidOrder = await app.inject({
@@ -2654,6 +2666,7 @@ describe('app visibility settings', () => {
         'bookmarks',
         'vault',
         'chat',
+        'projects',
       ]);
 
       await app.close();
@@ -3305,6 +3318,244 @@ describe('notes tool', () => {
       expect(strFromU8(untitledResponse.rawPayload)).toContain(
         '# Untitled Note',
       );
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('projects tool', () => {
+  it('manages projects, tasks, progress, milestones, dependencies, and attachments', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/tools/projects',
+        payload: {
+          title: 'Website Launch',
+          description: 'Launch the new website.',
+          dueDate: '2027-06-30',
+          attachments: [
+            {
+              name: 'brief.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from('Project brief').toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      const project = created.json();
+      expect(project).toMatchObject({
+        title: 'Website Launch',
+        description: 'Launch the new website.',
+        dueDate: '2027-06-30',
+        status: 'initiate',
+        progress: 0,
+        taskCount: 0,
+      });
+      expect(project.attachments).toHaveLength(1);
+
+      const listed = await app.inject({
+        method: 'GET',
+        url: '/api/tools/projects',
+      });
+      expect(listed.statusCode).toBe(200);
+      expect(listed.json()).toHaveLength(1);
+      expect(listed.json()[0]).toMatchObject({
+        id: project.id,
+        progress: 0,
+        taskCount: 0,
+      });
+
+      const attachmentResponse = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}/attachments/${project.attachments[0].id}`,
+      });
+      expect(attachmentResponse.statusCode).toBe(200);
+      expect(attachmentResponse.body).toBe('Project brief');
+
+      const taskOneResponse = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/tasks`,
+        payload: {
+          title: 'Design',
+          category: 'Phase 1',
+          startDate: '2027-06-01',
+          dueDate: '2027-06-10',
+          notes: 'Design pages',
+          progress: 50,
+        },
+      });
+      expect(taskOneResponse.statusCode).toBe(201);
+      const taskOne = taskOneResponse.json();
+      let detail = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}`,
+      });
+      expect(detail.json()).toMatchObject({
+        status: 'in_progress',
+        progress: 50,
+        taskCount: 1,
+      });
+
+      const onHold = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}`,
+        payload: { onHold: true },
+      });
+      expect(onHold.json()).toMatchObject({ status: 'on_hold' });
+
+      const taskTwoResponse = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/tasks`,
+        payload: {
+          title: 'Build',
+          category: 'Phase 2',
+          startDate: '2027-06-11',
+          dueDate: '2027-06-20',
+          progress: 100,
+          dependsOnIds: [taskOne.id],
+        },
+      });
+      expect(taskTwoResponse.statusCode).toBe(201);
+      const taskTwo = taskTwoResponse.json();
+      expect(taskTwo.dependsOnIds).toEqual([taskOne.id]);
+      detail = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}`,
+      });
+      expect(detail.json()).toMatchObject({
+        status: 'in_progress',
+        progress: 75,
+        taskCount: 2,
+      });
+
+      const cycle = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/tasks/${taskOne.id}/dependencies`,
+        payload: { dependsOnTaskId: taskTwo.id },
+      });
+      expect(cycle.statusCode).toBe(400);
+      expect(cycle.json()).toMatchObject({
+        message: 'Dependencies cannot form a cycle between tasks.',
+      });
+
+      const selfDependency = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/tasks/${taskOne.id}/dependencies`,
+        payload: { dependsOnTaskId: taskOne.id },
+      });
+      expect(selfDependency.statusCode).toBe(400);
+
+      const milestoneTask = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/tasks`,
+        payload: {
+          title: 'Launch day',
+          startDate: '2027-07-01',
+          dueDate: '2027-06-30',
+          progress: 100,
+          isMilestone: true,
+        },
+      });
+      expect(milestoneTask.statusCode).toBe(201);
+      expect(milestoneTask.json()).toMatchObject({
+        startDate: '2027-06-30',
+        dueDate: '2027-06-30',
+        isMilestone: true,
+      });
+
+      const projectMilestone = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/milestones`,
+        payload: { title: 'Approval', date: '2027-06-15' },
+      });
+      expect(projectMilestone.statusCode).toBe(201);
+
+      const updatedMilestone = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}/milestones/${projectMilestone.json().id}`,
+        payload: { date: '2027-06-16' },
+      });
+      expect(updatedMilestone.json()).toMatchObject({ date: '2027-06-16' });
+
+      const taskAttachment = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}/tasks/${taskOne.id}`,
+        payload: {
+          attachments: [
+            {
+              name: 'design.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from('Design notes').toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(taskAttachment.statusCode).toBe(200);
+      const attachmentId = taskAttachment.json().attachments[0].id as string;
+      const taskAttachmentDownload = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}/tasks/${taskOne.id}/attachments/${attachmentId}`,
+      });
+      expect(taskAttachmentDownload.body).toBe('Design notes');
+
+      const invalidProgress = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}/tasks/${taskOne.id}`,
+        payload: { progress: 101 },
+      });
+      expect(invalidProgress.statusCode).toBe(400);
+
+      const invalidDates = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}/tasks/${taskOne.id}`,
+        payload: { startDate: '2027-06-20', dueDate: '2027-06-10' },
+      });
+      expect(invalidDates.statusCode).toBe(400);
+
+      const removedDependency = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/projects/${project.id}/tasks/${taskTwo.id}/dependencies/${taskOne.id}`,
+      });
+      expect(removedDependency.statusCode).toBe(204);
+
+      const completed = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}/tasks/${taskOne.id}`,
+        payload: { progress: 100 },
+      });
+      expect(completed.statusCode).toBe(200);
+      detail = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}`,
+      });
+      expect(detail.json()).toMatchObject({
+        status: 'completed',
+        progress: 100,
+      });
+
+      const deleted = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/projects/${project.id}`,
+      });
+      expect(deleted.statusCode).toBe(204);
+      const counts = app.db
+        .prepare(
+          `SELECT
+             (SELECT COUNT(*) FROM project_tasks WHERE project_id = ?) AS tasks,
+             (SELECT COUNT(*) FROM project_milestones WHERE project_id = ?) AS milestones,
+             (SELECT COUNT(*) FROM project_attachments WHERE project_id = ?) AS attachments`,
+        )
+        .get(project.id, project.id, project.id) as {
+        tasks: number;
+        milestones: number;
+        attachments: number;
+      };
+      expect(counts).toEqual({ tasks: 0, milestones: 0, attachments: 0 });
     } finally {
       await app.close();
     }
