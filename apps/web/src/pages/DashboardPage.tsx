@@ -1016,8 +1016,17 @@ export default function DashboardPage() {
               {showBookmarksCard && <DashboardFavoriteBookmarksCard />}
             </div>
           )}
-          {showProjectsCard && <DashboardOpenProjectsCard />}
-          {showVaultCard && <DashboardFavoriteVaultFilesCard />}
+          {(showProjectsCard || showVaultCard) && (
+            <div
+              className={cn(
+                'grid items-stretch gap-4',
+                showProjectsCard && showVaultCard && 'lg:grid-cols-2',
+              )}
+            >
+              {showProjectsCard && <DashboardOpenProjectsCard />}
+              {showVaultCard && <DashboardFavoriteVaultFilesCard />}
+            </div>
+          )}
         </div>
       )}
     </section>
