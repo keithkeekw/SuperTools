@@ -2,9 +2,9 @@ import { lazy } from 'react';
 import type { ComponentType, LazyExoticComponent } from 'react';
 import {
   BookmarkIcon,
+  CheckIcon,
   FolderKanbanIcon,
   IdCardIcon,
-  ListChecksIcon,
   MessageSquareIcon,
   NotebookPenIcon,
   VaultIcon,
@@ -41,7 +41,7 @@ export const toolRegistry: readonly ToolDefinition[] = [
     name: 'Tasks',
     description: 'Capture, organize, and track tasks.',
     path: '/tools/todos',
-    icon: ListChecksIcon,
+    icon: CheckIcon,
     component: lazy(() => import('./todos/TodosTool')),
   },
   {
