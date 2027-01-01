@@ -524,23 +524,28 @@ export default function ProjectsTool() {
             <TableBody>
               {filteredProjects.map((project) => (
                 <TableRow key={project.id}>
-                  <TableCell className="max-w-72 whitespace-normal">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Link
-                        to={`/tools/projects/${project.id}`}
-                        className="font-medium text-foreground hover:text-primary hover:underline"
-                      >
-                        {project.title}
-                      </Link>
-                      {project.archived && (
-                        <Badge variant="secondary">Archived</Badge>
+                  <TableCell className="w-72 max-w-72 whitespace-normal">
+                    <div className="max-w-72">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <Link
+                          to={`/tools/projects/${project.id}`}
+                          className="font-medium text-foreground hover:text-primary hover:underline"
+                        >
+                          {project.title}
+                        </Link>
+                        {project.archived && (
+                          <Badge variant="secondary">Archived</Badge>
+                        )}
+                      </div>
+                      {project.description && (
+                        <span
+                          className="block max-w-72 truncate text-xs text-muted-foreground"
+                          title={project.description}
+                        >
+                          {project.description}
+                        </span>
                       )}
                     </div>
-                    {project.description && (
-                      <span className="line-clamp-1 text-xs text-muted-foreground">
-                        {project.description}
-                      </span>
-                    )}
                   </TableCell>
                   <TableCell>{formatProjectDate(project.dueDate)}</TableCell>
                   <TableCell>
