@@ -262,8 +262,8 @@ lazy
   auto-maps 0% → Initiate, 1–99% → In-Progress, 100% → Completed, with manual
   On-Hold recalculated on task progress/add/delete changes. Project list
   supports URL-backed search, status/due-date filters, sorting, CRUD dialogs,
-  and CSV/XLSX export; detail pages have Tasks (grouped by optional category),
-  Gantt, and Kanban tabs. Tasks have start/due dates (Start ≤ Due), 0–100% progress,
+  and CSV/XLSX export; detail pages have Tasks (grouped by optional category; cards show status),
+  Gantt, and Kanban tabs; Kanban columns follow task status (Open, On-Going, On-Hold, Pending, Completed). Tasks have start/due dates (Start ≤ Due), 0–100% progress,
   notes, attachments, milestone flag, and same-project dependencies with
   server-side cycle rejection. Separate milestones render as diamonds. Gantt
   uses copied ReUI Base UI Gantt components (`src/components/reui/gantt/`,

@@ -3,6 +3,7 @@ import { strToU8, zipSync } from 'fflate';
 import {
   formatProjectDate,
   projectStatusLabel,
+  projectTaskStatusLabel,
 } from './project-utils';
 
 export type ProjectExportFormat = 'csv' | 'xlsx';
@@ -255,6 +256,7 @@ function buildProjectDetailSheets(
     [
       'Task Title',
       'Category',
+      'Status',
       'Milestone',
       'Start Date',
       'Due Date',
@@ -268,6 +270,7 @@ function buildProjectDetailSheets(
     taskRows.push([
       task.title,
       task.category ?? 'Uncategorized',
+      projectTaskStatusLabel(task.status),
       task.isMilestone ? 'Yes' : 'No',
       formatProjectDate(task.startDate),
       formatProjectDate(task.dueDate),
@@ -281,7 +284,7 @@ function buildProjectDetailSheets(
   }
   return [
     { name: 'Project', rows: projectRows, widths: [20, 70] },
-    { name: 'Tasks', rows: taskRows, widths: [28, 18, 10, 14, 14, 11, 50, 30, 30] },
+    { name: 'Tasks', rows: taskRows, widths: [28, 18, 14, 10, 14, 14, 11, 50, 30, 30] },
   ];
 }
 

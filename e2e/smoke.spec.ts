@@ -172,12 +172,14 @@ test('creates a project, task, milestone, and Gantt chart', async ({ page }) => 
   await expect(page.getByText('Approval').first()).toBeVisible();
 
   await page.getByRole('tab', { name: 'Kanban board' }).click();
-  await expect(page.getByText('Not Started')).toBeVisible();
-  await expect(page.getByText('In Progress')).toBeVisible();
+  await expect(page.getByText('Open', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('On-Going', { exact: true })).toBeVisible();
+  await expect(page.getByText('On-Hold', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pending', { exact: true })).toBeVisible();
   await expect(page.getByText('Completed').first()).toBeVisible();
-  const inProgressColumn = page.locator('[data-kanban-column="in_progress"]');
+  const openColumn = page.locator('[data-kanban-column="open"]');
   const completedColumn = page.locator('[data-kanban-column="completed"]');
-  await expect(inProgressColumn.getByText('Smoke Task')).toBeVisible();
+  await expect(openColumn.getByText('Smoke Task', { exact: true })).toBeVisible();
   const moveHandle = page.getByLabel('Move Smoke Task', { exact: true });
   const moveBox = await moveHandle.boundingBox();
   const completedBox = await completedColumn.boundingBox();
@@ -187,7 +189,7 @@ test('creates a project, task, milestone, and Gantt chart', async ({ page }) => 
     await page.mouse.move(completedBox.x + completedBox.width / 2, completedBox.y + completedBox.height / 2, { steps: 8 });
     await page.mouse.up();
   }
-  await expect(completedColumn.getByText('Smoke Task')).toBeVisible();
+  await expect(completedColumn.getByText('Smoke Task', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Back to Projects' }).click();
   await expect(page).toHaveURL(/\/tools\/projects$/);

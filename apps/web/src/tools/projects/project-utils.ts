@@ -2,6 +2,7 @@ import type {
   Project,
   ProjectStatus,
   ProjectTask,
+  ProjectTaskStatus,
 } from '@supertools/shared';
 
 export const PROJECT_STATUS_OPTIONS: {
@@ -48,6 +49,48 @@ export function projectStatusBadgeClass(status: ProjectStatus): string {
     return 'border-warning/30 bg-warning/10 text-warning';
   }
   return 'border-success/30 bg-success/10 text-success';
+}
+
+export const PROJECT_TASK_STATUS_OPTIONS: {
+  value: ProjectTaskStatus;
+  label: string;
+}[] = [
+  { value: 'open', label: 'Open' },
+  { value: 'ongoing', label: 'On-Going' },
+  { value: 'on_hold', label: 'On-Hold' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'completed', label: 'Completed' },
+];
+
+export function projectTaskStatusLabel(status: ProjectTaskStatus): string {
+  return (
+    PROJECT_TASK_STATUS_OPTIONS.find((option) => option.value === status)
+      ?.label ?? status
+  );
+}
+
+export function projectTaskStatusBadgeClass(status: ProjectTaskStatus): string {
+  if (status === 'open') {
+    return 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300';
+  }
+  if (status === 'ongoing') {
+    return 'border-cobalt-200 bg-cobalt-50 text-cobalt-700 dark:border-cobalt-800 dark:bg-cobalt-950/40 dark:text-cobalt-300';
+  }
+  if (status === 'on_hold') {
+    return 'border-warning/30 bg-warning/10 text-warning';
+  }
+  if (status === 'pending') {
+    return 'border-border bg-muted text-muted-foreground';
+  }
+  return 'border-success/30 bg-success/10 text-success';
+}
+
+export function projectTaskStatusDotClass(status: ProjectTaskStatus): string {
+  if (status === 'open') return 'bg-muted-foreground';
+  if (status === 'ongoing') return 'bg-primary';
+  if (status === 'on_hold') return 'bg-warning';
+  if (status === 'pending') return 'bg-slate-400';
+  return 'bg-success';
 }
 
 export function formatProjectDate(isoDate: string | null | undefined): string {

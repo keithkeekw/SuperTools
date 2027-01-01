@@ -203,6 +203,7 @@ describe('database migrations', () => {
       '0035_projects.sql',
       '0036_project_stakeholders.sql',
       '0037_project_start_date.sql',
+      '0038_project_task_status.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -253,6 +254,7 @@ describe('database migrations', () => {
       '0035_projects.sql',
       '0036_project_stakeholders.sql',
       '0037_project_start_date.sql',
+      '0038_project_task_status.sql',
     ]);
     second.close();
   });
@@ -3408,6 +3410,7 @@ describe('projects tool', () => {
         payload: {
           title: 'Design',
           category: 'Phase 1',
+          status: 'ongoing',
           startDate: '2027-06-01',
           dueDate: '2027-06-10',
           notes: 'Design pages',
@@ -3416,6 +3419,7 @@ describe('projects tool', () => {
       });
       expect(taskOneResponse.statusCode).toBe(201);
       const taskOne = taskOneResponse.json();
+      expect(taskOne.status).toBe('ongoing');
       let detail = await app.inject({
         method: 'GET',
         url: `/api/tools/projects/${project.id}`,
@@ -3447,7 +3451,16 @@ describe('projects tool', () => {
       });
       expect(taskTwoResponse.statusCode).toBe(201);
       const taskTwo = taskTwoResponse.json();
+      expect(taskTwo.status).toBe('open');
       expect(taskTwo.dependsOnIds).toEqual([taskOne.id]);
+
+      const pendingTask = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}/tasks/${taskTwo.id}`,
+        payload: { status: 'pending' },
+      });
+      expect(pendingTask.statusCode).toBe(200);
+      expect(pendingTask.json().status).toBe('pending');
       detail = await app.inject({
         method: 'GET',
         url: `/api/tools/projects/${project.id}`,

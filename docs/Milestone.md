@@ -1987,7 +1987,7 @@ Follow-up work after Export Notes and cached bookmark favicons:
   sortable columns, Add/Edit/Delete dialogs, CSV/XLSX export.
 - Project detail: Project Details card, Tasks tab grouped by optional category
   with 0–100% progress, start/due dates, notes, attachments, milestone tasks,
-  dependencies, and separate milestones; Gantt tab built on copied ReUI Base UI
+  dependencies, and separate milestones; Kanban board columns map task status. Gantt tab built on copied ReUI Base UI
   Gantt with day–year scales, zoom, drag/resize, dependency arrows, milestone
   diamonds, and connector drag/click-delete extensions.
 - Export: project list CSV/XLSX; detail CSV/XLSX with Project and Tasks sheets

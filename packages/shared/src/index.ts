@@ -901,6 +901,13 @@ export type AskStreamEvent =
 
 export type ProjectStatus = 'initiate' | 'in_progress' | 'on_hold' | 'completed';
 
+export type ProjectTaskStatus =
+  | 'open'
+  | 'ongoing'
+  | 'on_hold'
+  | 'pending'
+  | 'completed';
+
 export interface ProjectAttachment {
   id: string;
   name: string;
@@ -935,6 +942,7 @@ export interface ProjectTask {
   projectId: string;
   title: string;
   category: string | null;
+  status: ProjectTaskStatus;
   startDate: string;
   dueDate: string;
   notes: string | null;
@@ -984,6 +992,7 @@ export interface UpdateProjectRequest {
 export interface CreateProjectTaskRequest {
   title: string;
   category?: string | null;
+  status?: ProjectTaskStatus;
   startDate: string;
   dueDate: string;
   notes?: string | null;
@@ -996,6 +1005,7 @@ export interface CreateProjectTaskRequest {
 export interface UpdateProjectTaskRequest {
   title?: string;
   category?: string | null;
+  status?: ProjectTaskStatus;
   startDate?: string;
   dueDate?: string;
   notes?: string | null;

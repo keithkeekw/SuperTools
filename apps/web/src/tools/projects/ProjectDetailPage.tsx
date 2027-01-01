@@ -81,6 +81,8 @@ import {
   groupTasksByCategory,
   projectStatusBadgeClass,
   projectStatusLabel,
+  projectTaskStatusBadgeClass,
+  projectTaskStatusLabel,
 } from './project-utils';
 
 export default function ProjectDetailPage() {
@@ -180,6 +182,7 @@ export default function ProjectDetailPage() {
     const base = {
       title: values.title,
       category: values.category.length > 0 ? values.category : null,
+      status: values.status,
       startDate: values.startDate,
       dueDate: values.dueDate,
       notes: values.notes.length > 0 ? values.notes : null,
@@ -285,9 +288,12 @@ export default function ProjectDetailPage() {
     await loadProject(false);
   }
 
-  async function handleUpdateTaskProgress(taskId: string, progress: number) {
+  async function handleUpdateTaskStatus(
+    taskId: string,
+    status: ProjectTask['status'],
+  ) {
     if (!project) return;
-    await updateProjectTask(project.id, taskId, { progress });
+    await updateProjectTask(project.id, taskId, { status });
     await loadProject(false);
   }
 
@@ -565,6 +571,12 @@ export default function ProjectDetailPage() {
                             <span className="font-medium text-foreground">
                               {task.title}
                             </span>
+                            <Badge
+                              variant="outline"
+                              className={projectTaskStatusBadgeClass(task.status)}
+                            >
+                              {projectTaskStatusLabel(task.status)}
+                            </Badge>
                             {task.isMilestone && (
                               <Badge variant="outline">Milestone</Badge>
                             )}
@@ -674,7 +686,7 @@ export default function ProjectDetailPage() {
       ) : (
         <ProjectKanban
           project={project}
-          onUpdateTaskProgress={handleUpdateTaskProgress}
+          onUpdateTaskStatus={handleUpdateTaskStatus}
           onEditTask={openEditTask}
           onDeleteTask={(task) => {
             setDeleteTaskError(null);

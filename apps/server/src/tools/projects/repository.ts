@@ -8,6 +8,7 @@ import type {
   ProjectMilestone,
   ProjectStatus,
   ProjectTask,
+  ProjectTaskStatus,
 } from '@supertools/shared';
 
 export class ProjectError extends Error {
@@ -45,6 +46,7 @@ interface ProjectTaskRow {
   project_id: string;
   title: string;
   category: string | null;
+  status: ProjectTaskStatus;
   start_date: string;
   due_date: string;
   notes: string | null;
@@ -472,6 +474,7 @@ function rowToTask(db: DatabaseSync, row: ProjectTaskRow): ProjectTask {
     projectId: row.project_id,
     title: row.title,
     category: row.category,
+    status: row.status,
     startDate: row.start_date,
     dueDate: row.due_date,
     notes: row.notes,
@@ -699,6 +702,24 @@ export function getProjectTaskAttachment(
   return { attachment: attachmentFromRow(row), data: Buffer.from(row.data) };
 }
 
+const PROJECT_TASK_STATUSES: readonly ProjectTaskStatus[] = [
+  'open',
+  'ongoing',
+  'on_hold',
+  'pending',
+  'completed',
+];
+
+function normalizeTaskStatus(value: unknown): ProjectTaskStatus {
+  if (typeof value !== 'string' || !PROJECT_TASK_STATUSES.includes(value as ProjectTaskStatus)) {
+    throw new ProjectError(
+      400,
+      'Status must be Open, On-Going, On-Hold, Pending, or Completed.',
+    );
+  }
+  return value as ProjectTaskStatus;
+}
+
 function normalizeTaskCategory(value: unknown): string | null {
   const category = normalizeText(value, 'Category', MAX_CATEGORY_LENGTH, false);
   return category.length > 0 ? category : null;
@@ -829,6 +850,8 @@ export function createProjectTask(
   }
   const title = normalizeText(input.title, 'Task Title', MAX_TITLE_LENGTH, true);
   const category = normalizeTaskCategory(input.category);
+  const status =
+    input.status === undefined ? 'open' : normalizeTaskStatus(input.status);
   const isMilestone = normalizeBoolean(input.isMilestone, 'Milestone');
   const progress = normalizeProgress(input.progress ?? 0);
   const notes = normalizeNullableText(input.notes, 'Notes', MAX_NOTES_LENGTH);
@@ -847,14 +870,15 @@ export function createProjectTask(
     const dependsOnIds = validateDependencies(db, projectId, id, input.dependsOnIds);
     db.prepare(
       `INSERT INTO project_tasks (
-         id, project_id, title, category, start_date, due_date, notes,
+         id, project_id, title, category, status, start_date, due_date, notes,
          progress, is_milestone, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       projectId,
       title,
       category,
+      status,
       startDate,
       dueDate,
       notes,
@@ -890,6 +914,10 @@ export function updateProjectTask(
     'category' in input
       ? normalizeTaskCategory(input.category)
       : current.category;
+  const status =
+    'status' in input
+      ? normalizeTaskStatus(input.status)
+      : current.status;
   const isMilestone =
     'isMilestone' in input
       ? normalizeBoolean(input.isMilestone, 'Milestone')
@@ -935,12 +963,13 @@ export function updateProjectTask(
     insertTaskAttachments(db, taskId, attachments, now);
     db.prepare(
       `UPDATE project_tasks
-       SET title = ?, category = ?, start_date = ?, due_date = ?, notes = ?,
+       SET title = ?, category = ?, status = ?, start_date = ?, due_date = ?, notes = ?,
            progress = ?, is_milestone = ?, updated_at = ?
        WHERE id = ? AND project_id = ?`,
     ).run(
       title,
       category,
+      status,
       startDate,
       dueDate,
       notes,

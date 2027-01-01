@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ProjectDetail, ProjectTask } from '@supertools/shared';
+import type {
+  ProjectDetail,
+  ProjectTask,
+  ProjectTaskStatus,
+} from '@supertools/shared';
 import {
   DndContext,
   DragOverlay,
@@ -32,12 +36,9 @@ import {
   formatProjectDate,
 } from './project-utils';
 
-type KanbanColumnId = 'not_started' | 'in_progress' | 'completed';
-
 interface KanbanColumnDefinition {
-  id: KanbanColumnId;
+  id: ProjectTaskStatus;
   title: string;
-  progress: number;
   emptyLabel: string;
   dotClass: string;
   matches: (task: ProjectTask) => boolean;
@@ -45,28 +46,39 @@ interface KanbanColumnDefinition {
 
 const KANBAN_COLUMNS: KanbanColumnDefinition[] = [
   {
-    id: 'not_started',
-    title: 'Not Started',
-    progress: 0,
-    emptyLabel: 'No tasks at 0%',
+    id: 'open',
+    title: 'Open',
+    emptyLabel: 'No open tasks',
     dotClass: 'bg-muted-foreground',
-    matches: (task) => task.progress <= 0,
+    matches: (task) => task.status === 'open',
   },
   {
-    id: 'in_progress',
-    title: 'In Progress',
-    progress: 50,
-    emptyLabel: 'No tasks in progress',
+    id: 'ongoing',
+    title: 'On-Going',
+    emptyLabel: 'No on-going tasks',
     dotClass: 'bg-primary',
-    matches: (task) => task.progress > 0 && task.progress < 100,
+    matches: (task) => task.status === 'ongoing',
+  },
+  {
+    id: 'on_hold',
+    title: 'On-Hold',
+    emptyLabel: 'No on-hold tasks',
+    dotClass: 'bg-warning',
+    matches: (task) => task.status === 'on_hold',
+  },
+  {
+    id: 'pending',
+    title: 'Pending',
+    emptyLabel: 'No pending tasks',
+    dotClass: 'bg-slate-400',
+    matches: (task) => task.status === 'pending',
   },
   {
     id: 'completed',
     title: 'Completed',
-    progress: 100,
     emptyLabel: 'No completed tasks',
     dotClass: 'bg-success',
-    matches: (task) => task.progress >= 100,
+    matches: (task) => task.status === 'completed',
   },
 ];
 
@@ -279,13 +291,13 @@ function KanbanColumn({
 
 export function ProjectKanban({
   project,
-  onUpdateTaskProgress,
+  onUpdateTaskStatus,
   onEditTask,
   onDeleteTask,
   onAddTask,
 }: {
   project: ProjectDetail;
-  onUpdateTaskProgress: (taskId: string, progress: number) => Promise<void>;
+  onUpdateTaskStatus: (taskId: string, status: ProjectTaskStatus) => Promise<void>;
   onEditTask: (task: ProjectTask) => void;
   onDeleteTask: (task: ProjectTask) => void;
   onAddTask: () => void;
@@ -313,15 +325,15 @@ export function ProjectKanban({
     if (!overId) return;
     const task = project.tasks.find((item) => `task:${item.id}` === activeCardId);
     const column = KANBAN_COLUMNS.find((item) => item.id === overId);
-    if (!task || !column || column.matches(task)) return;
-    void onUpdateTaskProgress(task.id, column.progress);
+    if (!task || !column || task.status === column.id) return;
+    void onUpdateTaskStatus(task.id, column.id);
   }
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="m-0 text-sm text-muted-foreground">
-          Drag task cards between columns to update progress.
+          Drag task cards between columns to update task status.
         </p>
         <Button type="button" size="sm" onClick={onAddTask}>
           <PlusIcon data-icon="inline-start" />
@@ -346,7 +358,7 @@ export function ProjectKanban({
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveId(null)}
         >
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
             {KANBAN_COLUMNS.map((column) => (
               <KanbanColumn
                 key={column.id}

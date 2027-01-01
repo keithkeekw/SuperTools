@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { ProjectTask } from '@supertools/shared';
+import type { ProjectTask, ProjectTaskStatus } from '@supertools/shared';
 import { CircleAlertIcon, PaperclipIcon, XIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -20,12 +20,20 @@ import {
   FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { projectTaskAttachmentUrl } from '@/api';
 import { cn } from '@/lib/utils';
 import {
   MAX_PROJECT_ATTACHMENTS,
   MAX_PROJECT_ATTACHMENT_BYTES,
+  PROJECT_TASK_STATUS_OPTIONS,
   errorMessage,
   formatFileSize,
 } from './project-utils';
@@ -33,6 +41,7 @@ import {
 export interface ProjectTaskFormValues {
   title: string;
   category: string;
+  status: ProjectTaskStatus;
   startDate: string;
   dueDate: string;
   notes: string;
@@ -66,6 +75,7 @@ export function ProjectTaskDialog({
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [status, setStatus] = useState<ProjectTaskStatus>('open');
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [notes, setNotes] = useState('');
@@ -83,6 +93,7 @@ export function ProjectTaskDialog({
     setTitle(task?.title ?? '');
     setCategory(task?.category ?? '');
     setCategoryOpen(false);
+    setStatus(task?.status ?? 'open');
     setStartDate(task?.startDate ?? '');
     setDueDate(task?.dueDate ?? '');
     setNotes(task?.notes ?? '');
@@ -161,6 +172,7 @@ export function ProjectTaskDialog({
         {
           title: title.trim(),
           category: category.trim(),
+          status,
           startDate: isMilestone ? dueDate : startDate,
           dueDate,
           notes: notes.trim(),
@@ -323,6 +335,36 @@ export function ProjectTaskDialog({
                 />
               </Field>
             </div>
+
+            <Field>
+              <FieldLabel htmlFor="project-task-status">Status</FieldLabel>
+              <Select
+                items={PROJECT_TASK_STATUS_OPTIONS}
+                value={status}
+                onValueChange={(value) => {
+                  if (
+                    typeof value === 'string' &&
+                    PROJECT_TASK_STATUS_OPTIONS.some(
+                      (option) => option.value === value,
+                    )
+                  ) {
+                    setStatus(value as ProjectTaskStatus);
+                    setFormError(null);
+                  }
+                }}
+              >
+                <SelectTrigger id="project-task-status" className="h-10 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PROJECT_TASK_STATUS_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
 
             <Field>
               <FieldLabel htmlFor="project-task-progress">
