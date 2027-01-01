@@ -119,6 +119,18 @@ export default function VaultTool() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    if (!actionError) return;
+    const timer = window.setTimeout(() => setActionError(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [actionError]);
+
+  useEffect(() => {
+    if (!success) return;
+    const timer = window.setTimeout(() => setSuccess(null), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [success]);
+
+  useEffect(() => {
     if (status !== 'ready') {
       return;
     }
@@ -638,7 +650,10 @@ export default function VaultTool() {
       ) : (
         <>
           {actionError && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert
+              variant="destructive"
+              className="mb-4 border-destructive/30 bg-destructive/5"
+            >
               <CircleAlertIcon />
               <AlertTitle>Vault Action Failed</AlertTitle>
               <AlertDescription className="whitespace-pre-line">
@@ -650,6 +665,7 @@ export default function VaultTool() {
                   size="sm"
                   title="Dismiss error"
                   onClick={() => setActionError(null)}
+                  className="border-destructive/30 text-destructive hover:bg-destructive/10"
                 >
                   Dismiss
                 </Button>
@@ -658,16 +674,19 @@ export default function VaultTool() {
           )}
 
           {success && (
-            <Alert className="mb-4">
+            <Alert className="mb-4 border-success/30 bg-success/10 text-success">
               <CircleCheckIcon />
               <AlertTitle>Vault Updated</AlertTitle>
-              <AlertDescription>{success}</AlertDescription>
+              <AlertDescription className="text-success/90">
+                {success}
+              </AlertDescription>
               <AlertAction>
                 <Button
                   variant="outline"
                   size="sm"
                   title="Dismiss message"
                   onClick={() => setSuccess(null)}
+                  className="border-success/30 text-success hover:bg-success/10"
                 >
                   Dismiss
                 </Button>
