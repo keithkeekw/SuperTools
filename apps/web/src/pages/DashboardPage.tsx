@@ -703,10 +703,7 @@ function DashboardOpenProjectsCard() {
                         {project.taskCount === 1 ? 'task' : 'tasks'}
                       </span>
                     </span>
-                    <ProjectProgress
-                      value={project.progress}
-                      className="max-w-xs"
-                    />
+                    <ProjectProgress value={project.progress} className="w-full" />
                   </span>
                 </Link>
               </li>
