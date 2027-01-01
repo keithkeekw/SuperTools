@@ -191,6 +191,11 @@ test('creates a project, task, milestone, and Gantt chart', async ({ page }) => 
   }
   await expect(completedColumn.getByText('Smoke Task', { exact: true })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Archive Project' }).click();
+  await expect(page.getByText('Archived', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Unarchive Project' }).click();
+  await expect(page.getByRole('button', { name: 'Archive Project' })).toBeVisible();
+
   await page.getByRole('link', { name: 'Back to Projects' }).click();
   await expect(page).toHaveURL(/\/tools\/projects$/);
   const downloadPromise = page.waitForEvent('download');

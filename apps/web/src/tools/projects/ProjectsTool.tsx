@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Project, ProjectStatus } from '@supertools/shared';
 import {
+  ArchiveIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   CircleAlertIcon,
   DownloadIcon,
   PencilIcon,
   PlusIcon,
+  RotateCcwIcon,
   SearchIcon,
   Trash2Icon,
   XIcon,
@@ -39,6 +41,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Table,
   TableBody,
@@ -48,9 +51,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
+  archiveProject,
   createProject,
   deleteProject,
   getProjects,
+  unarchiveProject,
   updateProject,
 } from '@/api';
 import { ProjectExportDialog } from './ProjectExportDialog';
@@ -119,6 +124,9 @@ export default function ProjectsTool() {
   const sortKey = isSortKey(sortKeyValue) ? sortKeyValue : 'dueDate';
   const sortDirection: SortDirection =
     searchParams.get('dir') === 'desc' ? 'desc' : 'asc';
+  const tab = searchParams.get('tab') === 'archived' ? 'archived' : 'active';
+  const activeCount = projects.filter((project) => !project.archived).length;
+  const archivedCount = projects.filter((project) => project.archived).length;
 
   function updateParam(key: string, value: string, defaultValue: string) {
     setSearchParams(
@@ -158,15 +166,29 @@ export default function ProjectsTool() {
 
   const filteredProjects = useMemo(
     () =>
-      filterAndSortProjects(projects, {
-        search,
-        status: statusFilter,
-        dueFrom,
-        dueTo,
-        sortKey,
-        sortDirection,
-      }),
-    [projects, search, statusFilter, dueFrom, dueTo, sortKey, sortDirection],
+      filterAndSortProjects(
+        projects.filter((project) =>
+          tab === 'archived' ? project.archived : !project.archived,
+        ),
+        {
+          search,
+          status: statusFilter,
+          dueFrom,
+          dueTo,
+          sortKey,
+          sortDirection,
+        },
+      ),
+    [
+      projects,
+      tab,
+      search,
+      statusFilter,
+      dueFrom,
+      dueTo,
+      sortKey,
+      sortDirection,
+    ],
   );
 
   const hasActiveFilters =
@@ -235,6 +257,20 @@ export default function ProjectsTool() {
         ...(attachments.length > 0 ? { attachments } : {}),
       });
       setReloadToken((value) => value + 1);
+    }
+  }
+
+  async function handleArchiveProject(project: Project, archived: boolean) {
+    setActionError(null);
+    try {
+      const updated = archived
+        ? await archiveProject(project.id)
+        : await unarchiveProject(project.id);
+      setProjects((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    } catch (archiveError) {
+      setActionError(errorMessage(archiveError));
     }
   }
 
@@ -318,6 +354,27 @@ export default function ProjectsTool() {
           </AlertAction>
         </Alert>
       )}
+
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          if (value === 'active' || value === 'archived') {
+            updateParam('tab', value, 'active');
+          }
+        }}
+        className="mb-5"
+      >
+        <TabsList className="h-9 w-full max-w-xs p-1">
+          <TabsTrigger value="active" className="gap-1.5 px-4">
+            Active{' '}
+            <span className="tabular-nums opacity-70">({activeCount})</span>
+          </TabsTrigger>
+          <TabsTrigger value="archived" className="gap-1.5 px-4">
+            Archived{' '}
+            <span className="tabular-nums opacity-70">({archivedCount})</span>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -468,12 +525,17 @@ export default function ProjectsTool() {
               {filteredProjects.map((project) => (
                 <TableRow key={project.id}>
                   <TableCell className="max-w-72 whitespace-normal">
-                    <Link
-                      to={`/tools/projects/${project.id}`}
-                      className="font-medium text-foreground hover:text-primary hover:underline"
-                    >
-                      {project.title}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        to={`/tools/projects/${project.id}`}
+                        className="font-medium text-foreground hover:text-primary hover:underline"
+                      >
+                        {project.title}
+                      </Link>
+                      {project.archived && (
+                        <Badge variant="secondary">Archived</Badge>
+                      )}
+                    </div>
                     {project.description && (
                       <span className="line-clamp-1 text-xs text-muted-foreground">
                         {project.description}
@@ -507,6 +569,19 @@ export default function ProjectsTool() {
                         }}
                       >
                         <PencilIcon />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`${project.archived ? 'Unarchive' : 'Archive'} ${project.title}`}
+                        title={`${project.archived ? 'Unarchive' : 'Archive'} ${project.title}`}
+                        className="text-muted-foreground hover:bg-muted hover:text-foreground"
+                        onClick={() =>
+                          void handleArchiveProject(project, !project.archived)
+                        }
+                      >
+                        {project.archived ? <RotateCcwIcon /> : <ArchiveIcon />}
                       </Button>
                       <Button
                         type="button"

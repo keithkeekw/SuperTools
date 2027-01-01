@@ -1983,7 +1983,7 @@ Follow-up work after Export Notes and cached bookmark favicons:
   average, task count, 5 × 5 MB attachments.
 - Auto status: 0% Initiate, 1–99% In-Progress, 100% Completed; manual On-Hold
   persists until task progress/add/delete changes recalculate.
-- Projects list: search title/description, status + due date range filters,
+- Projects list: Active/Archived tabs, Archive/Unarchive actions, search title/description, status + due date range filters,
   sortable columns, Add/Edit/Delete dialogs, CSV/XLSX export.
 - Project detail: Project Details card, Tasks tab grouped by optional category
   with 0–100% progress, start/due dates, notes, attachments, milestone tasks,

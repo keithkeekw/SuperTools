@@ -12,6 +12,7 @@ import type { ToolModule } from '../registry.ts';
 import {
   ProjectError,
   addProjectTaskDependency,
+  archiveProject,
   createProject,
   createProjectMilestone,
   createProjectTask,
@@ -123,6 +124,34 @@ export const projectsTool: ToolModule = {
       }
       return reply.code(204).send();
     });
+
+    app.post<{ Params: { id: string } }>(
+      '/:id/archive',
+      async (request, reply) => {
+        const project = archiveProject(app.db, request.params.id, true);
+        if (!project) {
+          return reply.code(404).send({
+            error: 'Not Found',
+            message: 'Project not found.',
+          });
+        }
+        return project;
+      },
+    );
+
+    app.post<{ Params: { id: string } }>(
+      '/:id/unarchive',
+      async (request, reply) => {
+        const project = archiveProject(app.db, request.params.id, false);
+        if (!project) {
+          return reply.code(404).send({
+            error: 'Not Found',
+            message: 'Project not found.',
+          });
+        }
+        return project;
+      },
+    );
 
     app.get<{ Params: { id: string; attachmentId: string } }>(
       '/:id/attachments/:attachmentId',

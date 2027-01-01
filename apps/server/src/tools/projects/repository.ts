@@ -37,6 +37,8 @@ interface ProjectRow {
   start_date: string;
   due_date: string;
   status: ProjectStatus;
+  archived: number;
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -453,6 +455,8 @@ function rowToProject(
     startDate: row.start_date,
     dueDate: row.due_date,
     status: row.status,
+    archived: row.archived === 1,
+    archivedAt: row.archived_at,
     progress: metrics.progress,
     taskCount: metrics.taskCount,
     stakeholders: readProjectStakeholders(db, row.id),
@@ -667,6 +671,20 @@ export function updateProject(
 export function deleteProject(db: DatabaseSync, id: string): boolean {
   const result = db.prepare('DELETE FROM projects WHERE id = ?').run(id);
   return Number(result.changes) > 0;
+}
+
+export function archiveProject(
+  db: DatabaseSync,
+  id: string,
+  archived: boolean,
+): Project | null {
+  const current = getProjectRow(db, id);
+  if (!current) return null;
+  const now = new Date().toISOString();
+  db.prepare(
+    `UPDATE projects SET archived = ?, archived_at = ?, updated_at = ? WHERE id = ?`,
+  ).run(archived ? 1 : 0, archived ? now : null, now, id);
+  return getProject(db, id);
 }
 
 export function getProjectAttachment(

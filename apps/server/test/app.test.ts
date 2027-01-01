@@ -204,6 +204,7 @@ describe('database migrations', () => {
       '0036_project_stakeholders.sql',
       '0037_project_start_date.sql',
       '0038_project_task_status.sql',
+      '0039_project_archive.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -255,6 +256,7 @@ describe('database migrations', () => {
       '0036_project_stakeholders.sql',
       '0037_project_start_date.sql',
       '0038_project_task_status.sql',
+      '0039_project_archive.sql',
     ]);
     second.close();
   });
@@ -3574,6 +3576,24 @@ describe('projects tool', () => {
       expect(detail.json()).toMatchObject({
         status: 'completed',
         progress: 100,
+      });
+
+      const archived = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/archive`,
+      });
+      expect(archived.statusCode).toBe(200);
+      expect(archived.json().archived).toBe(true);
+      expect(archived.json().archivedAt).toBeTruthy();
+
+      const unarchived = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/unarchive`,
+      });
+      expect(unarchived.statusCode).toBe(200);
+      expect(unarchived.json()).toMatchObject({
+        archived: false,
+        archivedAt: null,
       });
 
       const deleted = await app.inject({

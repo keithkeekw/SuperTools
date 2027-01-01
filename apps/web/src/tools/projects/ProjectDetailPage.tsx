@@ -8,6 +8,7 @@ import type {
   UpdateProjectTaskRequest,
 } from '@supertools/shared';
 import {
+  ArchiveIcon,
   ArrowLeftIcon,
   CalendarRangeIcon,
   ChartGanttIcon,
@@ -18,6 +19,7 @@ import {
   PaperclipIcon,
   PencilIcon,
   PlusIcon,
+  RotateCcwIcon,
   Trash2Icon,
 } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -44,6 +46,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   addProjectTaskDependency,
+  archiveProject,
   createProjectMilestone,
   createProjectTask,
   deleteProjectMilestone,
@@ -52,6 +55,7 @@ import {
   getProject,
   projectAttachmentUrl,
   projectTaskAttachmentUrl,
+  unarchiveProject,
   updateProject,
   updateProjectMilestone,
   updateProjectTask,
@@ -326,6 +330,21 @@ export default function ProjectDetailPage() {
     }
   }
 
+  async function handleArchiveToggle() {
+    if (!project) return;
+    setActionError(null);
+    try {
+      if (project.archived) {
+        await unarchiveProject(project.id);
+      } else {
+        await archiveProject(project.id);
+      }
+      await loadProject(false);
+    } catch (archiveError) {
+      setActionError(errorMessage(archiveError));
+    }
+  }
+
   if (status === 'loading') {
     return (
       <section className="flex flex-col gap-4" role="status">
@@ -382,6 +401,18 @@ export default function ProjectDetailPage() {
           <Button
             type="button"
             variant="outline"
+            onClick={() => void handleArchiveToggle()}
+          >
+            {project.archived ? (
+              <RotateCcwIcon data-icon="inline-start" />
+            ) : (
+              <ArchiveIcon data-icon="inline-start" />
+            )}
+            {project.archived ? 'Unarchive Project' : 'Archive Project'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => setExportOpen(true)}
           >
             <DownloadIcon data-icon="inline-start" />
@@ -430,6 +461,7 @@ export default function ProjectDetailPage() {
                 >
                   {projectStatusLabel(project.status)}
                 </Badge>
+                {project.archived && <Badge variant="secondary">Archived</Badge>}
               </div>
               <div>
                 <span className="text-muted-foreground">Start Date: </span>

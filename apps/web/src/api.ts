@@ -1268,6 +1268,20 @@ export function updateProject(
   });
 }
 
+export function archiveProject(id: string): Promise<Project> {
+  return requestJson<Project>(
+    `/api/tools/projects/${encodeURIComponent(id)}/archive`,
+    { method: 'POST' },
+  );
+}
+
+export function unarchiveProject(id: string): Promise<Project> {
+  return requestJson<Project>(
+    `/api/tools/projects/${encodeURIComponent(id)}/unarchive`,
+    { method: 'POST' },
+  );
+}
+
 export function deleteProject(id: string): Promise<void> {
   return requestJson<void>(`/api/tools/projects/${encodeURIComponent(id)}`, {
     method: 'DELETE',

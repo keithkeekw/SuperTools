@@ -929,6 +929,8 @@ export interface Project {
   startDate: string;
   dueDate: string;
   status: ProjectStatus;
+  archived: boolean;
+  archivedAt: string | null;
   progress: number;
   taskCount: number;
   stakeholders: string[];

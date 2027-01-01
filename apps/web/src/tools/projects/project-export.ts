@@ -169,6 +169,8 @@ function buildProjectsRows(projects: readonly Project[]): string[][] {
       'Start Date',
       'Due Date',
       'Status',
+      'Archived',
+      'Archived At',
       'Progress %',
       'Task Count',
       'Stakeholders',
@@ -182,6 +184,8 @@ function buildProjectsRows(projects: readonly Project[]): string[][] {
       formatProjectDate(project.startDate),
       formatProjectDate(project.dueDate),
       projectStatusLabel(project.status),
+      project.archived ? 'Yes' : 'No',
+      project.archivedAt ? formatProjectDate(project.archivedAt.slice(0, 10)) : '',
       String(project.progress),
       String(project.taskCount),
       project.stakeholders.join(', '),
@@ -213,7 +217,7 @@ export function downloadProjectsTableExport(
     {
       name: 'Projects',
       rows: buildProjectsRows(projects),
-      widths: [28, 14, 14, 14, 12, 12, 32, 50, 36],
+      widths: [28, 14, 14, 14, 12, 14, 14, 12, 32, 50, 36],
     },
   ]);
   triggerDownload(
@@ -235,6 +239,8 @@ function buildProjectDetailSheets(
     ['Start Date', formatProjectDate(project.startDate)],
     ['Due Date', formatProjectDate(project.dueDate)],
     ['Status', projectStatusLabel(project.status)],
+    ['Archived', project.archived ? 'Yes' : 'No'],
+    ['Archived At', project.archivedAt ? formatProjectDate(project.archivedAt.slice(0, 10)) : ''],
     ['Progress %', String(project.progress)],
     ['Task Count', String(project.taskCount)],
     ['Stakeholders', project.stakeholders.join(', ')],
