@@ -201,6 +201,7 @@ describe('database migrations', () => {
       '0033_ai_model.sql',
       '0034_chat_deepseek_web.sql',
       '0035_projects.sql',
+      '0036_project_stakeholders.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -249,6 +250,7 @@ describe('database migrations', () => {
       '0033_ai_model.sql',
       '0034_chat_deepseek_web.sql',
       '0035_projects.sql',
+      '0036_project_stakeholders.sql',
     ]);
     second.close();
   });
@@ -3337,6 +3339,7 @@ describe('projects tool', () => {
           title: 'Website Launch',
           description: 'Launch the new website.',
           dueDate: '2027-06-30',
+          stakeholders: ['Alice Example', 'Bob Example', 'alice example'],
           attachments: [
             {
               name: 'brief.txt',
@@ -3355,8 +3358,19 @@ describe('projects tool', () => {
         status: 'initiate',
         progress: 0,
         taskCount: 0,
+        stakeholders: ['Alice Example', 'Bob Example'],
       });
       expect(project.attachments).toHaveLength(1);
+
+      const updatedStakeholders = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}`,
+        payload: { stakeholders: ['Carol Stakeholder'] },
+      });
+      expect(updatedStakeholders.statusCode).toBe(200);
+      expect(updatedStakeholders.json().stakeholders).toEqual([
+        'Carol Stakeholder',
+      ]);
 
       const listed = await app.inject({
         method: 'GET',
@@ -3548,14 +3562,21 @@ describe('projects tool', () => {
           `SELECT
              (SELECT COUNT(*) FROM project_tasks WHERE project_id = ?) AS tasks,
              (SELECT COUNT(*) FROM project_milestones WHERE project_id = ?) AS milestones,
-             (SELECT COUNT(*) FROM project_attachments WHERE project_id = ?) AS attachments`,
+             (SELECT COUNT(*) FROM project_attachments WHERE project_id = ?) AS attachments,
+             (SELECT COUNT(*) FROM project_stakeholders WHERE project_id = ?) AS stakeholders`,
         )
-        .get(project.id, project.id, project.id) as {
+        .get(project.id, project.id, project.id, project.id) as {
         tasks: number;
         milestones: number;
         attachments: number;
+        stakeholders: number;
       };
-      expect(counts).toEqual({ tasks: 0, milestones: 0, attachments: 0 });
+      expect(counts).toEqual({
+        tasks: 0,
+        milestones: 0,
+        attachments: 0,
+        stakeholders: 0,
+      });
     } finally {
       await app.close();
     }

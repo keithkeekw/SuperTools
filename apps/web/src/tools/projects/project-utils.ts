@@ -16,6 +16,8 @@ export const PROJECT_STATUS_OPTIONS: {
 
 export const MAX_PROJECT_ATTACHMENTS = 5;
 export const MAX_PROJECT_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+export const MAX_PROJECT_STAKEHOLDERS = 20;
+export const MAX_PROJECT_STAKEHOLDER_LENGTH = 80;
 export const PROJECT_STATUS_FILTER_OPTIONS: {
   value: ProjectStatus | 'all';
   label: string;
@@ -123,7 +125,7 @@ export function filterAndSortProjects(
     }
     if (query.length > 0) {
       const haystack =
-        `${project.title}\n${project.description ?? ''}`.toLocaleLowerCase();
+        `${project.title}\n${project.description ?? ''}\n${project.stakeholders.join(' ')}`.toLocaleLowerCase();
       if (!haystack.includes(query)) {
         return false;
       }

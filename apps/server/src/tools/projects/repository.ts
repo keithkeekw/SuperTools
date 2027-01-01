@@ -26,6 +26,8 @@ const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 50_000;
 const MAX_NOTES_LENGTH = 50_000;
 const MAX_CATEGORY_LENGTH = 80;
+const MAX_STAKEHOLDERS = 20;
+const MAX_STAKEHOLDER_LENGTH = 80;
 
 interface ProjectRow {
   id: string;
@@ -195,6 +197,67 @@ function normalizeAttachmentName(value: unknown): string {
     throw new ProjectError(400, 'Attachment name is invalid.');
   }
   return safe;
+}
+
+function normalizeStakeholders(value: unknown): string[] {
+  if (value === undefined || value === null) {
+    return [];
+  }
+  if (!Array.isArray(value)) {
+    throw new ProjectError(400, 'Stakeholders must be a list of names.');
+  }
+  const stakeholders: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== 'string') {
+      throw new ProjectError(400, 'Stakeholders must be a list of names.');
+    }
+    const name = raw.trim();
+    if (name.length === 0) continue;
+    if (name.length > MAX_STAKEHOLDER_LENGTH) {
+      throw new ProjectError(
+        400,
+        `Stakeholder names must be ${MAX_STAKEHOLDER_LENGTH} characters or fewer.`,
+      );
+    }
+    const key = name.toLocaleLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      stakeholders.push(name);
+    }
+  }
+  if (stakeholders.length > MAX_STAKEHOLDERS) {
+    throw new ProjectError(
+      400,
+      `A project can have at most ${MAX_STAKEHOLDERS} stakeholders.`,
+    );
+  }
+  return stakeholders;
+}
+
+function readProjectStakeholders(db: DatabaseSync, projectId: string): string[] {
+  const rows = db
+    .prepare(
+      `SELECT name FROM project_stakeholders
+       WHERE project_id = ? ORDER BY position ASC, rowid ASC`,
+    )
+    .all(projectId) as { name: string }[];
+  return rows.map((row) => row.name);
+}
+
+function replaceProjectStakeholders(
+  db: DatabaseSync,
+  projectId: string,
+  stakeholders: readonly string[],
+): void {
+  db.prepare('DELETE FROM project_stakeholders WHERE project_id = ?').run(projectId);
+  const statement = db.prepare(
+    `INSERT INTO project_stakeholders (project_id, name, position)
+     VALUES (?, ?, ?)`,
+  );
+  stakeholders.forEach((name, index) => {
+    statement.run(projectId, name, index);
+  });
 }
 
 function normalizeAttachments(value: unknown): ParsedAttachment[] {
@@ -388,6 +451,7 @@ function rowToProject(
     status: row.status,
     progress: metrics.progress,
     taskCount: metrics.taskCount,
+    stakeholders: readProjectStakeholders(db, row.id),
     attachments: readProjectAttachments(db, row.id),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -501,6 +565,7 @@ export function createProject(db: DatabaseSync, input: unknown): Project {
   );
   const dueDate = normalizeIsoDate(input.dueDate, 'Due Date');
   const onHold = normalizeOnHold(input.onHold);
+  const stakeholders = normalizeStakeholders(input.stakeholders);
   const attachments = normalizeAttachments(input.attachments);
   const id = randomUUID();
   const now = new Date().toISOString();
@@ -509,6 +574,7 @@ export function createProject(db: DatabaseSync, input: unknown): Project {
       `INSERT INTO projects (id, title, description, due_date, status, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
     ).run(id, title, description, dueDate, onHold ? 'on_hold' : 'initiate', now, now);
+    replaceProjectStakeholders(db, id, stakeholders);
     insertProjectAttachments(db, id, attachments, now);
   });
   return getProject(db, id)!;
@@ -538,6 +604,10 @@ export function updateProject(
       : current.due_date;
   const onHold =
     'onHold' in input ? normalizeOnHold(input.onHold) : current.status === 'on_hold';
+  const stakeholders =
+    'stakeholders' in input
+      ? normalizeStakeholders(input.stakeholders)
+      : readProjectStakeholders(db, id);
   const attachments = normalizeAttachments(input.attachments);
   const removeIds = normalizeAttachmentIds(input.removeAttachmentIds);
   const now = new Date().toISOString();
@@ -568,6 +638,7 @@ export function updateProject(
        SET title = ?, description = ?, due_date = ?, updated_at = ?
        WHERE id = ?`,
     ).run(title, description, dueDate, now, id);
+    replaceProjectStakeholders(db, id, stakeholders);
     if (onHold) {
       db.prepare("UPDATE projects SET status = 'on_hold' WHERE id = ?").run(id);
     } else {

@@ -923,6 +923,7 @@ export interface Project {
   status: ProjectStatus;
   progress: number;
   taskCount: number;
+  stakeholders: string[];
   attachments: ProjectAttachment[];
   createdAt: string;
   updatedAt: string;
@@ -963,6 +964,7 @@ export interface CreateProjectRequest {
   description?: string | null;
   dueDate: string;
   onHold?: boolean;
+  stakeholders?: string[];
   attachments?: NewProjectAttachment[];
 }
 
@@ -971,6 +973,7 @@ export interface UpdateProjectRequest {
   description?: string | null;
   dueDate?: string;
   onHold?: boolean;
+  stakeholders?: string[];
   attachments?: NewProjectAttachment[];
   removeAttachmentIds?: string[];
 }

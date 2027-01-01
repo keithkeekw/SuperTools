@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
 import type { Project } from '@supertools/shared';
 import { CircleAlertIcon, PaperclipIcon, XIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -25,6 +26,8 @@ import { projectAttachmentUrl } from '@/api';
 import {
   MAX_PROJECT_ATTACHMENTS,
   MAX_PROJECT_ATTACHMENT_BYTES,
+  MAX_PROJECT_STAKEHOLDER_LENGTH,
+  MAX_PROJECT_STAKEHOLDERS,
   errorMessage,
   formatFileSize,
 } from './project-utils';
@@ -34,6 +37,7 @@ export interface ProjectFormValues {
   description: string;
   dueDate: string;
   onHold: boolean;
+  stakeholders: string[];
   files: File[];
   removedAttachmentIds: string[];
 }
@@ -55,6 +59,9 @@ export function ProjectFormDialog({
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [onHold, setOnHold] = useState(false);
+  const [stakeholders, setStakeholders] = useState<string[]>([]);
+  const [stakeholderInput, setStakeholderInput] = useState('');
+  const [stakeholderError, setStakeholderError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
@@ -67,6 +74,9 @@ export function ProjectFormDialog({
     setDescription(project?.description ?? '');
     setDueDate(project?.dueDate ?? '');
     setOnHold(project?.status === 'on_hold');
+    setStakeholders(project?.stakeholders ?? []);
+    setStakeholderInput('');
+    setStakeholderError(null);
     setFiles([]);
     setRemovedAttachmentIds([]);
     setAttachmentError(null);
@@ -78,6 +88,58 @@ export function ProjectFormDialog({
     (attachment) => !removedAttachmentIds.includes(attachment.id),
   );
   const totalAttachments = existingAttachments.length + files.length;
+
+  function addStakeholder(raw: string) {
+    const value = raw.trim();
+    if (value.length === 0) {
+      setStakeholderInput('');
+      return;
+    }
+    if (value.length > MAX_PROJECT_STAKEHOLDER_LENGTH) {
+      setStakeholderError(
+        `Stakeholder names must be ${MAX_PROJECT_STAKEHOLDER_LENGTH} characters or fewer.`,
+      );
+      return;
+    }
+    if (
+      stakeholders.some(
+        (item) => item.toLocaleLowerCase() === value.toLocaleLowerCase(),
+      )
+    ) {
+      setStakeholderInput('');
+      setStakeholderError(null);
+      return;
+    }
+    if (stakeholders.length >= MAX_PROJECT_STAKEHOLDERS) {
+      setStakeholderError(
+        `A project can have at most ${MAX_PROJECT_STAKEHOLDERS} stakeholders.`,
+      );
+      return;
+    }
+    setStakeholders((current) => [...current, value]);
+    setStakeholderInput('');
+    setStakeholderError(null);
+  }
+
+  function removeStakeholder(name: string) {
+    setStakeholders((current) => current.filter((item) => item !== name));
+    setStakeholderError(null);
+  }
+
+  function handleStakeholderKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      addStakeholder(stakeholderInput);
+      return;
+    }
+    if (
+      event.key === 'Backspace' &&
+      stakeholderInput.length === 0 &&
+      stakeholders.length > 0
+    ) {
+      setStakeholders((current) => current.slice(0, -1));
+    }
+  }
 
   function handleFilesChange(list: FileList | null) {
     const selected = list ? Array.from(list) : [];
@@ -111,6 +173,7 @@ export function ProjectFormDialog({
           description: description.trim(),
           dueDate,
           onHold,
+          stakeholders,
           files,
           removedAttachmentIds,
         },
@@ -185,6 +248,60 @@ export function ProjectFormDialog({
                 placeholder="Project notes or description"
                 rows={3}
               />
+            </Field>
+
+            <Field data-invalid={stakeholderError ? true : undefined}>
+              <FieldLabel htmlFor="project-stakeholders">Stakeholders</FieldLabel>
+              <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-transparent px-2 py-1.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
+                {stakeholders.map((name) => (
+                  <Badge
+                    key={name}
+                    variant="secondary"
+                    className="h-6 gap-1 pr-1"
+                  >
+                    {name}
+                    <button
+                      type="button"
+                      onClick={() => removeStakeholder(name)}
+                      aria-label={`Remove stakeholder ${name}`}
+                      title={`Remove ${name}`}
+                      className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  </Badge>
+                ))}
+                <input
+                  id="project-stakeholders"
+                  name="stakeholders"
+                  type="text"
+                  value={stakeholderInput}
+                  onChange={(event) => {
+                    setStakeholderInput(event.target.value);
+                    setStakeholderError(null);
+                  }}
+                  onKeyDown={handleStakeholderKeyDown}
+                  onBlur={() => {
+                    if (stakeholderInput.trim().length > 0) {
+                      addStakeholder(stakeholderInput);
+                    }
+                  }}
+                  placeholder={
+                    stakeholders.length === 0
+                      ? 'Add a stakeholder and press Enter'
+                      : 'Add another stakeholder'
+                  }
+                  className="min-w-32 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  aria-invalid={stakeholderError ? true : undefined}
+                />
+              </div>
+              {stakeholderError ? (
+                <FieldError>{stakeholderError}</FieldError>
+              ) : (
+                <FieldDescription>
+                  Press Enter or comma to add a stakeholder.
+                </FieldDescription>
+              )}
             </Field>
 
             <label className="flex items-center gap-2 text-sm text-foreground">

@@ -215,6 +215,7 @@ export default function ProjectsTool() {
       description: values.description.length > 0 ? values.description : null,
       dueDate: values.dueDate,
       onHold: values.onHold,
+      stakeholders: values.stakeholders,
     };
     if (project) {
       const updated = await updateProject(project.id, {

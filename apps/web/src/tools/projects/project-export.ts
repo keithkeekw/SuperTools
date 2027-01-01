@@ -169,6 +169,7 @@ function buildProjectsRows(projects: readonly Project[]): string[][] {
       'Status',
       'Progress %',
       'Task Count',
+      'Stakeholders',
       'Description',
       'Attachments',
     ],
@@ -180,6 +181,7 @@ function buildProjectsRows(projects: readonly Project[]): string[][] {
       projectStatusLabel(project.status),
       String(project.progress),
       String(project.taskCount),
+      project.stakeholders.join(', '),
       project.description ?? '',
       project.attachments.map((attachment) => attachment.name).join(', '),
     ]);
@@ -208,7 +210,7 @@ export function downloadProjectsTableExport(
     {
       name: 'Projects',
       rows: buildProjectsRows(projects),
-      widths: [28, 14, 14, 12, 12, 50, 36],
+      widths: [28, 14, 14, 12, 12, 32, 50, 36],
     },
   ]);
   triggerDownload(
@@ -231,6 +233,7 @@ function buildProjectDetailSheets(
     ['Status', projectStatusLabel(project.status)],
     ['Progress %', String(project.progress)],
     ['Task Count', String(project.taskCount)],
+    ['Stakeholders', project.stakeholders.join(', ')],
     [
       'Milestones',
       project.milestones

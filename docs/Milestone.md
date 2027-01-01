@@ -1979,7 +1979,7 @@ Follow-up work after Export Notes and cached bookmark favicons:
   route `/tools/projects/:projectId` under the disabled-app guard.
 - Migration `0035_projects.sql`: projects, tasks, project milestones, task
   dependencies, project attachments, task attachments.
-- Project fields: title, description/notes, due date, auto status, progress
+- Project fields: title, description/notes, stakeholders, due date, auto status, progress
   average, task count, 5 × 5 MB attachments.
 - Auto status: 0% Initiate, 1–99% In-Progress, 100% Completed; manual On-Hold
   persists until task progress/add/delete changes recalculate.

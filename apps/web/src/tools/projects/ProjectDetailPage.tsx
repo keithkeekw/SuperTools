@@ -231,6 +231,7 @@ export default function ProjectDetailPage() {
       description: values.description.length > 0 ? values.description : null,
       dueDate: values.dueDate,
       onHold: values.onHold,
+      stakeholders: values.stakeholders,
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(values.removedAttachmentIds.length > 0
         ? { removeAttachmentIds: values.removedAttachmentIds }
@@ -418,6 +419,16 @@ export default function ProjectDetailPage() {
                 <span className="text-muted-foreground">Tasks: </span>
                 {project.taskCount}
               </div>
+              {project.stakeholders.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-muted-foreground">Stakeholders:</span>
+                  {project.stakeholders.map((name) => (
+                    <Badge key={name} variant="secondary">
+                      {name}
+                    </Badge>
+                  ))}
+                </div>
+              )}
               {project.description && (
                 <div className="whitespace-pre-wrap text-muted-foreground">
                   {project.description}
