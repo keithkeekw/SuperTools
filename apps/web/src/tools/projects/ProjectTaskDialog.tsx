@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ProjectTask, ProjectTaskStatus } from '@supertools/shared';
-import { CircleAlertIcon, PaperclipIcon, XIcon } from 'lucide-react';
+import { WarningCircle, Paperclip, X } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -475,7 +475,7 @@ export function ProjectTaskDialog({
                       key={attachment.id}
                       className="flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm"
                     >
-                      <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
                       {task ? (
                         <a
                           href={projectTaskAttachmentUrl(
@@ -507,7 +507,7 @@ export function ProjectTaskDialog({
                         aria-label={`Remove attachment ${attachment.name}`}
                         className="inline-flex size-5 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <XIcon className="size-3.5" />
+                        <X className="size-3.5" />
                       </button>
                     </li>
                   ))}
@@ -516,7 +516,7 @@ export function ProjectTaskDialog({
                       key={`${file.name}-${index}`}
                       className="flex items-center gap-2 rounded-lg border border-border bg-muted/20 px-2.5 py-1.5 text-sm"
                     >
-                      <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate">{file.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
                         {formatFileSize(file.size)}
@@ -531,7 +531,7 @@ export function ProjectTaskDialog({
                         aria-label={`Remove file ${file.name}`}
                         className="inline-flex size-5 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <XIcon className="size-3.5" />
+                        <X className="size-3.5" />
                       </button>
                     </li>
                   ))}
@@ -542,7 +542,7 @@ export function ProjectTaskDialog({
 
           {formError && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Save Task</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>

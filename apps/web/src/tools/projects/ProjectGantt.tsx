@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectDetail, ProjectMilestone, ProjectTask } from '@supertools/shared';
-import {
-  CircleAlertIcon,
-  FlagIcon,
-  PencilIcon,
-  PlusIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react';
+import { WarningCircle, Flag, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Gantt } from '@/components/reui/gantt/gantt';
@@ -389,7 +382,7 @@ export function ProjectGantt({
             size="sm"
             onClick={onAddMilestone}
           >
-            <PlusIcon data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             Add Milestone
           </Button>
           <span className="text-xs text-muted-foreground">
@@ -406,7 +399,7 @@ export function ProjectGantt({
               size="xs"
               onClick={() => void removeDependencyByKey(selectedDependency)}
             >
-              <Trash2Icon data-icon="inline-start" />
+              <Trash data-icon="inline-start" />
               Remove dependency
             </Button>
             <Button
@@ -416,7 +409,7 @@ export function ProjectGantt({
               aria-label="Clear dependency selection"
               onClick={() => setSelectedDependency(null)}
             >
-              <XIcon />
+              <X />
             </Button>
           </div>
         )}
@@ -425,7 +418,7 @@ export function ProjectGantt({
       {project.milestones.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <FlagIcon className="size-3.5" />
+            <Flag className="size-3.5" />
             Project Milestones
           </span>
           {project.milestones.map((milestone) => (
@@ -446,7 +439,7 @@ export function ProjectGantt({
                 onClick={() => onEditMilestone(milestone)}
                 className="ml-1 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
-                <PencilIcon className="size-3" />
+                <PencilSimple className="size-3" />
               </button>
               <button
                 type="button"
@@ -455,7 +448,7 @@ export function ProjectGantt({
                 onClick={() => onRequestDeleteMilestone(milestone)}
                 className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               >
-                <Trash2Icon className="size-3" />
+                <Trash className="size-3" />
               </button>
             </div>
           ))}
@@ -464,7 +457,7 @@ export function ProjectGantt({
 
       {error && (
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Update Timeline</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>

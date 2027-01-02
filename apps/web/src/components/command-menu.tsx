@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Bookmark, Employee } from '@supertools/shared';
-import {
-  BookmarkIcon,
-  LayoutDashboardIcon,
-  SettingsIcon,
-  SearchIcon,
-  UsersIcon,
-} from 'lucide-react';
+import { Bookmark as BookmarkIcon, SquaresFour, Gear, MagnifyingGlass, Users } from '@phosphor-icons/react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getBookmarks, getEmsEmployees } from '@/api';
 import {
@@ -65,7 +59,7 @@ export function CommandMenuTrigger() {
       title={`Open command menu (${bindingLabel(shortcuts.commandMenu)})`}
       className="ml-auto h-8 gap-2 px-2 text-xs text-muted-foreground"
     >
-      <SearchIcon data-icon="inline-start" />
+      <MagnifyingGlass data-icon="inline-start" />
       <span className="hidden sm:inline">Search</span>
       <KbdGroup className="hidden sm:inline-flex">
         {parts.map((part) => (
@@ -150,7 +144,7 @@ export function CommandMenu() {
         group: 'Navigate',
         label: 'Dashboard',
         description: 'Open the Dashboard',
-        icon: LayoutDashboardIcon,
+        icon: SquaresFour,
         keywords: ['home', 'overview'],
         run: () => navigate('/'),
       },
@@ -159,7 +153,7 @@ export function CommandMenu() {
         group: 'Navigate',
         label: 'Settings',
         description: 'Manage account, apps, AI, and backups',
-        icon: SettingsIcon,
+        icon: Gear,
         keywords: ['preferences', 'account', 'apps', 'ai', 'backup'],
         run: () => navigate('/settings'),
       },
@@ -209,7 +203,7 @@ export function CommandMenu() {
           id: 'employees-loading',
           group: 'Employees',
           label: 'Loading employees…',
-          icon: UsersIcon,
+          icon: Users,
           disabled: true,
           run: () => undefined,
         },
@@ -227,7 +221,7 @@ export function CommandMenu() {
       ]
         .filter(Boolean)
         .join(' · '),
-      icon: UsersIcon,
+      icon: Users,
       keywords: [
         employee.alsoKnownAs ?? '',
         employee.employeeId,
@@ -324,7 +318,7 @@ export function CommandMenu() {
                       {Icon ? (
                         <Icon aria-hidden="true" className="mt-0.5" />
                       ) : (
-                        <SearchIcon aria-hidden="true" className="mt-0.5" />
+                        <MagnifyingGlass aria-hidden="true" className="mt-0.5" />
                       )}
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="truncate font-medium text-foreground">

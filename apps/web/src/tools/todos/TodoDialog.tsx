@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import type { Todo, TodoPriority, TodoProgress } from '@supertools/shared';
-import { CircleAlertIcon, ExternalLinkIcon, PaperclipIcon, XIcon } from 'lucide-react';
+import { WarningCircle, ArrowSquareOut, Paperclip, X } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -342,7 +342,7 @@ export function TodoDialog({ open, todo, onOpenChange, onSubmit }: TodoDialogPro
                         rel="noopener noreferrer"
                         className="inline-flex items-start gap-1 break-all text-xs font-medium text-primary underline underline-offset-2 hover:text-primary/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <ExternalLinkIcon className="mt-0.5 size-3 shrink-0" />
+                        <ArrowSquareOut className="mt-0.5 size-3 shrink-0" />
                         {link}
                       </a>
                     ))}
@@ -456,7 +456,7 @@ export function TodoDialog({ open, todo, onOpenChange, onSubmit }: TodoDialogPro
                       title={`Remove tag ${tag}`}
                       className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <XIcon className="size-3" />
+                      <X className="size-3" />
                     </button>
                   </Badge>
                 ))}
@@ -523,7 +523,7 @@ export function TodoDialog({ open, todo, onOpenChange, onSubmit }: TodoDialogPro
                       key={attachment.id}
                       className="flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm"
                     >
-                      <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
                       {todo ? (
                         <a
                           href={attachmentUrl(todo.id, attachment.id)}
@@ -551,7 +551,7 @@ export function TodoDialog({ open, todo, onOpenChange, onSubmit }: TodoDialogPro
                         title={`Remove attachment ${attachment.name}`}
                         className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <XIcon className="size-3.5" />
+                        <X className="size-3.5" />
                       </button>
                     </li>
                   ))}
@@ -568,7 +568,7 @@ export function TodoDialog({ open, todo, onOpenChange, onSubmit }: TodoDialogPro
                         key={attachment.id}
                         className="flex items-center gap-2 rounded-lg border border-dashed border-border px-2.5 py-1.5 text-sm text-muted-foreground"
                       >
-                        <PaperclipIcon className="size-3.5 shrink-0" />
+                        <Paperclip className="size-3.5 shrink-0" />
                         <span className="min-w-0 flex-1 truncate line-through">
                           {attachment.name}
                         </span>
@@ -590,7 +590,7 @@ export function TodoDialog({ open, todo, onOpenChange, onSubmit }: TodoDialogPro
                       key={`${file.name}-${file.size}-${index}`}
                       className="flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm"
                     >
-                      <PaperclipIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                      <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate">{file.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
                         {formatFileSize(file.size)}
@@ -602,7 +602,7 @@ export function TodoDialog({ open, todo, onOpenChange, onSubmit }: TodoDialogPro
                         title={`Remove attachment ${file.name}`}
                         className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <XIcon className="size-3.5" />
+                        <X className="size-3.5" />
                       </button>
                     </li>
                   ))}
@@ -612,7 +612,7 @@ export function TodoDialog({ open, todo, onOpenChange, onSubmit }: TodoDialogPro
 
             {formError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Save Task</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>

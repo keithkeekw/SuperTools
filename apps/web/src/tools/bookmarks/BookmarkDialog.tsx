@@ -6,7 +6,7 @@ import type {
   BookmarkLoginType,
   BookmarkType,
 } from '@supertools/shared';
-import { CircleAlertIcon, XIcon } from 'lucide-react';
+import { WarningCircle, X } from '@phosphor-icons/react'
 import {
   Alert,
   AlertAction,
@@ -287,7 +287,7 @@ export function BookmarkDialog({
 
         {(categories.length === 0 || types.length === 0) && (
           <Alert>
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Missing Bookmark Lists</AlertTitle>
             <AlertDescription>
               {categories.length === 0 && types.length === 0
@@ -525,7 +525,7 @@ export function BookmarkDialog({
                       title={`Remove tag ${tag}`}
                       className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <XIcon className="size-3" />
+                      <X className="size-3" />
                     </button>
                   </Badge>
                 ))}
@@ -586,7 +586,7 @@ export function BookmarkDialog({
 
             {formError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Save Bookmark</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>

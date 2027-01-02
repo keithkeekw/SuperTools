@@ -7,7 +7,7 @@ import type {
   EmployeeStatus,
   UpdateEmployeeRequest,
 } from '@supertools/shared';
-import { CircleAlertIcon } from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react'
 import { ApiError } from '@/api';
 import {
   Alert,
@@ -307,7 +307,7 @@ export function EmployeeDialog({
 
         {departments.length === 0 && (
           <Alert>
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>No Departments Yet</AlertTitle>
             <AlertDescription>
               Create a department before adding employees.
@@ -665,7 +665,7 @@ export function EmployeeDialog({
 
             {formError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Save Employee</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>

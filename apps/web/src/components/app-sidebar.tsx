@@ -1,15 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import {
-  BoxesIcon,
-  ChevronUpIcon,
-  LayoutDashboardIcon,
-  ListTodoIcon,
-  LogOutIcon,
-  MoonIcon,
-  SettingsIcon,
-  SunIcon,
-} from 'lucide-react';
+import { Stack, CaretUp, SquaresFour, ListChecks, SignOut, Moon, Gear, Sun } from '@phosphor-icons/react'
 import {
   Sidebar,
   SidebarContent,
@@ -110,10 +101,10 @@ export function AppSidebar({
           onClick={handleNavigate}
           className="flex items-center gap-3 rounded-2xl outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center"
         >
-          <BoxesIcon
+          <Stack
             aria-hidden="true"
             className="size-8 shrink-0 text-sidebar-primary group-data-[collapsible=icon]:size-7"
-            strokeWidth={2.1}
+            weight="bold"
           />
           <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
             <div className="truncate font-title text-[19px] leading-none font-bold tracking-tight">
@@ -138,7 +129,7 @@ export function AppSidebar({
                   onClick={handleNavigate}
                   className={navItemClass}
                 >
-                  <LayoutDashboardIcon />
+                  <SquaresFour />
                   <span className="nav-label truncate">Dashboard</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -150,7 +141,7 @@ export function AppSidebar({
                   onClick={handleNavigate}
                   className={navItemClass}
                 >
-                  <SettingsIcon />
+                  <Gear />
                   <span className="nav-label truncate">Settings</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -173,9 +164,9 @@ export function AppSidebar({
             }
             className="h-9 w-full gap-2.5 rounded-xl px-2.5 text-sm font-semibold text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
           >
-            <ListTodoIcon className="text-sidebar-foreground/65" />
+            <ListChecks className="text-sidebar-foreground/65" />
             <span>Apps</span>
-            <ChevronUpIcon
+            <CaretUp
               className={`ml-auto shrink-0 transition-transform ${appsOpen ? '' : 'rotate-180'}`}
             />
           </SidebarGroupLabel>
@@ -265,7 +256,7 @@ export function AppSidebar({
               className={footerIconButtonClass}
               onClick={onToggleDark}
             >
-              {dark ? <SunIcon /> : <MoonIcon />}
+              {dark ? <Sun /> : <Moon />}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -276,7 +267,7 @@ export function AppSidebar({
               className={footerIconButtonClass}
               onClick={onSignOut}
             >
-              <LogOutIcon />
+              <SignOut />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

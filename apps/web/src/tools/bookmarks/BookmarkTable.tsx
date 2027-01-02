@@ -1,14 +1,5 @@
 import type { Bookmark } from '@supertools/shared';
-import {
-  BookmarkIcon,
-  CheckIcon,
-  CopyIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchXIcon,
-  StarIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { Bookmark as BookmarkIcon, Check, Copy, PencilSimple, Plus, MagnifyingGlassMinus, Star, Trash } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -98,9 +89,8 @@ export function BookmarkTable({
               <TableCell colSpan={6} className="py-14 text-center whitespace-normal">
                 {hasAnyBookmarks ? (
                   <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
-                    <SearchXIcon
+                    <MagnifyingGlassMinus
                       className="size-9 text-muted-foreground"
-                      strokeWidth={1.5}
                     />
                     <p className="m-0 text-base font-semibold text-foreground">
                       No Bookmarks Found
@@ -135,7 +125,7 @@ export function BookmarkTable({
                     <EmptyContent>
                       {hasLists ? (
                         <Button type="button" size="sm" onClick={onAdd}>
-                          <PlusIcon data-icon="inline-start" />
+                          <Plus data-icon="inline-start" />
                           Add Bookmark
                         </Button>
                       ) : (
@@ -186,7 +176,7 @@ export function BookmarkTable({
                       bookmark.favorite && 'text-warning hover:text-warning',
                     )}
                   >
-                    <StarIcon
+                    <Star
                       className={bookmark.favorite ? 'fill-current' : undefined}
                     />
                   </Button>
@@ -264,9 +254,9 @@ export function BookmarkTable({
                       className="text-muted-foreground"
                     >
                       {copiedBookmarkId === bookmark.id ? (
-                        <CheckIcon />
+                        <Check />
                       ) : (
-                        <CopyIcon />
+                        <Copy />
                       )}
                     </Button>
                     <Button
@@ -277,7 +267,7 @@ export function BookmarkTable({
                       title="Edit Bookmark"
                       onClick={() => onEdit(bookmark)}
                     >
-                      <PencilIcon />
+                      <PencilSimple />
                     </Button>
                     <Button
                       type="button"
@@ -288,7 +278,7 @@ export function BookmarkTable({
                       onClick={() => onDelete(bookmark)}
                       className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     >
-                      <Trash2Icon />
+                      <Trash />
                     </Button>
                   </div>
                 </TableCell>

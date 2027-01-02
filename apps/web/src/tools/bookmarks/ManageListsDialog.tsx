@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { BookmarkCategory, BookmarkType } from '@supertools/shared';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { Plus, Trash } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -69,7 +69,7 @@ function ListItemRow({
           }}
           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
-          <Trash2Icon />
+          <Trash />
         </Button>
       </div>
       {error && (
@@ -135,7 +135,7 @@ function AddListItemForm({
           className="h-8 min-w-0 flex-1"
         />
         <Button type="submit" variant="outline" size="sm" disabled={adding}>
-          <PlusIcon data-icon="inline-start" />
+          <Plus data-icon="inline-start" />
           {adding ? 'Adding…' : submitLabel}
         </Button>
       </div>

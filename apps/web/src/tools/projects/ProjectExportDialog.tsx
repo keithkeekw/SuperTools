@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { DownloadIcon, FileSpreadsheetIcon, FileTextIcon } from 'lucide-react';
+import { DownloadSimple, FileXls, FileText } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -74,11 +74,11 @@ export function ProjectExportDialog({
                 className="w-full"
               >
                 <ToggleGroupItem value="csv" className="flex-1 gap-1.5 px-3">
-                  <FileTextIcon aria-hidden="true" />
+                  <FileText aria-hidden="true" />
                   CSV
                 </ToggleGroupItem>
                 <ToggleGroupItem value="xlsx" className="flex-1 gap-1.5 px-3">
-                  <FileSpreadsheetIcon aria-hidden="true" />
+                  <FileXls aria-hidden="true" />
                   XLSX
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -98,7 +98,7 @@ export function ProjectExportDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={count <= 0}>
-              <DownloadIcon data-icon="inline-start" />
+              <DownloadSimple data-icon="inline-start" />
               Export
             </Button>
           </DialogFooter>

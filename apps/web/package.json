@@ -1,6 +1,6 @@
 {
   "name": "@supertools/web",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
     "@fontsource/chakra-petch": "^6.0.1",
+    "@phosphor-icons/react": "^2.1.10",
     "@shadcn/react": "^0.3.1",
     "@supertools/shared": "*",
     "class-variance-authority": "^0.7.1",
@@ -26,7 +27,6 @@
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "fflate": "^0.8.4",
-    "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.1",

@@ -1,17 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import {
-  ArrowLeftIcon,
-  CheckIcon,
-  CircleAlertIcon,
-  EyeIcon,
-  LoaderCircleIcon,
-  PencilIcon,
-  PinIcon,
-  RotateCwIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react';
+import { ArrowLeft, Check, WarningCircle, Eye, SpinnerGap, PencilSimple, PushPin, ArrowClockwise, Trash, X } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -69,7 +58,7 @@ function SaveStatus({
         aria-live="polite"
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
       >
-        <LoaderCircleIcon
+        <SpinnerGap
           aria-hidden="true"
           className="size-3.5 animate-spin"
         />
@@ -84,7 +73,7 @@ function SaveStatus({
         role="alert"
         className="flex flex-wrap items-center gap-2 text-xs text-destructive"
       >
-        <CircleAlertIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        <WarningCircle aria-hidden="true" className="size-3.5 shrink-0" />
         <span>{saveError ? `Unable to save: ${saveError}` : 'Unable to save.'}</span>
         <Button
           type="button"
@@ -92,7 +81,7 @@ function SaveStatus({
           size="xs"
           onClick={onRetrySave}
         >
-          <RotateCwIcon data-icon="inline-start" />
+          <ArrowClockwise data-icon="inline-start" />
           Retry
         </Button>
       </div>
@@ -105,7 +94,7 @@ function SaveStatus({
       aria-live="polite"
       className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
     >
-      <CheckIcon aria-hidden="true" className="size-3.5 text-success" />
+      <Check aria-hidden="true" className="size-3.5 text-success" />
       Saved{lastSavedAt ? ` ${formatSavedTime(lastSavedAt)}` : ''}
     </span>
   );
@@ -197,7 +186,7 @@ export function NoteEditor({
             title="Back to notes list"
             className="shrink-0 lg:hidden"
           >
-            <ArrowLeftIcon data-icon="inline-start" />
+            <ArrowLeft data-icon="inline-start" />
             Back
           </Button>
           <Input
@@ -223,7 +212,7 @@ export function NoteEditor({
               pinned && 'text-primary',
             )}
           >
-            <PinIcon
+            <PushPin
               aria-hidden="true"
               className={pinned ? 'fill-current' : undefined}
             />
@@ -237,7 +226,7 @@ export function NoteEditor({
             onClick={onDelete}
             className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2Icon aria-hidden="true" />
+            <Trash aria-hidden="true" />
           </Button>
         </div>
 
@@ -260,7 +249,7 @@ export function NoteEditor({
                     title={`Remove tag ${tag}`}
                     className="inline-flex size-4 items-center justify-center rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <XIcon aria-hidden="true" className="size-3" />
+                    <X aria-hidden="true" className="size-3" />
                   </button>
                 </Badge>
               ))}
@@ -311,7 +300,7 @@ export function NoteEditor({
                 className="gap-1.5 px-3"
                 title="Edit note as Markdown"
               >
-                <PencilIcon aria-hidden="true" />
+                <PencilSimple aria-hidden="true" />
                 Edit
               </ToggleGroupItem>
               <ToggleGroupItem
@@ -319,7 +308,7 @@ export function NoteEditor({
                 className="gap-1.5 px-3"
                 title="Preview rendered Markdown"
               >
-                <EyeIcon aria-hidden="true" />
+                <Eye aria-hidden="true" />
                 Preview
               </ToggleGroupItem>
             </ToggleGroup>

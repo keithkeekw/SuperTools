@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { VaultFolder } from '@supertools/shared';
-import { CircleAlertIcon } from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -203,7 +203,7 @@ export function VaultFolderDialog({
 
             {formError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Save Folder</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>

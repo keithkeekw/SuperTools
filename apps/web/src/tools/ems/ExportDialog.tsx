@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import {
-  DownloadIcon,
-  FileSpreadsheetIcon,
-  FileTextIcon,
-} from 'lucide-react';
+import { DownloadSimple, FileXls, FileText } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -102,7 +98,7 @@ export function ExportDialog({
                   className="flex-1 gap-1.5 px-3"
                   title="Export as CSV"
                 >
-                  <FileTextIcon aria-hidden="true" />
+                  <FileText aria-hidden="true" />
                   CSV
                 </ToggleGroupItem>
                 <ToggleGroupItem
@@ -110,7 +106,7 @@ export function ExportDialog({
                   className="flex-1 gap-1.5 px-3"
                   title="Export as an XLSX Excel workbook"
                 >
-                  <FileSpreadsheetIcon aria-hidden="true" />
+                  <FileXls aria-hidden="true" />
                   XLSX
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -135,7 +131,7 @@ export function ExportDialog({
               disabled={pending}
               title={`Download filtered employees as ${format.toUpperCase()}`}
             >
-              <DownloadIcon data-icon="inline-start" />
+              <DownloadSimple data-icon="inline-start" />
               {pending ? 'Exporting…' : 'Export'}
             </Button>
           </DialogFooter>

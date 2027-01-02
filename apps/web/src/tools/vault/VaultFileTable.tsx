@@ -1,22 +1,5 @@
 import type { VaultFile } from '@supertools/shared';
-import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  DownloadIcon,
-  FileArchiveIcon,
-  FileAudioIcon,
-  FileIcon,
-  FileImageIcon,
-  FileSpreadsheetIcon,
-  FileTextIcon,
-  FileVideoIcon,
-  PresentationIcon,
-  SearchXIcon,
-  StarIcon,
-  Trash2Icon,
-  UploadIcon,
-} from 'lucide-react';
+import { ArrowDown, ArrowsDownUp, ArrowUp, DownloadSimple, FileArchive, FileAudio, File, FileImage, FileXls, FileText, FileVideo, Presentation, MagnifyingGlassMinus, Star, Trash, UploadSimple } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -50,31 +33,31 @@ import {
 
 function categoryIcon(category: ReturnType<typeof vaultFileCategory>) {
   if (category === 'image') {
-    return FileImageIcon;
+    return FileImage;
   }
   if (category === 'spreadsheet') {
-    return FileSpreadsheetIcon;
+    return FileXls;
   }
   if (category === 'presentation') {
-    return PresentationIcon;
+    return Presentation;
   }
   if (category === 'archive') {
-    return FileArchiveIcon;
+    return FileArchive;
   }
   if (category === 'audio') {
-    return FileAudioIcon;
+    return FileAudio;
   }
   if (category === 'video') {
-    return FileVideoIcon;
+    return FileVideo;
   }
   if (
     category === 'pdf' ||
     category === 'document' ||
     category === 'text'
   ) {
-    return FileTextIcon;
+    return FileText;
   }
-  return FileIcon;
+  return File;
 }
 
 function SortHeader({
@@ -92,10 +75,10 @@ function SortHeader({
 }) {
   const active = activeKey === sortKey;
   const Icon = !active
-    ? ArrowUpDownIcon
+    ? ArrowsDownUp
     : direction === 'asc'
-      ? ArrowUpIcon
-      : ArrowDownIcon;
+      ? ArrowUp
+      : ArrowDown;
   return (
     <button
       type="button"
@@ -233,9 +216,8 @@ export function VaultFileTable({
                 >
                   {hasAnyFiles ? (
                     <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
-                      <SearchXIcon
+                      <MagnifyingGlassMinus
                         className="size-9 text-muted-foreground"
-                        strokeWidth={1.5}
                       />
                       <p className="m-0 text-base font-semibold text-foreground">
                         No Files Found
@@ -260,7 +242,7 @@ export function VaultFileTable({
                     <Empty className="border-0 py-0">
                       <EmptyHeader>
                         <EmptyMedia variant="icon">
-                          <FileIcon aria-hidden="true" />
+                          <File aria-hidden="true" />
                         </EmptyMedia>
                         <EmptyTitle>No Files Yet</EmptyTitle>
                         <EmptyDescription>
@@ -275,7 +257,7 @@ export function VaultFileTable({
                           title="Upload files to Vault"
                           onClick={onUpload}
                         >
-                          <UploadIcon data-icon="inline-start" />
+                          <UploadSimple data-icon="inline-start" />
                           Upload Files
                         </Button>
                       </EmptyContent>
@@ -416,7 +398,7 @@ export function VaultFileTable({
                               'text-warning hover:text-warning',
                           )}
                         >
-                          <StarIcon
+                          <Star
                             className={
                               file.favorite ? 'fill-current' : undefined
                             }
@@ -431,7 +413,7 @@ export function VaultFileTable({
                             buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
                           )}
                         >
-                          <DownloadIcon />
+                          <DownloadSimple />
                         </a>
                         <Button
                           type="button"
@@ -442,7 +424,7 @@ export function VaultFileTable({
                           onClick={() => onDeleteFile(file)}
                           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
-                          <Trash2Icon />
+                          <Trash />
                         </Button>
                       </div>
                     </TableCell>

@@ -1,13 +1,5 @@
 import type { Note } from '@supertools/shared';
-import {
-  NotebookPenIcon,
-  PinIcon,
-  PlusIcon,
-  SearchIcon,
-  SearchXIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react';
+import { NotePencil, PushPin, Plus, MagnifyingGlass, MagnifyingGlassMinus, Trash, X } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -76,7 +68,7 @@ function NoteRow({
         >
           <span className="flex min-w-0 items-center gap-1.5">
             {note.pinned ? (
-              <PinIcon
+              <PushPin
                 aria-hidden="true"
                 className="size-3.5 shrink-0 fill-current text-primary"
               />
@@ -132,7 +124,7 @@ function NoteRow({
             note.pinned && 'text-primary',
           )}
         >
-          <PinIcon
+          <PushPin
             aria-hidden="true"
             className={note.pinned ? 'fill-current' : undefined}
           />
@@ -146,7 +138,7 @@ function NoteRow({
           onClick={() => onDelete(note)}
           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
-          <Trash2Icon aria-hidden="true" />
+          <Trash aria-hidden="true" />
         </Button>
       </div>
     </div>
@@ -179,7 +171,7 @@ export function NoteList({
     >
       <div className="flex flex-col gap-2 border-b border-border p-3">
         <div className="relative">
-          <SearchIcon
+          <MagnifyingGlass
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
           />
@@ -200,7 +192,7 @@ export function NoteList({
               title="Clear Search"
               className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <XIcon aria-hidden="true" className="size-3.5" />
+              <X aria-hidden="true" className="size-3.5" />
             </button>
           )}
         </div>
@@ -217,7 +209,7 @@ export function NoteList({
                 title="Clear Tag Filter"
                 className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <XIcon aria-hidden="true" className="size-3" />
+                <X aria-hidden="true" className="size-3" />
               </button>
             </Badge>
           </div>
@@ -229,7 +221,7 @@ export function NoteList({
           <Empty className="border-0 py-10">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <NotebookPenIcon aria-hidden="true" />
+                <NotePencil aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No Notes Yet</EmptyTitle>
               <EmptyDescription>
@@ -243,7 +235,7 @@ export function NoteList({
                 onClick={onNewNote}
                 title="Create a new note"
               >
-                <PlusIcon data-icon="inline-start" />
+                <Plus data-icon="inline-start" />
                 New Note
               </Button>
             </EmptyContent>
@@ -252,7 +244,7 @@ export function NoteList({
           <Empty className="border-0 py-10">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <SearchXIcon aria-hidden="true" />
+                <MagnifyingGlassMinus aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No Notes Found</EmptyTitle>
               <EmptyDescription>

@@ -10,15 +10,7 @@ import type {
   TodoPriority,
   UpdateEmsNoteRequest,
 } from '@supertools/shared';
-import {
-  CircleAlertIcon,
-  EyeIcon,
-  ListTodoIcon,
-  PaperclipIcon,
-  PencilIcon,
-  PlusIcon,
-  XIcon,
-} from 'lucide-react';
+import { WarningCircle, Eye, ListChecks, Paperclip, PencilSimple, Plus, X } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom';
 import { createTodo, getTodos } from '@/api';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -615,7 +607,7 @@ export function NoteFormDialog({
                     className="gap-1.5 px-2.5"
                     title="Edit note body as Markdown"
                   >
-                    <PencilIcon aria-hidden="true" />
+                    <PencilSimple aria-hidden="true" />
                     Edit
                   </ToggleGroupItem>
                   <ToggleGroupItem
@@ -623,7 +615,7 @@ export function NoteFormDialog({
                     className="gap-1.5 px-2.5"
                     title="Preview rendered Markdown"
                   >
-                    <EyeIcon aria-hidden="true" />
+                    <Eye aria-hidden="true" />
                     Preview
                   </ToggleGroupItem>
                 </ToggleGroup>
@@ -707,7 +699,7 @@ export function NoteFormDialog({
                   title="Choose up to 5 attachments (5 MB each)"
                   onClick={() => attachmentsInputRef.current?.click()}
                 >
-                  <PaperclipIcon data-icon="inline-start" />
+                  <Paperclip data-icon="inline-start" />
                   Choose Files
                 </Button>
               </div>
@@ -730,7 +722,7 @@ export function NoteFormDialog({
                       key={attachment.id}
                       className="flex items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
                     >
-                      <PaperclipIcon
+                      <Paperclip
                         aria-hidden="true"
                         className="size-3.5 shrink-0 text-muted-foreground"
                       />
@@ -752,7 +744,7 @@ export function NoteFormDialog({
                         onClick={() => removeExistingAttachment(attachment.id)}
                         className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <XIcon />
+                        <X />
                       </Button>
                     </div>
                   ))}
@@ -761,7 +753,7 @@ export function NoteFormDialog({
                       key={`${file.name}-${index}`}
                       className="flex items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
                     >
-                      <PaperclipIcon
+                      <Paperclip
                         aria-hidden="true"
                         className="size-3.5 shrink-0 text-muted-foreground"
                       />
@@ -783,7 +775,7 @@ export function NoteFormDialog({
                         onClick={() => removeNewFile(index)}
                         className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <XIcon />
+                        <X />
                       </Button>
                     </div>
                   ))}
@@ -793,7 +785,7 @@ export function NoteFormDialog({
 
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
               <div className="flex items-center gap-2">
-                <ListTodoIcon
+                <ListChecks
                   aria-hidden="true"
                   className="size-4 shrink-0 text-muted-foreground"
                 />
@@ -855,7 +847,7 @@ export function NoteFormDialog({
                   className="h-9"
                   title="Add this task to the note's To-Do list"
                 >
-                  <PlusIcon data-icon="inline-start" />
+                  <Plus data-icon="inline-start" />
                   Add Task
                 </Button>
               </div>
@@ -941,7 +933,7 @@ export function NoteFormDialog({
                         onClick={() => removePendingTask(task.key)}
                         className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <XIcon />
+                        <X />
                       </Button>
                     </li>
                   ))}
@@ -954,7 +946,7 @@ export function NoteFormDialog({
 
             {formError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Save Note</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>

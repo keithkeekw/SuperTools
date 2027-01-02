@@ -22,15 +22,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import {
-  CalendarDaysIcon,
-  GripVerticalIcon,
-  ListTodoIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchXIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { CalendarDots, DotsSixVertical, ListChecks, PencilSimple, Plus, MagnifyingGlassMinus, Trash } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -148,7 +140,7 @@ function CardFace({
                 title="Edit Task"
                 onClick={() => onEdit(todo)}
               >
-                <PencilIcon />
+                <PencilSimple />
               </Button>
               <Button
                 type="button"
@@ -159,7 +151,7 @@ function CardFace({
                 onClick={() => onDelete(todo)}
                 className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               >
-                <Trash2Icon />
+                <Trash />
               </Button>
             </div>
           )}
@@ -179,7 +171,7 @@ function CardFace({
                   overdue ? 'font-medium text-destructive' : 'text-muted-foreground'
                 }`}
               >
-                <CalendarDaysIcon className="size-3.5" />
+                <CalendarDots className="size-3.5" />
                 {formatDisplayDate(todo.dueDate)}
                 {overdue && ' (Overdue)'}
               </span>
@@ -242,7 +234,7 @@ function SortableTodoCard({
             title={draggable ? 'Drag to reorder' : 'Switch to Manual sort to reorder'}
             className="-ml-1 inline-flex size-6 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-35 aria-disabled:cursor-not-allowed aria-disabled:opacity-35 cursor-grab active:cursor-grabbing"
           >
-            <GripVerticalIcon className="size-4" />
+            <DotsSixVertical className="size-4" />
           </button>
         }
       />
@@ -419,7 +411,7 @@ export function TodoBoard({
         <div className="mx-auto flex max-w-sm flex-col items-center gap-2 px-4 py-16 text-center">
           {hasAnyTodos ? (
             <>
-              <SearchXIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
+              <MagnifyingGlassMinus className="size-9 text-muted-foreground" />
               <p className="m-0 text-base font-semibold text-foreground">No Tasks Found</p>
               <p className="m-0 text-sm text-muted-foreground">
                 Try adjusting your search or filters.
@@ -432,7 +424,7 @@ export function TodoBoard({
             </>
           ) : hasCompletedTodos ? (
             <>
-              <ListTodoIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
+              <ListChecks className="size-9 text-muted-foreground" />
               <p className="m-0 text-base font-semibold text-foreground">No Active Tasks</p>
               <p className="m-0 text-sm text-muted-foreground">
                 Completed tasks are in the Logbook.
@@ -440,13 +432,13 @@ export function TodoBoard({
             </>
           ) : (
             <>
-              <ListTodoIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
+              <ListChecks className="size-9 text-muted-foreground" />
               <p className="m-0 text-base font-semibold text-foreground">No Tasks Yet</p>
               <p className="m-0 text-sm text-muted-foreground">
                 Create your first task to get started.
               </p>
               <Button type="button" size="sm" className="mt-2" onClick={onNewTask}>
-                <PlusIcon />
+                <Plus />
                 New Task
               </Button>
             </>

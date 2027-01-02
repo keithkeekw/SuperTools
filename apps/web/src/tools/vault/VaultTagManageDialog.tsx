@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { VaultTag } from '@supertools/shared';
-import { CheckIcon, PencilIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { Check, PencilSimple, Trash, X } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -105,7 +105,7 @@ function TagRow({
             aria-label={`Save tag ${tag.name}`}
             title="Save tag name"
           >
-            <CheckIcon />
+            <Check />
           </Button>
           <Button
             type="button"
@@ -120,7 +120,7 @@ function TagRow({
               setError(null);
             }}
           >
-            <XIcon />
+            <X />
           </Button>
         </form>
       ) : (
@@ -144,7 +144,7 @@ function TagRow({
               setError(null);
             }}
           >
-            <PencilIcon />
+            <PencilSimple />
           </Button>
           <Button
             type="button"
@@ -158,7 +158,7 @@ function TagRow({
             }}
             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2Icon />
+            <Trash />
           </Button>
         </div>
       )}

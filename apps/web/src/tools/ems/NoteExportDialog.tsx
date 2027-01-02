@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { EmsNoteExportFormat } from '@supertools/shared';
-import {
-  CircleAlertIcon,
-  DownloadIcon,
-  FileOutputIcon,
-  FileTextIcon,
-  FileTypeIcon,
-} from 'lucide-react';
+import { WarningCircle, DownloadSimple, FilePdf, FileText, FileDoc } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -120,7 +114,7 @@ export function NoteExportDialog({
                   className="flex-1 gap-1.5 px-3"
                   title="Export as Markdown"
                 >
-                  <FileTextIcon aria-hidden="true" />
+                  <FileText aria-hidden="true" />
                   MD
                 </ToggleGroupItem>
                 <ToggleGroupItem
@@ -128,7 +122,7 @@ export function NoteExportDialog({
                   className="flex-1 gap-1.5 px-3"
                   title="Export as a Word document"
                 >
-                  <FileTypeIcon aria-hidden="true" />
+                  <FileDoc aria-hidden="true" />
                   DOCX
                 </ToggleGroupItem>
                 <ToggleGroupItem
@@ -136,7 +130,7 @@ export function NoteExportDialog({
                   className="flex-1 gap-1.5 px-3"
                   title="Export as a PDF document"
                 >
-                  <FileOutputIcon aria-hidden="true" />
+                  <FilePdf aria-hidden="true" />
                   PDF
                 </ToggleGroupItem>
               </ToggleGroup>
@@ -152,7 +146,7 @@ export function NoteExportDialog({
 
           {error && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Export Notes</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
             </Alert>
@@ -172,7 +166,7 @@ export function NoteExportDialog({
               disabled={pending || count === 0}
               title={`Download filtered notes as ${format.toUpperCase()}`}
             >
-              <DownloadIcon data-icon="inline-start" />
+              <DownloadSimple data-icon="inline-start" />
               {pending ? 'Exporting…' : 'Export'}
             </Button>
           </DialogFooter>

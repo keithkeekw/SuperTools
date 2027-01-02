@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Bookmark } from '@supertools/shared';
-import {
-  CircleAlertIcon,
-  FolderIcon,
-  PlusIcon,
-  SearchIcon,
-  StarIcon,
-  XIcon,
-} from 'lucide-react';
+import { WarningCircle, Folder, Plus, MagnifyingGlass, Star, X } from '@phosphor-icons/react'
 import {
   Alert,
   AlertAction,
@@ -253,7 +246,7 @@ export default function BookmarksTool() {
           disabled={status === 'loading'}
           title="Create a new bookmark"
         >
-          <PlusIcon data-icon="inline-start" />
+          <Plus data-icon="inline-start" />
           Add Bookmark
         </Button>
       </header>
@@ -279,7 +272,7 @@ export default function BookmarksTool() {
         </div>
       ) : status === 'error' ? (
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Bookmarks</AlertTitle>
           <AlertDescription>{error ?? 'Unable to load bookmarks.'}</AlertDescription>
           <AlertAction>
@@ -292,7 +285,7 @@ export default function BookmarksTool() {
         <>
           {actionError && (
             <Alert variant="destructive" className="mb-4">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Update Bookmark</AlertTitle>
               <AlertDescription>{actionError}</AlertDescription>
               <AlertAction>
@@ -310,7 +303,7 @@ export default function BookmarksTool() {
           <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-card p-3">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-56 flex-1">
-                <SearchIcon
+                <MagnifyingGlass
                   aria-hidden="true"
                   className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 />
@@ -413,7 +406,7 @@ export default function BookmarksTool() {
                 }
                 onClick={() => setFavoriteOnly((value) => !value)}
               >
-                <StarIcon
+                <Star
                   data-icon="inline-start"
                   className={favoriteOnly ? 'fill-current' : undefined}
                 />
@@ -429,7 +422,7 @@ export default function BookmarksTool() {
                   title="Clear search and all bookmark filters"
                   onClick={clearFilters}
                 >
-                  <XIcon data-icon="inline-start" />
+                  <X data-icon="inline-start" />
                   Clear Filters
                 </Button>
               )}
@@ -440,7 +433,7 @@ export default function BookmarksTool() {
                 title="Manage bookmark types and categories"
                 onClick={() => setManageOpen(true)}
               >
-                <FolderIcon data-icon="inline-start" />
+                <Folder data-icon="inline-start" />
                 Manage Lists
               </Button>
             </div>

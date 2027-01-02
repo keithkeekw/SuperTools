@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { VaultFile, VaultFolder, VaultTag } from '@supertools/shared';
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  FolderIcon,
-  FolderOpenIcon,
-  PencilIcon,
-  PlusIcon,
-  TagIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { CaretDown, CaretRight, Folder, FolderOpen, PencilSimple, Plus, Tag, Trash } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -130,9 +121,9 @@ export function VaultSidebar({
               className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               {collapsed ? (
-                <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+                <CaretRight className="size-3.5" aria-hidden="true" />
               ) : (
-                <ChevronDownIcon className="size-3.5" aria-hidden="true" />
+                <CaretDown className="size-3.5" aria-hidden="true" />
               )}
             </button>
           ) : (
@@ -145,9 +136,9 @@ export function VaultSidebar({
             className={cn(folderButtonClass, 'pl-0.5')}
           >
             {selected ? (
-              <FolderOpenIcon className="size-4 shrink-0" aria-hidden="true" />
+              <FolderOpen className="size-4 shrink-0" aria-hidden="true" />
             ) : (
-              <FolderIcon className="size-4 shrink-0" aria-hidden="true" />
+              <Folder className="size-4 shrink-0" aria-hidden="true" />
             )}
             <span className="min-w-0 flex-1 truncate">{folder.name}</span>
             <span className="text-[11px] text-muted-foreground tabular-nums">
@@ -163,7 +154,7 @@ export function VaultSidebar({
             onClick={() => onEditFolder(folder)}
             className="text-muted-foreground hover:text-foreground"
           >
-            <PencilIcon />
+            <PencilSimple />
           </Button>
           <Button
             type="button"
@@ -174,7 +165,7 @@ export function VaultSidebar({
             onClick={() => onDeleteFolder(folder)}
             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2Icon />
+            <Trash />
           </Button>
         </div>
         {hasChildren && !collapsed && (
@@ -200,7 +191,7 @@ export function VaultSidebar({
             title="Create a new folder"
             onClick={onNewFolder}
           >
-            <PlusIcon data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             New
           </Button>
         </div>
@@ -217,7 +208,7 @@ export function VaultSidebar({
                   : 'text-foreground hover:bg-muted/60',
               )}
             >
-              <FolderOpenIcon className="size-4 shrink-0" aria-hidden="true" />
+              <FolderOpen className="size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate font-medium">
                 All Files
               </span>
@@ -242,7 +233,7 @@ export function VaultSidebar({
       <div className="rounded-2xl border border-border bg-card p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="m-0 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <TagIcon className="size-3.5" aria-hidden="true" />
+            <Tag className="size-3.5" aria-hidden="true" />
             Tags
           </h2>
           <Button

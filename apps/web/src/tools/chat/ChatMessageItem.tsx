@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ChatMessage } from '@supertools/shared';
-import {
-  CheckIcon,
-  CircleAlertIcon,
-  CopyIcon,
-  FileTextIcon,
-  LoaderCircleIcon,
-  PencilIcon,
-} from 'lucide-react';
+import { Check, WarningCircle, Copy, FileText, SpinnerGap, PencilSimple } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge';
 import {
   Bubble,
@@ -105,7 +98,7 @@ export function ChatMessageItem({
                   title={`Download ${attachment.name}`}
                   className="inline-flex max-w-60 items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
                 >
-                  <FileTextIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <FileText className="size-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{attachment.name}</span>
                 </a>
               ))}
@@ -123,7 +116,7 @@ export function ChatMessageItem({
               disabled={busy}
               onClick={() => onEdit(message)}
             >
-              <PencilIcon />
+              <PencilSimple />
             </MessageAction>
           </MessageFooter>
         </MessageContent>
@@ -171,14 +164,14 @@ export function ChatMessageItem({
           </div>
         ) : streaming ? (
           <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-            <LoaderCircleIcon className="size-3.5 animate-spin" />
+            <SpinnerGap className="size-3.5 animate-spin" />
             Thinking…
           </span>
         ) : null}
 
         {message.status === 'error' && message.error && (
           <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-            <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <WarningCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{message.error}</span>
           </div>
         )}
@@ -191,7 +184,7 @@ export function ChatMessageItem({
               label={copied ? 'Copied' : 'Copy response'}
               onClick={() => void copyContent()}
             >
-              {copied ? <CheckIcon /> : <CopyIcon />}
+              {copied ? <Check /> : <Copy />}
             </MessageAction>
           )}
         </MessageFooter>

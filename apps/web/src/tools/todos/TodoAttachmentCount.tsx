@@ -1,4 +1,4 @@
-import { PaperclipIcon } from 'lucide-react';
+import { Paperclip } from '@phosphor-icons/react'
 import {
   Tooltip,
   TooltipContent,
@@ -21,7 +21,7 @@ export function TodoAttachmentCount({ count }: { count: number }) {
             aria-label={label}
             className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <PaperclipIcon className="size-3.5" />
+            <Paperclip className="size-3.5" />
           </span>
         }
       />

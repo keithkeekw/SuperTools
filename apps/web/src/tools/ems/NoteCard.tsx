@@ -1,11 +1,5 @@
 import type { EmsNote } from '@supertools/shared';
-import {
-  DownloadIcon,
-  FileTextIcon,
-  PencilIcon,
-  RefreshCwIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { DownloadSimple, FileText, PencilSimple, ArrowsClockwise, Trash } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -105,7 +99,7 @@ export function NoteCard({
               onClick={() => onRetry(note)}
               className="text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              <RefreshCwIcon />
+              <ArrowsClockwise />
             </Button>
           )}
           <Button
@@ -117,7 +111,7 @@ export function NoteCard({
             onClick={() => onEdit(note)}
             className="text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <PencilIcon />
+            <PencilSimple />
           </Button>
           <Button
             type="button"
@@ -128,7 +122,7 @@ export function NoteCard({
             onClick={() => onDelete(note)}
             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2Icon />
+            <Trash />
           </Button>
         </div>
       </div>
@@ -173,7 +167,7 @@ export function NoteCard({
               title={`${attachment.name} — ${extractStatusLabel(attachment.extractStatus)}`}
               className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <FileTextIcon
+              <FileText
                 aria-hidden="true"
                 className="size-3.5 shrink-0 text-muted-foreground"
               />
@@ -187,7 +181,7 @@ export function NoteCard({
                   not searchable
                 </span>
               )}
-              <DownloadIcon
+              <DownloadSimple
                 aria-hidden="true"
                 className="size-3 shrink-0 text-muted-foreground"
               />

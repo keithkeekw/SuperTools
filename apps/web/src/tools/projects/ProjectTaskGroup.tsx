@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import type { ProjectTask } from '@supertools/shared';
-import {
-  CalendarRangeIcon,
-  ChevronDownIcon,
-  PaperclipIcon,
-  PencilIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { CalendarBlank, CaretDown, Paperclip, PencilSimple, Trash } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,7 +47,7 @@ export function ProjectTaskGroup({
           title={open ? 'Collapse category' : 'Expand category'}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left transition-colors hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ChevronDownIcon
+          <CaretDown
             aria-hidden="true"
             className={cn(
               'size-4 shrink-0 text-muted-foreground transition-transform',
@@ -91,7 +85,7 @@ export function ProjectTaskGroup({
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
-                      <CalendarRangeIcon className="size-3.5" />
+                      <CalendarBlank className="size-3.5" />
                       {formatProjectDate(task.startDate)} →{' '}
                       {formatProjectDate(task.dueDate)}
                     </span>
@@ -114,7 +108,7 @@ export function ProjectTaskGroup({
                     title={`Edit ${task.title}`}
                     onClick={() => onEditTask(task)}
                   >
-                    <PencilIcon />
+                    <PencilSimple />
                   </Button>
                   <Button
                     type="button"
@@ -125,7 +119,7 @@ export function ProjectTaskGroup({
                     className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => onDeleteTask(task)}
                   >
-                    <Trash2Icon />
+                    <Trash />
                   </Button>
                 </div>
               </div>
@@ -149,7 +143,7 @@ export function ProjectTaskGroup({
                       className="inline-flex max-w-64 items-center gap-1.5 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-xs text-primary hover:bg-muted"
                       title={`Download ${attachment.name}`}
                     >
-                      <PaperclipIcon className="size-3 shrink-0" />
+                      <Paperclip className="size-3 shrink-0" />
                       <span className="truncate">{attachment.name}</span>
                       <span className="text-muted-foreground">
                         {formatFileSize(attachment.size)}

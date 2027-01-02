@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { PlusIcon, XIcon } from 'lucide-react';
+import { Plus, X } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -95,7 +95,7 @@ export function VaultTagEditor({
                 onClick={() => removeTag(tag)}
                 className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
               >
-                <XIcon className="size-3" aria-hidden="true" />
+                <X className="size-3" aria-hidden="true" />
               </button>
             </Badge>
           ))}
@@ -130,7 +130,7 @@ export function VaultTagEditor({
           title="Add the typed tag"
           onClick={() => addTag(tagInput)}
         >
-          <PlusIcon data-icon="inline-start" />
+          <Plus data-icon="inline-start" />
           Add
         </Button>
       </div>

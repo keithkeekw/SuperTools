@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Todo } from '@supertools/shared';
-import { CircleAlertIcon } from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -67,7 +67,7 @@ export function TodoDeleteDialog({
 
         {error && (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Delete Task</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>

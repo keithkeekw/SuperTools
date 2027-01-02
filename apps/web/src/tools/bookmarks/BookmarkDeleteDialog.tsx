@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Bookmark } from '@supertools/shared';
-import { CircleAlertIcon } from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -70,7 +70,7 @@ export function BookmarkDeleteDialog({
 
         {error && (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Delete Bookmark</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>

@@ -7,19 +7,7 @@ import type {
   AskThreadSummary,
   Employee,
 } from '@supertools/shared';
-import {
-  ArrowUpIcon,
-  CheckIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  CopyIcon,
-  FileTextIcon,
-  LoaderCircleIcon,
-  PlusIcon,
-  SparklesIcon,
-  SquareIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { ArrowUp, Check, WarningCircle, CheckCircle, Copy, FileText, SpinnerGap, Plus, Sparkle, Square, Trash } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom';
 import {
   Alert,
@@ -125,11 +113,11 @@ function AskChainOfThought({
           >
             <TraceIcon>
               {running ? (
-                <LoaderCircleIcon className="animate-spin" />
+                <SpinnerGap className="animate-spin" />
               ) : failed ? (
-                <CircleAlertIcon />
+                <WarningCircle />
               ) : (
-                <CircleCheckIcon />
+                <CheckCircle />
               )}
             </TraceIcon>
             <TraceTitle>
@@ -154,11 +142,11 @@ function AskChainOfThought({
               >
                 <TraceIcon>
                   {step.status === 'running' ? (
-                    <LoaderCircleIcon className="animate-spin" />
+                    <SpinnerGap className="animate-spin" />
                   ) : step.status === 'error' ? (
-                    <CircleAlertIcon />
+                    <WarningCircle />
                   ) : (
-                    <CircleCheckIcon />
+                    <CheckCircle />
                   )}
                 </TraceIcon>
                 <TraceTitle>{step.label}</TraceTitle>
@@ -181,7 +169,7 @@ function AskSources({ sources }: { sources: AskSource[] }) {
         <TraceCollapsibleTrigger>
           <TraceLine>
             <TraceIcon>
-              <FileTextIcon />
+              <FileText />
             </TraceIcon>
             <TraceTitle>
               Used {sources.length} source{sources.length === 1 ? '' : 's'}
@@ -193,7 +181,7 @@ function AskSources({ sources }: { sources: AskSource[] }) {
             {sources.map((source) => (
               <TraceLine key={source.noteId}>
                 <TraceIcon>
-                  <FileTextIcon />
+                  <FileText />
                 </TraceIcon>
                 <TraceTitle>{source.title}</TraceTitle>
                 <TraceDescription>
@@ -307,13 +295,13 @@ function AskMessageBubble({
                     label={copied ? 'Copied' : 'Copy response'}
                     onClick={() => void copyMessage()}
                   >
-                    {copied ? <CheckIcon /> : <CopyIcon />}
+                    {copied ? <Check /> : <Copy />}
                   </MessageAction>
                 </MessageFooter>
               </>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                <LoaderCircleIcon className="size-3.5 animate-spin" />
+                <SpinnerGap className="size-3.5 animate-spin" />
                 Thinking…
               </span>
             )}
@@ -454,7 +442,7 @@ export function EmployeeAskDrawer({
           <SheetHeader className="gap-2 border-b border-border p-3 pr-10">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <SparklesIcon aria-hidden="true" className="size-4" />
+                <Sparkle aria-hidden="true" className="size-4" />
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex min-w-0 items-center gap-2">
@@ -539,7 +527,7 @@ export function EmployeeAskDrawer({
                 disabled={sending || !ready}
                 onClick={startNewChat}
               >
-                <PlusIcon />
+                <Plus />
               </MessageAction>
               {activeThread && (
                 <MessageAction
@@ -551,7 +539,7 @@ export function EmployeeAskDrawer({
                   }}
                   className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 >
-                  <Trash2Icon />
+                  <Trash />
                 </MessageAction>
               )}
             </div>
@@ -571,7 +559,7 @@ export function EmployeeAskDrawer({
             ) : configError ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6">
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Unable to Load Ask</AlertTitle>
                   <AlertDescription>
                     {error ?? 'Unable to load Ask data.'}
@@ -590,7 +578,7 @@ export function EmployeeAskDrawer({
             ) : setupIssues.length > 0 ? (
               <div className="flex flex-1 flex-col items-start gap-3 overflow-y-auto p-4">
                 <Alert>
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Ask Setup Required</AlertTitle>
                   <AlertDescription>
                     <ul className="m-0 list-disc pl-4">
@@ -622,7 +610,7 @@ export function EmployeeAskDrawer({
             ) : threadStatus === 'error' ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6">
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Unable to Load Conversation</AlertTitle>
                   <AlertDescription>
                     {error ?? 'Unable to load this conversation.'}
@@ -637,7 +625,7 @@ export function EmployeeAskDrawer({
             ) : messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-6 text-center">
                 <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <SparklesIcon aria-hidden="true" className="size-5" />
+                  <Sparkle aria-hidden="true" className="size-5" />
                 </span>
                 <div>
                   <h3 className="m-0 text-base font-semibold text-foreground">
@@ -698,7 +686,7 @@ export function EmployeeAskDrawer({
             <div className="flex flex-col gap-2 border-t border-border p-3">
               {streamError && (
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Ask Request Failed</AlertTitle>
                   <AlertDescription>{streamError}</AlertDescription>
                   <AlertAction>
@@ -775,7 +763,7 @@ export function EmployeeAskDrawer({
                       }
                       onClick={sending ? stopStreaming : undefined}
                     >
-                      {sending ? <SquareIcon /> : <ArrowUpIcon />}
+                      {sending ? <Square /> : <ArrowUp />}
                     </InputGroupButton>
                   </InputGroupAddon>
                 </InputGroup>
@@ -805,7 +793,7 @@ export function EmployeeAskDrawer({
           </AlertDialogHeader>
           {deleteError && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Delete Conversation</AlertTitle>
               <AlertDescription>{deleteError}</AlertDescription>
             </Alert>

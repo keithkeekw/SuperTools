@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ProjectMilestone } from '@supertools/shared';
-import { CircleAlertIcon } from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -106,7 +106,7 @@ export function ProjectMilestoneDialog({
           </FieldGroup>
           {error && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Save Milestone</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
             </Alert>

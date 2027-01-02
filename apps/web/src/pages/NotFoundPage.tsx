@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeftIcon, FileQuestionIcon, PackageXIcon, SettingsIcon } from 'lucide-react';
+import { ArrowLeft, FileMagnifyingGlass, Package, Gear } from '@phosphor-icons/react'
 import { FlickeringGrid } from '@/components/ui/flickering-grid';
 
 const primaryActionClass =
@@ -40,9 +40,9 @@ export default function NotFoundPage({ disabledAppName }: { disabledAppName?: st
           <div className="mt-6 flex items-center gap-3">
             <span className="ml-1 flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card text-primary ring-1 ring-border">
               {isDisabledApp ? (
-                <PackageXIcon className="size-6" strokeWidth={1.75} />
+                <Package className="size-6" />
               ) : (
-                <FileQuestionIcon className="size-6" strokeWidth={1.75} />
+                <FileMagnifyingGlass className="size-6" />
               )}
             </span>
             <span className="text-sm font-medium text-muted-foreground">
@@ -61,17 +61,17 @@ export default function NotFoundPage({ disabledAppName }: { disabledAppName?: st
             {isDisabledApp ? (
               <>
                 <Link to="/settings" className={primaryActionClass}>
-                  <SettingsIcon className="size-4" />
+                  <Gear className="size-4" />
                   Open Settings
                 </Link>
                 <Link to="/" className={secondaryActionClass}>
-                  <ArrowLeftIcon className="size-4" />
+                  <ArrowLeft className="size-4" />
                   Back to Dashboard
                 </Link>
               </>
             ) : (
               <Link to="/" className={primaryActionClass}>
-                <ArrowLeftIcon className="size-4" />
+                <ArrowLeft className="size-4" />
                 Back to Dashboard
               </Link>
             )}

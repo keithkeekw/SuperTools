@@ -9,14 +9,14 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 
 export interface ScreenCommand {
   id: string;
   group: string;
   label: string;
   description?: string;
-  icon?: LucideIcon;
+  icon?: PhosphorIcon;
   keywords?: string[];
   trailing?: string;
   disabled?: boolean;

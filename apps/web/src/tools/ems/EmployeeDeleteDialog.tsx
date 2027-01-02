@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Employee } from '@supertools/shared';
-import { CircleAlertIcon } from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -70,7 +70,7 @@ export function EmployeeDeleteDialog({
 
         {error && (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Remove Employee</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Bookmark } from '@supertools/shared';
-import { FileTextIcon, GlobeIcon, WrenchIcon } from 'lucide-react';
+import { FileText, Globe, Wrench } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import {
   BOOKMARK_TYPE_CONFLUENCE_ID,
@@ -37,7 +37,7 @@ export function BookmarkFavicon({
 
   if (bookmark.typeId === BOOKMARK_TYPE_TOOL_ID) {
     return (
-      <WrenchIcon
+      <Wrench
         aria-hidden="true"
         className={cn('size-4 text-muted-foreground', className)}
       />
@@ -46,14 +46,14 @@ export function BookmarkFavicon({
 
   if (bookmark.typeId === BOOKMARK_TYPE_CONFLUENCE_ID) {
     return (
-      <FileTextIcon
+      <FileText
         aria-hidden="true"
         className={cn('size-4 text-muted-foreground', className)}
       />
     );
   }
   return (
-    <GlobeIcon
+    <Globe
       aria-hidden="true"
       className={cn('size-4 text-muted-foreground', className)}
     />

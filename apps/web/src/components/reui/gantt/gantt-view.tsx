@@ -95,7 +95,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { PlusIcon, MinusIcon, GripVerticalIcon, ChevronRightIcon, ChevronLeftIcon } from "lucide-react"
+import { Plus, Minus, DotsSixVertical, CaretRight, CaretLeft } from '@phosphor-icons/react'
 
 /** Calls `tick` on an interval and on tab focus. */
 const subscribeEvery = (intervalMs: number) => (tick: () => void) => {
@@ -2473,7 +2473,7 @@ function GanttTimeline({
               {/* group chevrons sit centered in a size-5 button that fills
                   this w-5 gutter, so the + must center here too */}
               <span className="me-1 flex w-5 shrink-0 items-center justify-center">
-                <PlusIcon className="size-3.5" aria-hidden="true" />
+                <Plus className="size-3.5" aria-hidden="true" />
               </span>
               <span>{settings.i18n.labels.addTask}</span>
             </span>
@@ -2925,7 +2925,7 @@ function GanttTimeline({
                       />
                     }
                   >
-                    <PlusIcon className="size-3" aria-hidden="true" />
+                    <Plus className="size-3" aria-hidden="true" />
                   </TooltipTrigger>
                   <TooltipContent side="left">
                     {settings.i18n.labels.zoomIn}
@@ -2950,7 +2950,7 @@ function GanttTimeline({
                       />
                     }
                   >
-                    <MinusIcon className="size-3" aria-hidden="true" />
+                    <Minus className="size-3" aria-hidden="true" />
                   </TooltipTrigger>
                   <TooltipContent side="left">
                     {settings.i18n.labels.zoomOut}
@@ -3473,7 +3473,7 @@ const GanttTreeRow = memo(function GanttTreeRow({
                 onPointerDown={(e) => onGripPointerDown(e, row)}
                 onClick={(e) => e.stopPropagation()}
               >
-                <GripVerticalIcon className="size-3" aria-hidden="true" />
+                <DotsSixVertical className="size-3" aria-hidden="true" />
               </button>
             )}
             {/* per-level indent keeps sibling titles on one x */}
@@ -3499,7 +3499,7 @@ const GanttTreeRow = memo(function GanttTreeRow({
                   )}
                   onClick={() => onToggle(row)}
                 >
-                  <ChevronRightIcon className={cn(
+                  <CaretRight className={cn(
                                                         "size-3.5 transition-transform",
                                                         !row.collapsed && "rotate-90"
                                                       )} aria-hidden="true" />
@@ -4671,9 +4671,9 @@ function GanttOffscreenChips({
               }
             >
               {chip.side === "start" ? (
-                <ChevronLeftIcon className="size-3" aria-hidden="true" />
+                <CaretLeft className="size-3" aria-hidden="true" />
               ) : (
-                <ChevronRightIcon className="size-3" aria-hidden="true" />
+                <CaretRight className="size-3" aria-hidden="true" />
               )}
               <span
                 aria-hidden

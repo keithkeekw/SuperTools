@@ -1,18 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Employee } from '@supertools/shared';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  ArchiveIcon,
-  Building2Icon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  DownloadIcon,
-  PlusIcon,
-  SearchIcon,
-  UploadIcon,
-  UsersIcon,
-  XIcon,
-} from 'lucide-react';
+import { Archive, Buildings, WarningCircle, CheckCircle, DownloadSimple, Plus, MagnifyingGlass, UploadSimple, Users, X } from '@phosphor-icons/react'
 import {
   Alert,
   AlertAction,
@@ -344,7 +333,7 @@ export default function EmsTool() {
       group: 'EMS',
       label: 'Add Employee',
       description: 'Create a new employee record',
-      icon: PlusIcon,
+      icon: Plus,
       keywords: ['new', 'create', 'staff'],
       disabled: status === 'loading',
       run: openAddEmployee,
@@ -354,7 +343,7 @@ export default function EmsTool() {
       group: 'EMS',
       label: 'Bulk Add',
       description: 'Import employees from a CSV file',
-      icon: UploadIcon,
+      icon: UploadSimple,
       keywords: ['csv', 'import', 'upload'],
       disabled: status === 'loading',
       run: () => setBulkOpen(true),
@@ -364,7 +353,7 @@ export default function EmsTool() {
       group: 'EMS',
       label: 'Manage Lists',
       description: 'Manage departments, teams, and note types',
-      icon: Building2Icon,
+      icon: Buildings,
       keywords: ['departments', 'teams', 'note types', 'categories'],
       disabled: status === 'loading',
       run: () => setManageOpen(true),
@@ -374,7 +363,7 @@ export default function EmsTool() {
       group: 'EMS',
       label: 'Export CSV',
       description: 'Download the current filtered employee list as CSV',
-      icon: DownloadIcon,
+      icon: DownloadSimple,
       keywords: ['download', 'csv', 'export'],
       disabled: status !== 'ready' || visibleEmployees.length === 0,
       run: async () => {
@@ -386,7 +375,7 @@ export default function EmsTool() {
       group: 'EMS',
       label: 'Export XLSX',
       description: 'Download the current filtered employee list as XLSX',
-      icon: DownloadIcon,
+      icon: DownloadSimple,
       keywords: ['download', 'excel', 'xlsx', 'export'],
       disabled: status !== 'ready' || visibleEmployees.length === 0,
       run: async () => {
@@ -398,7 +387,7 @@ export default function EmsTool() {
       group: 'EMS',
       label: 'Active Employees',
       description: `Show active employees (${activeCount})`,
-      icon: UsersIcon,
+      icon: Users,
       keywords: ['tab', 'hired', 'probation', 'pip', 'current'],
       run: () => setTab('active'),
     },
@@ -407,7 +396,7 @@ export default function EmsTool() {
       group: 'EMS',
       label: 'Archived Employees',
       description: `Show archived employees (${archivedCount})`,
-      icon: ArchiveIcon,
+      icon: Archive,
       keywords: ['tab', 'terminated', 'archived'],
       run: () => setTab('archived'),
     },
@@ -416,7 +405,7 @@ export default function EmsTool() {
       group: 'EMS',
       label: 'Clear Filters',
       description: 'Clear search, status, department, and team filters',
-      icon: XIcon,
+      icon: X,
       keywords: ['reset', 'search', 'filters'],
       disabled: !filtersActive,
       run: clearFilters,
@@ -442,7 +431,7 @@ export default function EmsTool() {
             disabled={status === 'loading'}
             title="Manage departments, teams, and note types"
           >
-            <Building2Icon data-icon="inline-start" />
+            <Buildings data-icon="inline-start" />
             Manage Lists
           </Button>
           <Button
@@ -452,7 +441,7 @@ export default function EmsTool() {
             disabled={status === 'loading'}
             title="Import multiple employees from a CSV file"
           >
-            <UploadIcon data-icon="inline-start" />
+            <UploadSimple data-icon="inline-start" />
             Bulk Add
           </Button>
           <Button
@@ -466,7 +455,7 @@ export default function EmsTool() {
                 : 'Export filtered employees'
             }
           >
-            <DownloadIcon data-icon="inline-start" />
+            <DownloadSimple data-icon="inline-start" />
             Export
           </Button>
           <Button
@@ -475,7 +464,7 @@ export default function EmsTool() {
             disabled={status === 'loading'}
             title="Create a new employee record"
           >
-            <PlusIcon data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             Add Employee
           </Button>
         </div>
@@ -508,7 +497,7 @@ export default function EmsTool() {
         </div>
       ) : status === 'error' ? (
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Employees</AlertTitle>
           <AlertDescription>
             {error ?? 'Unable to load employees.'}
@@ -523,7 +512,7 @@ export default function EmsTool() {
         <>
           {successMessage && (
             <Alert className="mb-4">
-              <CircleCheckIcon />
+              <CheckCircle />
               <AlertTitle>Employees Imported</AlertTitle>
               <AlertDescription>{successMessage}</AlertDescription>
               <AlertAction>
@@ -540,7 +529,7 @@ export default function EmsTool() {
 
           {actionError && (
             <Alert variant="destructive" className="mb-4">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Update Employee</AlertTitle>
               <AlertDescription>{actionError}</AlertDescription>
               <AlertAction>
@@ -570,7 +559,7 @@ export default function EmsTool() {
                 className="gap-1.5 px-4"
                 title="Show active employees"
               >
-                <UsersIcon />
+                <Users />
                 Active{' '}
                 <span className="tabular-nums opacity-70">({activeCount})</span>
               </TabsTrigger>
@@ -579,7 +568,7 @@ export default function EmsTool() {
                 className="gap-1.5 px-4"
                 title="Show archived employees"
               >
-                <ArchiveIcon />
+                <Archive />
                 Archived{' '}
                 <span className="tabular-nums opacity-70">
                   ({archivedCount})
@@ -591,7 +580,7 @@ export default function EmsTool() {
           <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative min-w-52 flex-1">
-                <SearchIcon
+                <MagnifyingGlass
                   aria-hidden="true"
                   className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 />
@@ -612,7 +601,7 @@ export default function EmsTool() {
                     title="Clear Search"
                     className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <XIcon aria-hidden="true" className="size-3.5" />
+                    <X aria-hidden="true" className="size-3.5" />
                   </button>
                 )}
               </div>

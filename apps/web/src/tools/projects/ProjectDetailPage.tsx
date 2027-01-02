@@ -7,19 +7,7 @@ import type {
   ProjectTask,
   UpdateProjectTaskRequest,
 } from '@supertools/shared';
-import {
-  ArchiveIcon,
-  ArrowLeftIcon,
-  ChartGanttIcon,
-  CircleAlertIcon,
-  Columns3Icon,
-  DownloadIcon,
-  ListChecksIcon,
-  PaperclipIcon,
-  PencilIcon,
-  PlusIcon,
-  RotateCcwIcon,
-} from 'lucide-react';
+import { Archive, ArrowLeft, ChartBarHorizontal, WarningCircle, Columns, DownloadSimple, ListChecks, Paperclip, PencilSimple, Plus, ArrowCounterClockwise } from '@phosphor-icons/react'
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
@@ -359,11 +347,11 @@ export default function ProjectDetailPage() {
           to="/tools/projects"
           className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeftIcon className="size-4" />
+          <ArrowLeft className="size-4" />
           Back to Projects
         </Link>
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Project</AlertTitle>
           <AlertDescription>{error ?? 'Project not found.'}</AlertDescription>
           <AlertAction>
@@ -386,7 +374,7 @@ export default function ProjectDetailPage() {
             to="/tools/projects"
             className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeftIcon className="size-4" />
+            <ArrowLeft className="size-4" />
             Back to Projects
           </Link>
           <h1 className="m-0 text-2xl font-bold tracking-tight md:text-3xl">
@@ -400,9 +388,9 @@ export default function ProjectDetailPage() {
             onClick={() => void handleArchiveToggle()}
           >
             {project.archived ? (
-              <RotateCcwIcon data-icon="inline-start" />
+              <ArrowCounterClockwise data-icon="inline-start" />
             ) : (
-              <ArchiveIcon data-icon="inline-start" />
+              <Archive data-icon="inline-start" />
             )}
             {project.archived ? 'Unarchive Project' : 'Archive Project'}
           </Button>
@@ -411,7 +399,7 @@ export default function ProjectDetailPage() {
             variant="outline"
             onClick={() => setExportOpen(true)}
           >
-            <DownloadIcon data-icon="inline-start" />
+            <DownloadSimple data-icon="inline-start" />
             Export
           </Button>
           <Button
@@ -419,7 +407,7 @@ export default function ProjectDetailPage() {
             variant="outline"
             onClick={() => setProjectDialogOpen(true)}
           >
-            <PencilIcon data-icon="inline-start" />
+            <PencilSimple data-icon="inline-start" />
             Edit Project
           </Button>
         </div>
@@ -427,7 +415,7 @@ export default function ProjectDetailPage() {
 
       {actionError && (
         <Alert variant="destructive" className="mb-4">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Update Project</AlertTitle>
           <AlertDescription>{actionError}</AlertDescription>
           <AlertAction>
@@ -498,7 +486,7 @@ export default function ProjectDetailPage() {
                         className="inline-flex max-w-72 items-center gap-1.5 rounded-full border border-border bg-muted/30 px-2.5 py-1 text-xs text-primary hover:bg-muted"
                         title={`Download ${attachment.name}`}
                       >
-                        <PaperclipIcon className="size-3 shrink-0" />
+                        <Paperclip className="size-3 shrink-0" />
                         <span className="truncate">{attachment.name}</span>
                         <span className="text-muted-foreground">
                           {formatFileSize(attachment.size)}
@@ -536,18 +524,18 @@ export default function ProjectDetailPage() {
       >
         <TabsList className="h-9 w-full max-w-md p-1">
           <TabsTrigger value="tasks" className="gap-1.5 px-4">
-            <ListChecksIcon className="size-3.5" />
+            <ListChecks className="size-3.5" />
             Tasks{' '}
             <span className="tabular-nums opacity-70">
               ({project.tasks.length})
             </span>
           </TabsTrigger>
           <TabsTrigger value="gantt" className="gap-1.5 px-4">
-            <ChartGanttIcon className="size-3.5" />
+            <ChartBarHorizontal className="size-3.5" />
             Gantt chart
           </TabsTrigger>
           <TabsTrigger value="kanban" className="gap-1.5 px-4">
-            <Columns3Icon className="size-3.5" />
+            <Columns className="size-3.5" />
             Kanban board
           </TabsTrigger>
         </TabsList>
@@ -560,7 +548,7 @@ export default function ProjectDetailPage() {
               Tasks grouped by category.
             </p>
             <Button type="button" size="sm" onClick={openCreateTask}>
-              <PlusIcon data-icon="inline-start" />
+              <Plus data-icon="inline-start" />
               Add Task
             </Button>
           </div>
@@ -571,7 +559,7 @@ export default function ProjectDetailPage() {
                 No tasks yet. Add a task to start tracking progress.
               </p>
               <Button type="button" size="sm" onClick={openCreateTask}>
-                <PlusIcon data-icon="inline-start" />
+                <Plus data-icon="inline-start" />
                 Add Task
               </Button>
             </div>
@@ -685,7 +673,7 @@ export default function ProjectDetailPage() {
           </AlertDialogHeader>
           {deleteTaskError && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Delete Task</AlertTitle>
               <AlertDescription>{deleteTaskError}</AlertDescription>
             </Alert>
@@ -728,7 +716,7 @@ export default function ProjectDetailPage() {
           </AlertDialogHeader>
           {deleteMilestoneError && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Delete Milestone</AlertTitle>
               <AlertDescription>{deleteMilestoneError}</AlertDescription>
             </Alert>

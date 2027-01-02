@@ -10,22 +10,7 @@ import type {
   VaultFile,
   WebSearchSettings,
 } from '@supertools/shared';
-import {
-  CircleAlertIcon,
-  GlobeIcon,
-  ListChecksIcon,
-  MessageSquareIcon,
-  NotebookPenIcon,
-  PaperclipIcon,
-  PencilIcon,
-  PinIcon,
-  PinOffIcon,
-  PlusIcon,
-  SendIcon,
-  SquareIcon,
-  Trash2Icon,
-  VaultIcon,
-} from 'lucide-react';
+import { WarningCircle, Globe, ListChecks, ChatCircle, NotePencil, Paperclip, PencilSimple, PushPin, PushPinSlash, Plus, PaperPlaneTilt, Square, Trash, Vault } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import {
@@ -824,7 +809,7 @@ export default function ChatTool() {
           </p>
         </header>
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Chat</AlertTitle>
           <AlertDescription>{error ?? 'Unable to load Chat.'}</AlertDescription>
           <AlertAction>
@@ -856,7 +841,7 @@ export default function ChatTool() {
 
       {actionError && (
         <Alert variant="destructive" className="shrink-0">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Chat Action Failed</AlertTitle>
           <AlertDescription className="whitespace-pre-line">
             {actionError}
@@ -883,7 +868,7 @@ export default function ChatTool() {
             disabled={sending}
             onClick={startNewChat}
           >
-            <PlusIcon data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             New Chat
           </Button>
           <div className="mt-3 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
@@ -915,7 +900,7 @@ export default function ChatTool() {
                       className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm"
                     >
                       {thread.pinned && (
-                        <PinIcon
+                        <PushPin
                           className="size-3.5 shrink-0 fill-current"
                           aria-hidden="true"
                         />
@@ -933,7 +918,7 @@ export default function ChatTool() {
                       onClick={() => void handleTogglePin(thread)}
                       className="text-muted-foreground hover:text-foreground"
                     >
-                      {thread.pinned ? <PinOffIcon /> : <PinIcon />}
+                      {thread.pinned ? <PushPinSlash /> : <PushPin />}
                     </Button>
                     <Button
                       type="button"
@@ -948,7 +933,7 @@ export default function ChatTool() {
                       }}
                       className="text-muted-foreground hover:text-foreground"
                     >
-                      <PencilIcon />
+                      <PencilSimple />
                     </Button>
                     <Button
                       type="button"
@@ -959,7 +944,7 @@ export default function ChatTool() {
                       onClick={() => setDeleteTarget(thread)}
                       className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     >
-                      <Trash2Icon />
+                      <Trash />
                     </Button>
                   </div>
                 );
@@ -971,7 +956,7 @@ export default function ChatTool() {
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
           {!chatConfigured && (
             <Alert className="shrink-0">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Chat Provider Not Configured</AlertTitle>
               <AlertDescription>
                 Configure OpenRouter or DeepSeek in Settings → AI → Chat
@@ -990,7 +975,7 @@ export default function ChatTool() {
 
           {streamError && (
             <Alert variant="destructive" className="shrink-0">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Chat Request Failed</AlertTitle>
               <AlertDescription>{streamError}</AlertDescription>
               <AlertAction>
@@ -1017,7 +1002,7 @@ export default function ChatTool() {
             ) : threadStatus === 'error' ? (
               <div className="p-4">
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Unable to Load Conversation</AlertTitle>
                   <AlertDescription>
                     {error ?? 'Unable to load conversation.'}
@@ -1043,7 +1028,7 @@ export default function ChatTool() {
                 <Empty className="border-0 py-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
-                      <MessageSquareIcon aria-hidden="true" />
+                      <ChatCircle aria-hidden="true" />
                     </EmptyMedia>
                     <EmptyTitle>Start a Conversation</EmptyTitle>
                     <EmptyDescription>
@@ -1156,7 +1141,7 @@ export default function ChatTool() {
                       className="inline-flex max-w-64 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs"
                       title={`${attachment.name} (${attachment.extractStatus})`}
                     >
-                      <PaperclipIcon
+                      <Paperclip
                         className="size-3.5 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
@@ -1228,7 +1213,7 @@ export default function ChatTool() {
                       title="Attach a Vault file as context"
                       onClick={() => setVaultPickerOpen(true)}
                     >
-                      <VaultIcon data-icon="inline-start" />
+                      <Vault data-icon="inline-start" />
                       Vault
                     </Button>
                     <Button
@@ -1239,7 +1224,7 @@ export default function ChatTool() {
                       title="Include a note from the Notes tool as context"
                       onClick={() => setNotesPickerOpen(true)}
                     >
-                      <NotebookPenIcon data-icon="inline-start" />
+                      <NotePencil data-icon="inline-start" />
                       Notes
                     </Button>
                     <Button
@@ -1250,7 +1235,7 @@ export default function ChatTool() {
                       title="Upload a local document as context (txt, md, csv, json, pdf, docx)"
                       onClick={() => fileInputRef.current?.click()}
                     >
-                      <PaperclipIcon data-icon="inline-start" />
+                      <Paperclip data-icon="inline-start" />
                       {uploadingAttachment ? 'Uploading…' : 'Attach File'}
                     </Button>
                     <Button
@@ -1266,7 +1251,7 @@ export default function ChatTool() {
                       }
                       onClick={() => setPlanMode((value) => !value)}
                     >
-                      <ListChecksIcon data-icon="inline-start" />
+                      <ListChecks data-icon="inline-start" />
                       Plan
                     </Button>
                     <Button
@@ -1290,7 +1275,7 @@ export default function ChatTool() {
                       }
                       onClick={() => void handleToggleWeb()}
                     >
-                      <GlobeIcon data-icon="inline-start" />
+                      <Globe data-icon="inline-start" />
                       Web
                     </Button>
                     {!webConfigured &&
@@ -1312,7 +1297,7 @@ export default function ChatTool() {
                         title="Stop generating"
                         onClick={stopStreaming}
                       >
-                        <SquareIcon data-icon="inline-start" />
+                        <Square data-icon="inline-start" />
                         Stop
                       </Button>
                     )}
@@ -1333,7 +1318,7 @@ export default function ChatTool() {
                       }
                       onClick={submitComposer}
                     >
-                      <SendIcon data-icon="inline-start" />
+                      <PaperPlaneTilt data-icon="inline-start" />
                       {editingMessageId
                         ? 'Save & Resend'
                         : sending

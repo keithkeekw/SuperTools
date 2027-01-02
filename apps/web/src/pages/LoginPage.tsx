@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
-import { CircleAlertIcon } from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react'
 import loginHero from '@/assets/login-hero.webp';
 import { getLoginBackgroundSettings } from '@/api';
 import {
@@ -222,7 +222,7 @@ export function LoginPage() {
 
                 {formError && (
                   <Alert variant="destructive">
-                    <CircleAlertIcon />
+                    <WarningCircle />
                     <AlertTitle>Unable to Sign In</AlertTitle>
                     <AlertDescription>{formError}</AlertDescription>
                   </Alert>

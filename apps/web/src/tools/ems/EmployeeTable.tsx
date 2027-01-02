@@ -1,18 +1,5 @@
 import type { Employee } from '@supertools/shared';
-import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
-  ArrowDownIcon,
-  ArrowUpIcon,
-  Building2Icon,
-  ChevronsUpDownIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchXIcon,
-  Trash2Icon,
-  UploadIcon,
-  UsersIcon,
-} from 'lucide-react';
+import { Archive, ArrowCounterClockwise, ArrowDown, ArrowUp, Buildings, CaretUpDown, PencilSimple, Plus, MagnifyingGlassMinus, Trash, UploadSimple, Users } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -97,12 +84,12 @@ function SortHeader({
         {label}
         {active ? (
           sort.direction === 'asc' ? (
-            <ArrowUpIcon className="size-3.5" />
+            <ArrowUp className="size-3.5" />
           ) : (
-            <ArrowDownIcon className="size-3.5" />
+            <ArrowDown className="size-3.5" />
           )
         ) : (
-          <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
+          <CaretUpDown className="size-3.5 text-muted-foreground" />
         )}
       </button>
     </TableHead>
@@ -157,7 +144,7 @@ export function EmployeeTable({
               <TableCell colSpan={8} className="py-14 text-center whitespace-normal">
                 {hasAnyInTab ? (
                   <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
-                    <SearchXIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
+                    <MagnifyingGlassMinus className="size-9 text-muted-foreground" />
                     <p className="m-0 text-base font-semibold text-foreground">
                       No Employees Found
                     </p>
@@ -180,7 +167,7 @@ export function EmployeeTable({
                   <Empty className="border-0 py-0">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
-                        <ArchiveIcon aria-hidden="true" />
+                        <Archive aria-hidden="true" />
                       </EmptyMedia>
                       <EmptyTitle>No Archived Employees</EmptyTitle>
                       <EmptyDescription>
@@ -193,7 +180,7 @@ export function EmployeeTable({
                   <Empty className="border-0 py-0">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
-                        <UsersIcon aria-hidden="true" />
+                        <Users aria-hidden="true" />
                       </EmptyMedia>
                       <EmptyTitle>No Employees Yet</EmptyTitle>
                       <EmptyDescription>
@@ -207,7 +194,7 @@ export function EmployeeTable({
                         {hasDepartments ? (
                           <>
                             <Button type="button" size="sm" onClick={onAdd}>
-                              <PlusIcon data-icon="inline-start" />
+                              <Plus data-icon="inline-start" />
                               Add Employee
                             </Button>
                             <Button
@@ -216,13 +203,13 @@ export function EmployeeTable({
                               size="sm"
                               onClick={onBulkAdd}
                             >
-                              <UploadIcon data-icon="inline-start" />
+                              <UploadSimple data-icon="inline-start" />
                               Bulk Add
                             </Button>
                           </>
                         ) : (
                           <Button type="button" size="sm" onClick={onManageLists}>
-                            <Building2Icon data-icon="inline-start" />
+                            <Buildings data-icon="inline-start" />
                             Manage Lists
                           </Button>
                         )}
@@ -298,7 +285,7 @@ export function EmployeeTable({
                       title="Edit Employee"
                       onClick={() => onEdit(employee)}
                     >
-                      <PencilIcon />
+                      <PencilSimple />
                     </Button>
                     {tab === 'active' ? (
                       <Button
@@ -310,7 +297,7 @@ export function EmployeeTable({
                         onClick={() => onArchive(employee)}
                         className="text-muted-foreground hover:bg-muted hover:text-foreground"
                       >
-                        <ArchiveIcon />
+                        <Archive />
                       </Button>
                     ) : (
                       <>
@@ -323,7 +310,7 @@ export function EmployeeTable({
                           onClick={() => onRestore(employee)}
                           className="text-muted-foreground hover:bg-muted hover:text-foreground"
                         >
-                          <ArchiveRestoreIcon />
+                          <ArrowCounterClockwise />
                         </Button>
                         <Button
                           type="button"
@@ -334,7 +321,7 @@ export function EmployeeTable({
                           onClick={() => onRemove(employee)}
                           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
-                          <Trash2Icon />
+                          <Trash />
                         </Button>
                       </>
                     )}

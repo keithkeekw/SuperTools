@@ -33,7 +33,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, CalendarIcon } from "lucide-react"
+import { CaretLeft, CaretRight, CaretDown, Calendar as CalendarIcon } from '@phosphor-icons/react'
 
 const GANTT_SCALES: GanttScale[] = ["day", "week", "month", "quarter", "year"]
 
@@ -152,7 +152,7 @@ function GanttNavPrev({
         {...props}
       >
         {children ?? (
-          <ChevronLeftIcon className="size-4" aria-hidden="true" />
+          <CaretLeft className="size-4" aria-hidden="true" />
         )}
       </Button>
     </NavTooltip>
@@ -184,7 +184,7 @@ function GanttNavNext({
         {...props}
       >
         {children ?? (
-          <ChevronRightIcon className="size-4" aria-hidden="true" />
+          <CaretRight className="size-4" aria-hidden="true" />
         )}
       </Button>
     </NavTooltip>
@@ -295,7 +295,7 @@ function GanttScaleSwitcher({
           {children ?? (
             <>
               {labels.scales[scale]}
-              <ChevronDownIcon className="size-4 opacity-60" aria-hidden="true" />
+              <CaretDown className="size-4 opacity-60" aria-hidden="true" />
             </>
           )}
         </DropdownMenuTrigger>

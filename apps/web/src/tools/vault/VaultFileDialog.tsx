@@ -1,12 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { UpdateVaultFileRequest, VaultFile, VaultFolder } from '@supertools/shared';
-import {
-  ChevronDownIcon,
-  CircleAlertIcon,
-  DownloadIcon,
-  FileIcon,
-} from 'lucide-react';
+import { CaretDown, WarningCircle, DownloadSimple, File } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -244,7 +239,7 @@ export function VaultFileDialog({
               <TextFilePreview file={file} />
             ) : (
               <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted-foreground">
-                <FileIcon
+                <File
                   className="size-12 text-muted-foreground"
                   aria-hidden="true"
                 />
@@ -278,7 +273,7 @@ export function VaultFileDialog({
                     </span>
                   </span>
                 </span>
-                <ChevronDownIcon
+                <CaretDown
                   aria-hidden="true"
                   className={cn(
                     'size-4 shrink-0 text-muted-foreground transition-transform',
@@ -437,7 +432,7 @@ export function VaultFileDialog({
 
                 {formError && (
                   <Alert variant="destructive">
-                    <CircleAlertIcon />
+                    <WarningCircle />
                     <AlertTitle>Unable to Save File Details</AlertTitle>
                     <AlertDescription>{formError}</AlertDescription>
                   </Alert>
@@ -451,7 +446,7 @@ export function VaultFileDialog({
                   title={`Download ${file.originalName}`}
                   className={cn(buttonVariants({ variant: 'outline' }))}
                 >
-                  <DownloadIcon data-icon="inline-start" />
+                  <DownloadSimple data-icon="inline-start" />
                   Download
                 </a>
                 <div className="flex flex-wrap justify-end gap-2">

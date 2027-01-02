@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { VaultFile, VaultFolder } from '@supertools/shared';
-import { CircleAlertIcon } from 'lucide-react';
+import { WarningCircle } from '@phosphor-icons/react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -93,7 +93,7 @@ export function VaultFileDeleteDialog({
         </AlertDialogHeader>
         {error && (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Delete File</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -170,7 +170,7 @@ export function VaultFolderDeleteDialog({
         </AlertDialogHeader>
         {error && (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Delete Folder</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -246,7 +246,7 @@ export function VaultBulkDeleteDialog({
         </AlertDialogHeader>
         {error && (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Delete Files</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -368,7 +368,7 @@ export function VaultBulkMoveDialog({
             </Field>
             {error && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Move Files</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
@@ -474,7 +474,7 @@ export function VaultBulkTagDialog({
             </Field>
             {error && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Add Tags</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>

@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { BulkImportEmployeeError } from '@supertools/shared';
-import {
-  CircleAlertIcon,
-  DownloadIcon,
-  UploadIcon,
-} from 'lucide-react';
+import { WarningCircle, DownloadSimple, UploadSimple } from '@phosphor-icons/react'
 import { ApiError } from '@/api';
 import {
   Alert,
@@ -151,7 +147,7 @@ export function BulkAddDialog({
                 title="Download a CSV template with the required headers"
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
               >
-                <DownloadIcon data-icon="inline-start" />
+                <DownloadSimple data-icon="inline-start" />
                 Download Template
               </a>
             </div>
@@ -204,7 +200,7 @@ export function BulkAddDialog({
 
               {error && (
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Import Failed</AlertTitle>
                   <AlertDescription>
                     <span>{error}</span>
@@ -232,7 +228,7 @@ export function BulkAddDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={csvText.length === 0 || pending}>
-                <UploadIcon data-icon="inline-start" />
+                <UploadSimple data-icon="inline-start" />
                 {pending ? 'Importing…' : 'Import Employees'}
               </Button>
             </DialogFooter>

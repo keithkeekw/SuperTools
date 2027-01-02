@@ -5,16 +5,7 @@ import type {
   VaultFolder,
 } from '@supertools/shared';
 import { useSearchParams } from 'react-router-dom';
-import {
-  CircleAlertIcon,
-  CircleCheckIcon,
-  FolderPlusIcon,
-  SearchIcon,
-  StarIcon,
-  TagIcon,
-  UploadIcon,
-  XIcon,
-} from 'lucide-react';
+import { WarningCircle, CheckCircle, FolderPlus, MagnifyingGlass, Star, Tag, UploadSimple, X } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import {
   Alert,
@@ -242,7 +233,7 @@ export default function VaultTool() {
           group: 'Vault',
           label: 'Upload Files',
           description: 'Choose files to upload to Vault',
-          icon: UploadIcon,
+          icon: UploadSimple,
           keywords: ['add', 'file', 'import', 'upload'],
           run: () => {
             if (!uploading) {
@@ -255,7 +246,7 @@ export default function VaultTool() {
           group: 'Vault',
           label: 'New Folder',
           description: 'Create a folder in Vault',
-          icon: FolderPlusIcon,
+          icon: FolderPlus,
           keywords: ['create', 'folder', 'directory'],
           run: () =>
             setFolderDialog({
@@ -270,7 +261,7 @@ export default function VaultTool() {
           group: 'Vault',
           label: 'Manage Tags',
           description: 'Rename or delete Vault tags',
-          icon: TagIcon,
+          icon: Tag,
           keywords: ['tags', 'labels'],
           run: () => setManageTagsOpen(true),
         },
@@ -601,7 +592,7 @@ export default function VaultTool() {
           disabled={status === 'loading' || uploading}
           onClick={openUploadPicker}
         >
-          <UploadIcon data-icon="inline-start" />
+          <UploadSimple data-icon="inline-start" />
           {uploading ? 'Uploading…' : 'Upload Files'}
         </Button>
       </header>
@@ -638,7 +629,7 @@ export default function VaultTool() {
         </div>
       ) : status === 'error' ? (
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Vault</AlertTitle>
           <AlertDescription>{error ?? 'Unable to load Vault.'}</AlertDescription>
           <AlertAction>
@@ -654,7 +645,7 @@ export default function VaultTool() {
               variant="destructive"
               className="mb-4 border-destructive/30 bg-destructive/5"
             >
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Vault Action Failed</AlertTitle>
               <AlertDescription className="whitespace-pre-line">
                 {actionError}
@@ -675,7 +666,7 @@ export default function VaultTool() {
 
           {success && (
             <Alert className="mb-4 border-success/30 bg-success/10 text-success">
-              <CircleCheckIcon />
+              <CheckCircle />
               <AlertTitle>Vault Updated</AlertTitle>
               <AlertDescription className="text-success/90">
                 {success}
@@ -757,7 +748,7 @@ export default function VaultTool() {
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <UploadIcon className="size-4" aria-hidden="true" />
+                      <UploadSimple className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
                       <p
@@ -786,14 +777,14 @@ export default function VaultTool() {
                     title="Choose one or more files to upload"
                     onClick={openUploadPicker}
                   >
-                    <UploadIcon data-icon="inline-start" />
+                    <UploadSimple data-icon="inline-start" />
                     {uploading ? 'Uploading…' : 'Choose Files'}
                   </Button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative min-w-56 flex-1">
-                    <SearchIcon
+                    <MagnifyingGlass
                       aria-hidden="true"
                       className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                     />
@@ -853,7 +844,7 @@ export default function VaultTool() {
                       setSelectedIds(new Set());
                     }}
                   >
-                    <StarIcon
+                    <Star
                       data-icon="inline-start"
                       className={favoriteOnly ? 'fill-current' : undefined}
                     />
@@ -867,7 +858,7 @@ export default function VaultTool() {
                     title="Create a new folder"
                     onClick={openNewFolder}
                   >
-                    <FolderPlusIcon data-icon="inline-start" />
+                    <FolderPlus data-icon="inline-start" />
                     New Folder
                   </Button>
 
@@ -880,7 +871,7 @@ export default function VaultTool() {
                       title="Clear search and all Vault filters"
                       onClick={clearFilters}
                     >
-                      <XIcon data-icon="inline-start" />
+                      <X data-icon="inline-start" />
                       Clear Filters
                     </Button>
                   )}

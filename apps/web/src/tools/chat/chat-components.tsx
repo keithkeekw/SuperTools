@@ -6,19 +6,7 @@ import type {
   ChatToolCall,
   ChatTraceStep,
 } from '@supertools/shared';
-import {
-  ChevronDownIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  FileTextIcon,
-  GitBranchIcon,
-  GlobeIcon,
-  HistoryIcon,
-  LoaderCircleIcon,
-  RotateCcwIcon,
-  WrenchIcon,
-  XIcon,
-} from 'lucide-react';
+import { CaretDown, WarningCircle, CheckCircle, FileText, GitBranch, Globe, ClockCounterClockwise, SpinnerGap, ArrowCounterClockwise, Wrench, X } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -77,11 +65,11 @@ export function ChainOfThoughtTrace({
           >
             <TraceIcon>
               {running ? (
-                <LoaderCircleIcon className="animate-spin" />
+                <SpinnerGap className="animate-spin" />
               ) : failed ? (
-                <CircleAlertIcon />
+                <WarningCircle />
               ) : (
-                <CircleCheckIcon />
+                <CheckCircle />
               )}
             </TraceIcon>
             <TraceTitle>{running ? 'Thinking…' : 'Chain of Thought'}</TraceTitle>
@@ -116,13 +104,13 @@ export function ChainOfThoughtTrace({
                   >
                     <TraceIcon>
                       {step.status === 'running' ? (
-                        <LoaderCircleIcon className="animate-spin" />
+                        <SpinnerGap className="animate-spin" />
                       ) : step.status === 'error' ? (
-                        <CircleAlertIcon />
+                        <WarningCircle />
                       ) : step.status === 'pending' ? (
-                        <LoaderCircleIcon />
+                        <SpinnerGap />
                       ) : (
-                        <CircleCheckIcon />
+                        <CheckCircle />
                       )}
                     </TraceIcon>
                     <TraceTitle>{step.title}</TraceTitle>
@@ -154,14 +142,14 @@ export function ToolsPanel({ tools }: { tools: ChatToolCall[] }) {
         title={open ? 'Collapse tools' : 'Expand tools'}
         className="flex w-fit items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ChevronDownIcon
+        <CaretDown
           className={cn(
             'size-3.5 transition-transform',
             !open && '-rotate-90',
           )}
           aria-hidden="true"
         />
-        <WrenchIcon className="size-3.5" aria-hidden="true" />
+        <Wrench className="size-3.5" aria-hidden="true" />
         Tools
         <span className="rounded-full border border-border bg-muted/40 px-1.5 text-[10px] tabular-nums">
           {tools.length}
@@ -235,14 +223,14 @@ export function SourcesPanel({ sources }: { sources: ChatSource[] }) {
         title={open ? 'Collapse sources' : 'Expand sources'}
         className="flex w-fit items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ChevronDownIcon
+        <CaretDown
           className={cn(
             'size-3.5 transition-transform',
             !open && '-rotate-90',
           )}
           aria-hidden="true"
         />
-        <FileTextIcon className="size-3.5" aria-hidden="true" />
+        <FileText className="size-3.5" aria-hidden="true" />
         Sources
         <span className="rounded-full border border-border bg-muted/40 px-1.5 text-[10px] tabular-nums">
           {sources.length}
@@ -265,12 +253,12 @@ export function SourcesPanel({ sources }: { sources: ChatSource[] }) {
               className="flex min-w-0 items-start gap-2 rounded-lg border border-border bg-muted/20 px-2.5 py-1.5 text-xs transition-colors hover:border-primary/30 hover:bg-muted/50"
             >
               {source.type === 'web' ? (
-                <GlobeIcon
+                <Globe
                   className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
               ) : (
-                <FileTextIcon
+                <FileText
                   className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
@@ -435,7 +423,7 @@ export function CheckpointsPanel({
           className="flex w-full items-center justify-between gap-2 text-left text-xs"
         >
           <span className="flex items-center gap-1.5 font-medium text-foreground">
-            <HistoryIcon className="size-3.5" aria-hidden="true" />
+            <ClockCounterClockwise className="size-3.5" aria-hidden="true" />
             Checkpoints ({checkpoints.length})
           </span>
         </CollapsibleTrigger>
@@ -463,7 +451,7 @@ export function CheckpointsPanel({
                     title="Restore conversation to this checkpoint"
                     onClick={() => onRestore(checkpoint)}
                   >
-                    <RotateCcwIcon data-icon="inline-start" />
+                    <ArrowCounterClockwise data-icon="inline-start" />
                     Restore
                   </Button>
                   <Button
@@ -474,7 +462,7 @@ export function CheckpointsPanel({
                     title="Create a new chat thread from this checkpoint"
                     onClick={() => onBranch(checkpoint)}
                   >
-                    <GitBranchIcon data-icon="inline-start" />
+                    <GitBranch data-icon="inline-start" />
                     Branch
                   </Button>
                 </div>
@@ -515,7 +503,7 @@ export function QueuePanel({
             title="Remove queued message"
             className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <XIcon className="size-3.5" aria-hidden="true" />
+            <X className="size-3.5" aria-hidden="true" />
           </button>
         </div>
       ))}

@@ -1,18 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Project, ProjectStatus } from '@supertools/shared';
-import {
-  ArchiveIcon,
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CircleAlertIcon,
-  DownloadIcon,
-  PencilIcon,
-  PlusIcon,
-  RotateCcwIcon,
-  SearchIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, WarningCircle, DownloadSimple, PencilSimple, Plus, ArrowCounterClockwise, MagnifyingGlass, Trash, X } from '@phosphor-icons/react'
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Alert,
@@ -298,9 +286,9 @@ export default function ProjectsTool() {
   function sortIcon(key: ProjectSortKey) {
     if (sortKey !== key) return null;
     return sortDirection === 'asc' ? (
-      <ArrowUpIcon className="size-3.5" />
+      <ArrowUp className="size-3.5" />
     ) : (
-      <ArrowDownIcon className="size-3.5" />
+      <ArrowDown className="size-3.5" />
     );
   }
 
@@ -322,7 +310,7 @@ export default function ProjectsTool() {
             onClick={() => setExportOpen(true)}
             disabled={filteredProjects.length === 0}
           >
-            <DownloadIcon data-icon="inline-start" />
+            <DownloadSimple data-icon="inline-start" />
             Export
           </Button>
           <Button
@@ -332,7 +320,7 @@ export default function ProjectsTool() {
               setDialogOpen(true);
             }}
           >
-            <PlusIcon data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             Add Project
           </Button>
         </div>
@@ -340,7 +328,7 @@ export default function ProjectsTool() {
 
       {actionError && (
         <Alert variant="destructive" className="mb-4">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Update Projects</AlertTitle>
           <AlertDescription>{actionError}</AlertDescription>
           <AlertAction>
@@ -379,7 +367,7 @@ export default function ProjectsTool() {
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-52 flex-1">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(event) => updateParam('q', event.target.value, '')}
@@ -436,7 +424,7 @@ export default function ProjectsTool() {
               size="sm"
               onClick={clearFilters}
             >
-              <XIcon data-icon="inline-start" />
+              <X data-icon="inline-start" />
               Clear
             </Button>
           )}
@@ -451,7 +439,7 @@ export default function ProjectsTool() {
         </div>
       ) : status === 'error' ? (
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Projects</AlertTitle>
           <AlertDescription>{error ?? 'Unable to load projects.'}</AlertDescription>
           <AlertAction>
@@ -576,7 +564,7 @@ export default function ProjectsTool() {
                           setDialogOpen(true);
                         }}
                       >
-                        <PencilIcon />
+                        <PencilSimple />
                       </Button>
                       <Button
                         type="button"
@@ -589,7 +577,7 @@ export default function ProjectsTool() {
                           void handleArchiveProject(project, !project.archived)
                         }
                       >
-                        {project.archived ? <RotateCcwIcon /> : <ArchiveIcon />}
+                        {project.archived ? <ArrowCounterClockwise /> : <Archive />}
                       </Button>
                       <Button
                         type="button"
@@ -603,7 +591,7 @@ export default function ProjectsTool() {
                           setDeleteTarget(project);
                         }}
                       >
-                        <Trash2Icon />
+                        <Trash />
                       </Button>
                     </div>
                   </TableCell>
@@ -653,7 +641,7 @@ export default function ProjectsTool() {
           </AlertDialogHeader>
           {deleteError && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Delete Project</AlertTitle>
               <AlertDescription>{deleteError}</AlertDescription>
             </Alert>

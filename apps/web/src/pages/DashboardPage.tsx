@@ -7,19 +7,7 @@ import type {
   VaultFile,
   WorldClock as WorldClockSetting,
 } from '@supertools/shared';
-import {
-  BookmarkIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  ClockIcon,
-  FolderKanbanIcon,
-  ListTodoIcon,
-  PackageIcon,
-  ServerIcon,
-  StarIcon,
-  SunIcon,
-  VaultIcon,
-} from 'lucide-react';
+import { Bookmark as BookmarkIcon, WarningCircle, CheckCircle, Clock, Kanban, ListChecks, Package, HardDrives, Star, Sun, Vault } from '@phosphor-icons/react'
 import { Link, useNavigate } from 'react-router-dom';
 import {
   getBookmarks,
@@ -122,7 +110,7 @@ function WorldClock({ label, timeZone, now }: {
         >
           {dstActive ? (
             <>
-              <SunIcon aria-hidden="true" className="size-2.5" />
+              <Sun aria-hidden="true" className="size-2.5" />
               DST Active
             </>
           ) : hasDstRule ? (
@@ -204,7 +192,7 @@ function DashboardTasksCard() {
       <CardContent className="p-4">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <ListTodoIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <ListChecks aria-hidden="true" className="size-4 text-muted-foreground" />
             <h2 className="m-0 text-sm font-medium text-foreground">
               Today&apos;s Tasks &amp; Overdue
             </h2>
@@ -226,7 +214,7 @@ function DashboardTasksCard() {
         ) : tasksState.status === 'error' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
             <p className="m-0 flex items-center gap-1.5 text-sm text-destructive">
-              <CircleAlertIcon className="size-4 shrink-0" />
+              <WarningCircle className="size-4 shrink-0" />
               Unable to load tasks: {tasksState.message}
             </p>
             <button
@@ -364,7 +352,7 @@ function DashboardFavoriteBookmarksCard() {
       <CardContent className="p-4">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <StarIcon
+            <Star
               aria-hidden="true"
               className="size-4 fill-current text-warning"
             />
@@ -389,7 +377,7 @@ function DashboardFavoriteBookmarksCard() {
         ) : bookmarksState.status === 'error' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
             <p className="m-0 flex items-center gap-1.5 text-sm text-destructive">
-              <CircleAlertIcon className="size-4 shrink-0" />
+              <WarningCircle className="size-4 shrink-0" />
               Unable to load bookmarks: {bookmarksState.message}
             </p>
             <button
@@ -496,7 +484,7 @@ function DashboardFavoriteVaultFilesCard() {
       <CardContent className="p-4">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <StarIcon
+            <Star
               aria-hidden="true"
               className="size-4 fill-current text-warning"
             />
@@ -521,7 +509,7 @@ function DashboardFavoriteVaultFilesCard() {
         ) : vaultState.status === 'error' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
             <p className="m-0 flex items-center gap-1.5 text-sm text-destructive">
-              <CircleAlertIcon className="size-4 shrink-0" />
+              <WarningCircle className="size-4 shrink-0" />
               Unable to load Vault files: {vaultState.message}
             </p>
             <button
@@ -549,7 +537,7 @@ function DashboardFavoriteVaultFilesCard() {
                     className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 transition-colors hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                      <VaultIcon className="size-4" aria-hidden="true" />
+                      <Vault className="size-4" aria-hidden="true" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm font-medium text-foreground">
@@ -631,7 +619,7 @@ function DashboardOpenProjectsCard() {
       <CardContent className="p-4">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <FolderKanbanIcon
+            <Kanban
               aria-hidden="true"
               className="size-4 text-muted-foreground"
             />
@@ -656,7 +644,7 @@ function DashboardOpenProjectsCard() {
         ) : projectsState.status === 'error' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
             <p className="m-0 flex items-center gap-1.5 text-sm text-destructive">
-              <CircleAlertIcon className="size-4 shrink-0" />
+              <WarningCircle className="size-4 shrink-0" />
               Unable to load projects: {projectsState.message}
             </p>
             <button
@@ -682,7 +670,7 @@ function DashboardOpenProjectsCard() {
                   className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 transition-colors hover:border-primary/30 hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                    <FolderKanbanIcon className="size-4" aria-hidden="true" />
+                    <Kanban className="size-4" aria-hidden="true" />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-1.5">
@@ -774,7 +762,7 @@ function WorldClocks() {
     <Card className="py-0">
       <CardContent className="p-4">
         <div className="mb-2.5 flex items-center gap-1.5">
-          <ClockIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          <Clock aria-hidden="true" className="size-4 text-muted-foreground" />
           <h2 className="m-0 text-sm font-medium text-foreground">World Clocks</h2>
         </div>
         {clocksState.status === 'loading' ? (
@@ -791,7 +779,7 @@ function WorldClocks() {
         ) : clocksState.status === 'error' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
             <span className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CircleAlertIcon
+              <WarningCircle
                 aria-hidden="true"
                 className="size-4 shrink-0 text-destructive"
               />
@@ -858,7 +846,7 @@ export default function DashboardPage() {
           group: 'Dashboard',
           label: 'Open Tasks',
           description: 'Go to the Tasks app',
-          icon: ListTodoIcon,
+          icon: ListChecks,
           keywords: ['todos', 'today', 'overdue'],
           run: () => navigate('/tools/todos'),
         });
@@ -880,7 +868,7 @@ export default function DashboardPage() {
           group: 'Dashboard',
           label: 'Open Projects',
           description: 'Go to the Projects app',
-          icon: FolderKanbanIcon,
+          icon: Kanban,
           keywords: ['projects', 'open', 'tasks', 'gantt'],
           run: () => navigate('/tools/projects'),
         });
@@ -891,7 +879,7 @@ export default function DashboardPage() {
           group: 'Dashboard',
           label: 'Open Vault',
           description: 'Go to the Vault app',
-          icon: VaultIcon,
+          icon: Vault,
           keywords: ['files', 'favorites', 'vault'],
           run: () => navigate('/tools/vault'),
         });
@@ -940,7 +928,7 @@ export default function DashboardPage() {
             <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <div className="flex min-w-0 items-start gap-3">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <ServerIcon className="size-4" />
+                <HardDrives className="size-4" />
               </span>
               <div className="min-w-0">
                 <p className="m-0 text-xs font-medium text-muted-foreground">
@@ -949,7 +937,7 @@ export default function DashboardPage() {
                 {connection.status === 'ok' ? (
                   <p className="m-0 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-foreground">
                     <span className="inline-flex items-center gap-1.5">
-                      <CircleCheckIcon className="size-4 text-primary" />
+                      <CheckCircle className="size-4 text-primary" />
                       Connected
                     </span>
                     <span className="text-xs font-normal text-muted-foreground">
@@ -959,7 +947,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="mt-0.5">
                     <p className="m-0 flex items-center gap-1.5 text-sm font-semibold text-destructive">
-                      <CircleAlertIcon className="size-4" />
+                      <WarningCircle className="size-4" />
                       Unreachable
                     </p>
                     <p className="m-0 mt-0.5 break-words text-xs text-muted-foreground">
@@ -972,7 +960,7 @@ export default function DashboardPage() {
 
             <div className="flex min-w-0 items-start gap-3 sm:border-l sm:border-border sm:pl-6">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <PackageIcon className="size-4" />
+                <Package className="size-4" />
               </span>
               <div className="min-w-0">
                 <p className="m-0 text-xs font-medium text-muted-foreground">

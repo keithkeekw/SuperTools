@@ -12,20 +12,7 @@ import type {
   UpdateEmsNoteRequest,
 } from '@supertools/shared';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
-  ArrowLeftIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  DownloadIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchIcon,
-  SparklesIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react';
+import { Archive, ArrowCounterClockwise, ArrowLeft, WarningCircle, CheckCircle, DownloadSimple, PencilSimple, Plus, MagnifyingGlass, Sparkle, Trash, X } from '@phosphor-icons/react'
 import {
   ApiError,
   archiveEmsEmployee,
@@ -468,7 +455,7 @@ export default function EmployeeDetailPage() {
             group: 'EMS',
             label: 'Edit Employee',
             description: `Edit ${employee.fullLegalName}`,
-            icon: PencilIcon,
+            icon: PencilSimple,
             keywords: [
               'edit',
               'profile',
@@ -484,7 +471,7 @@ export default function EmployeeDetailPage() {
             description: employee.archived
               ? 'Restore this employee to active'
               : 'Archive this employee',
-            icon: employee.archived ? ArchiveRestoreIcon : ArchiveIcon,
+            icon: employee.archived ? ArrowCounterClockwise : Archive,
             keywords: [
               'archive',
               'restore',
@@ -499,7 +486,7 @@ export default function EmployeeDetailPage() {
             group: 'EMS',
             label: 'Add Note',
             description: 'Add a note for this employee',
-            icon: PlusIcon,
+            icon: Plus,
             keywords: ['note', 'new', employee.fullLegalName],
             disabled: notesStatus !== 'ready' || noteTypes.length === 0,
             run: () => {
@@ -512,7 +499,7 @@ export default function EmployeeDetailPage() {
             group: 'EMS',
             label: 'Export Notes',
             description: 'Export the filtered notes as a ZIP archive',
-            icon: DownloadIcon,
+            icon: DownloadSimple,
             keywords: [
               'download',
               'pdf',
@@ -529,7 +516,7 @@ export default function EmployeeDetailPage() {
             group: 'EMS',
             label: 'Ask',
             description: 'Ask AI about this employee’s details and notes',
-            icon: SparklesIcon,
+            icon: Sparkle,
             keywords: ['ai', 'chat', 'notes', employee.fullLegalName],
             run: () => setAskOpen(true),
           },
@@ -538,7 +525,7 @@ export default function EmployeeDetailPage() {
             group: 'EMS',
             label: 'Back to EMS',
             description: 'Return to the employee list',
-            icon: ArrowLeftIcon,
+            icon: ArrowLeft,
             keywords: ['list', 'back', 'employees'],
             run: goBack,
           },
@@ -583,7 +570,7 @@ export default function EmployeeDetailPage() {
             onClick={goBack}
             title="Back to EMS"
           >
-            <ArrowLeftIcon data-icon="inline-start" />
+            <ArrowLeft data-icon="inline-start" />
             Back
           </Button>
         </div>
@@ -618,12 +605,12 @@ export default function EmployeeDetailPage() {
             onClick={goBack}
             title="Back to EMS"
           >
-            <ArrowLeftIcon data-icon="inline-start" />
+            <ArrowLeft data-icon="inline-start" />
             Back
           </Button>
         </div>
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Employee</AlertTitle>
           <AlertDescription>
             {loadError ?? 'Unable to load employee.'}
@@ -676,7 +663,7 @@ export default function EmployeeDetailPage() {
           onClick={goBack}
           title="Back to EMS"
         >
-          <ArrowLeftIcon data-icon="inline-start" />
+          <ArrowLeft data-icon="inline-start" />
           Back
         </Button>
       </div>
@@ -695,7 +682,7 @@ export default function EmployeeDetailPage() {
             </Badge>
             {employee.archived && (
               <span className="inline-flex items-center gap-1.5">
-                <ArchiveIcon
+                <Archive
                   aria-hidden="true"
                   className="size-4 text-muted-foreground"
                 />
@@ -715,7 +702,7 @@ export default function EmployeeDetailPage() {
             onClick={() => setEditOpen(true)}
             title="Edit employee details"
           >
-            <PencilIcon data-icon="inline-start" />
+            <PencilSimple data-icon="inline-start" />
             Edit
           </Button>
           {employee.archived ? (
@@ -725,7 +712,7 @@ export default function EmployeeDetailPage() {
               onClick={() => void handleRestore()}
               title="Restore employee to Active"
             >
-              <ArchiveRestoreIcon data-icon="inline-start" />
+              <ArrowCounterClockwise data-icon="inline-start" />
               Restore
             </Button>
           ) : (
@@ -735,7 +722,7 @@ export default function EmployeeDetailPage() {
               onClick={() => void handleArchive()}
               title="Archive employee"
             >
-              <ArchiveIcon data-icon="inline-start" />
+              <Archive data-icon="inline-start" />
               Archive
             </Button>
           )}
@@ -746,7 +733,7 @@ export default function EmployeeDetailPage() {
             title="Permanently remove this employee"
             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2Icon data-icon="inline-start" />
+            <Trash data-icon="inline-start" />
             Remove
           </Button>
         </div>
@@ -754,7 +741,7 @@ export default function EmployeeDetailPage() {
 
       {notice && (
         <Alert>
-          <CircleCheckIcon />
+          <CheckCircle />
           <AlertTitle>Employee Updated</AlertTitle>
           <AlertDescription>{notice}</AlertDescription>
           <AlertAction>
@@ -767,7 +754,7 @@ export default function EmployeeDetailPage() {
 
       {actionError && (
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Update Employee</AlertTitle>
           <AlertDescription>{actionError}</AlertDescription>
           <AlertAction>
@@ -827,7 +814,7 @@ export default function EmployeeDetailPage() {
                   : 'Add a new note for this employee'
               }
             >
-              <PlusIcon data-icon="inline-start" />
+              <Plus data-icon="inline-start" />
               Add Note
             </Button>
             <Button
@@ -836,7 +823,7 @@ export default function EmployeeDetailPage() {
               onClick={() => setAskOpen(true)}
               title="Ask AI about this employee's details and notes"
             >
-              <SparklesIcon data-icon="inline-start" />
+              <Sparkle data-icon="inline-start" />
               Ask
             </Button>
           </div>
@@ -844,7 +831,7 @@ export default function EmployeeDetailPage() {
 
         {noteTypes.length === 0 && notesStatus === 'ready' && (
           <Alert>
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>No Note Types Available</AlertTitle>
             <AlertDescription>
               Add a note type in Manage Lists on the EMS page before adding
@@ -873,7 +860,7 @@ export default function EmployeeDetailPage() {
                 className="gap-1.5 px-2.5"
                 title="Search notes by keyword"
               >
-                <SearchIcon aria-hidden="true" />
+                <MagnifyingGlass aria-hidden="true" />
                 Keyword
               </ToggleGroupItem>
               <ToggleGroupItem
@@ -881,7 +868,7 @@ export default function EmployeeDetailPage() {
                 className="gap-1.5 px-2.5"
                 title="Search notes by meaning using AI embeddings"
               >
-                <SparklesIcon aria-hidden="true" />
+                <Sparkle aria-hidden="true" />
                 Semantic
               </ToggleGroupItem>
             </ToggleGroup>
@@ -891,7 +878,7 @@ export default function EmployeeDetailPage() {
               className="flex min-w-52 flex-1 items-center gap-2"
             >
               <div className="relative min-w-0 flex-1">
-                <SearchIcon
+                <MagnifyingGlass
                   aria-hidden="true"
                   className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 />
@@ -920,7 +907,7 @@ export default function EmployeeDetailPage() {
                     title="Clear Search"
                     className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <XIcon aria-hidden="true" className="size-3.5" />
+                    <X aria-hidden="true" className="size-3.5" />
                   </button>
                 )}
               </div>
@@ -1104,7 +1091,7 @@ export default function EmployeeDetailPage() {
                   : 'Export the displayed notes as MD, DOCX, or PDF'
               }
             >
-              <DownloadIcon data-icon="inline-start" />
+              <DownloadSimple data-icon="inline-start" />
               Export Notes
             </Button>
           </div>
@@ -1112,7 +1099,7 @@ export default function EmployeeDetailPage() {
 
         {noteActionError && (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Update Note</AlertTitle>
             <AlertDescription>{noteActionError}</AlertDescription>
             <AlertAction>
@@ -1135,7 +1122,7 @@ export default function EmployeeDetailPage() {
           </div>
         ) : notesStatus === 'error' ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load Notes</AlertTitle>
             <AlertDescription>
               {notesError ?? 'Unable to load notes.'}
@@ -1148,7 +1135,7 @@ export default function EmployeeDetailPage() {
           </Alert>
         ) : semanticActive && semanticError ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Semantic Search Unavailable</AlertTitle>
             <AlertDescription>{semanticError}</AlertDescription>
             <AlertAction>
@@ -1187,7 +1174,7 @@ export default function EmployeeDetailPage() {
                 disabled={noteTypes.length === 0}
                 title="Add a new note for this employee"
               >
-                <PlusIcon data-icon="inline-start" />
+                <Plus data-icon="inline-start" />
                 Add Note
               </Button>
               <Button
@@ -1197,7 +1184,7 @@ export default function EmployeeDetailPage() {
                 onClick={() => setAskOpen(true)}
                 title="Ask AI about this employee's details and notes"
               >
-                <SparklesIcon data-icon="inline-start" />
+                <Sparkle data-icon="inline-start" />
                 Ask
               </Button>
             </div>

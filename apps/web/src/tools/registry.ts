@@ -1,15 +1,7 @@
 import { lazy } from 'react';
 import type { ComponentType, LazyExoticComponent } from 'react';
-import {
-  BookmarkIcon,
-  CheckIcon,
-  FolderKanbanIcon,
-  IdCardIcon,
-  MessageSquareIcon,
-  NotebookPenIcon,
-  VaultIcon,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Bookmark, Check, Kanban, IdentificationCard, ChatCircle, NotePencil, Vault } from '@phosphor-icons/react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 
 /**
  * Frontend entry for a tool. Each tool lives under `src/tools/<id>/` and is
@@ -22,7 +14,7 @@ import type { LucideIcon } from 'lucide-react';
  *     name: 'Notes',
  *     description: 'Quick local notes',
  *     path: '/tools/notes',
- *     icon: NotebookPenIcon,
+ *     icon: NotePencil,
  *     component: lazy(() => import('./notes/NotesTool')),
  *   }
  */
@@ -31,7 +23,7 @@ export interface ToolDefinition {
   name: string;
   description: string;
   path: string;
-  icon: LucideIcon;
+  icon: PhosphorIcon;
   component: LazyExoticComponent<ComponentType>;
 }
 
@@ -41,7 +33,7 @@ export const toolRegistry: readonly ToolDefinition[] = [
     name: 'Tasks',
     description: 'Capture, organize, and track tasks.',
     path: '/tools/todos',
-    icon: CheckIcon,
+    icon: Check,
     component: lazy(() => import('./todos/TodosTool')),
   },
   {
@@ -49,7 +41,7 @@ export const toolRegistry: readonly ToolDefinition[] = [
     name: 'Notes',
     description: 'Write and organize Markdown notes.',
     path: '/tools/notes',
-    icon: NotebookPenIcon,
+    icon: NotePencil,
     component: lazy(() => import('./notes/NotesTool')),
   },
   {
@@ -57,7 +49,7 @@ export const toolRegistry: readonly ToolDefinition[] = [
     name: 'EMS',
     description: 'Employee Management System.',
     path: '/tools/ems',
-    icon: IdCardIcon,
+    icon: IdentificationCard,
     component: lazy(() => import('./ems/EmsTool')),
   },
   {
@@ -65,7 +57,7 @@ export const toolRegistry: readonly ToolDefinition[] = [
     name: 'Bookmarks',
     description: 'Consolidate links to tools, Confluence articles, and websites.',
     path: '/tools/bookmarks',
-    icon: BookmarkIcon,
+    icon: Bookmark,
     component: lazy(() => import('./bookmarks/BookmarksTool')),
   },
   {
@@ -73,7 +65,7 @@ export const toolRegistry: readonly ToolDefinition[] = [
     name: 'Vault',
     description: 'Store and organize files locally with folders and tags.',
     path: '/tools/vault',
-    icon: VaultIcon,
+    icon: Vault,
     component: lazy(() => import('./vault/VaultTool')),
   },
   {
@@ -81,7 +73,7 @@ export const toolRegistry: readonly ToolDefinition[] = [
     name: 'Chat',
     description: 'Chat with the configured AI model, with plans, checkpoints, and web tools.',
     path: '/tools/chat',
-    icon: MessageSquareIcon,
+    icon: ChatCircle,
     component: lazy(() => import('./chat/ChatTool')),
   },
   {
@@ -89,7 +81,7 @@ export const toolRegistry: readonly ToolDefinition[] = [
     name: 'Projects',
     description: 'Manage projects, tasks, milestones, and timelines.',
     path: '/tools/projects',
-    icon: FolderKanbanIcon,
+    icon: Kanban,
     component: lazy(() => import('./projects/ProjectsTool')),
   },
 ];

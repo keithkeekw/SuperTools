@@ -1,11 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Note, NoteExportFormat } from '@supertools/shared';
-import {
-  CircleAlertIcon,
-  DownloadIcon,
-  NotebookPenIcon,
-  PlusIcon,
-} from 'lucide-react';
+import { WarningCircle, DownloadSimple, NotePencil, Plus } from '@phosphor-icons/react'
 import { exportNote } from '@/api';
 import { cn } from '@/lib/utils';
 import {
@@ -170,7 +165,7 @@ export default function NotesTool() {
             disabled={!selectedNote || !draft}
             title="Export selected note"
           >
-            <DownloadIcon data-icon="inline-start" />
+            <DownloadSimple data-icon="inline-start" />
             Export
           </Button>
           <Button
@@ -181,7 +176,7 @@ export default function NotesTool() {
             disabled={status === 'loading'}
             title="Create a new note"
           >
-            <PlusIcon data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             New Note
           </Button>
         </div>
@@ -211,7 +206,7 @@ export default function NotesTool() {
         </div>
       ) : status === 'error' ? (
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Notes</AlertTitle>
           <AlertDescription>{error ?? 'Unable to load notes.'}</AlertDescription>
           <AlertAction>
@@ -224,7 +219,7 @@ export default function NotesTool() {
         <>
           {actionError && (
             <Alert variant="destructive" className="mb-4">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Update Notes</AlertTitle>
               <AlertDescription>{actionError}</AlertDescription>
               <AlertAction>
@@ -309,7 +304,7 @@ export default function NotesTool() {
                   <Empty className="border-0">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
-                        <NotebookPenIcon aria-hidden="true" />
+                        <NotePencil aria-hidden="true" />
                       </EmptyMedia>
                       <EmptyTitle>
                         {notes.length === 0 ? 'No Notes Yet' : 'No Note Selected'}
@@ -328,7 +323,7 @@ export default function NotesTool() {
                           void handleNewNote();
                         }}
                       >
-                        <PlusIcon data-icon="inline-start" />
+                        <Plus data-icon="inline-start" />
                         New Note
                       </Button>
                     </EmptyContent>

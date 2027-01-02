@@ -41,7 +41,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { RepeatIcon, CheckIcon } from "lucide-react"
+import { Repeat, Check } from '@phosphor-icons/react'
 
 /**
  * Effective Tailwind palette presets for bar colors; every entry works on
@@ -176,7 +176,7 @@ function GanttBar<TData = unknown>({
   const defaultContent = (
     <>
       {occurrence.isRecurring && (
-        <RepeatIcon className="size-2.5 shrink-0 opacity-70" aria-hidden="true" />
+        <Repeat className="size-2.5 shrink-0 opacity-70" aria-hidden="true" />
       )}
       <span className="truncate font-medium">{event.title}</span>
       {!occurrence.allDay && segment.isStart && (
@@ -384,7 +384,7 @@ function GanttBar<TData = unknown>({
         {progress === 100 && !consumerOwnsContent && !milestone && (
           // done mark: completion chrome like the fill itself, so it shows
           // for outside-label bars too (where the inner content is empty)
-          <CheckIcon className="relative size-2.5 shrink-0 opacity-80" aria-hidden="true" />
+          <Check className="relative size-2.5 shrink-0 opacity-80" aria-hidden="true" />
         )}
         {content}
         {resizeHandles}

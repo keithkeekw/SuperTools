@@ -18,14 +18,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import {
-  CalendarRangeIcon,
-  GripVerticalIcon,
-  PaperclipIcon,
-  PencilIcon,
-  PlusIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { CalendarBlank, DotsSixVertical, Paperclip, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -128,7 +121,7 @@ function KanbanCardFace({
                   className="inline-flex items-center gap-0.5 text-xs text-muted-foreground"
                   title={`${task.attachments.length} attachment${task.attachments.length === 1 ? '' : 's'}`}
                 >
-                  <PaperclipIcon className="size-3" />
+                  <Paperclip className="size-3" />
                   {task.attachments.length}
                 </span>
               )}
@@ -149,7 +142,7 @@ function KanbanCardFace({
                 title={`Edit ${task.title}`}
                 onClick={() => onEdit(task)}
               >
-                <PencilIcon />
+                <PencilSimple />
               </Button>
               <Button
                 type="button"
@@ -160,7 +153,7 @@ function KanbanCardFace({
                 className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => onDelete(task)}
               >
-                <Trash2Icon />
+                <Trash />
               </Button>
             </div>
           )}
@@ -171,7 +164,7 @@ function KanbanCardFace({
             {task.category ?? UNCATEGORIZED_LABEL}
           </Badge>
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <CalendarRangeIcon className="size-3.5" />
+            <CalendarBlank className="size-3.5" />
             {formatProjectDate(task.dueDate)}
           </span>
         </div>
@@ -221,7 +214,7 @@ function DraggableKanbanCard({
             title="Drag to change progress column"
             className="-ml-1 inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
           >
-            <GripVerticalIcon className="size-4" />
+            <DotsSixVertical className="size-4" />
           </button>
         }
       />
@@ -336,7 +329,7 @@ export function ProjectKanban({
           Drag task cards between columns to update task status.
         </p>
         <Button type="button" size="sm" onClick={onAddTask}>
-          <PlusIcon data-icon="inline-start" />
+          <Plus data-icon="inline-start" />
           Add Task
         </Button>
       </div>
@@ -347,7 +340,7 @@ export function ProjectKanban({
             No tasks yet. Add a task to start tracking progress.
           </p>
           <Button type="button" size="sm" onClick={onAddTask}>
-            <PlusIcon data-icon="inline-start" />
+            <Plus data-icon="inline-start" />
             Add Task
           </Button>
         </div>

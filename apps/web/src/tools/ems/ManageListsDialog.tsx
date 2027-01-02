@@ -1,14 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { EmsDepartment, EmsNoteType } from '@supertools/shared';
-import {
-  Building2Icon,
-  CheckIcon,
-  PencilIcon,
-  PlusIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react';
+import { Buildings, Check, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -128,7 +121,7 @@ function RenameableRow({
             title="Save Name"
             disabled={pending}
           >
-            <CheckIcon />
+            <Check />
           </Button>
           <Button
             type="button"
@@ -143,7 +136,7 @@ function RenameableRow({
               setError(null);
             }}
           >
-            <XIcon />
+            <X />
           </Button>
         </form>
       ) : (
@@ -164,7 +157,7 @@ function RenameableRow({
             onClick={() => setEditing(true)}
             className="text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <PencilIcon />
+            <PencilSimple />
           </Button>
           <Button
             type="button"
@@ -178,7 +171,7 @@ function RenameableRow({
             }}
             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2Icon />
+            <Trash />
           </Button>
         </div>
       )}
@@ -247,7 +240,7 @@ function AddForm({
           disabled={pending}
           title={submitLabel}
         >
-          <PlusIcon data-icon="inline-start" />
+          <Plus data-icon="inline-start" />
           {pending ? pendingLabel : submitLabel}
         </Button>
       </div>
@@ -292,7 +285,7 @@ export function ManageListsDialog({
             <Empty className="border border-dashed border-border py-8">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <Building2Icon aria-hidden="true" />
+                  <Buildings aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>No Departments Yet</EmptyTitle>
                 <EmptyDescription>

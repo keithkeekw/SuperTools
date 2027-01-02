@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Note } from '@supertools/shared';
-import {
-  CircleAlertIcon,
-  NotebookPenIcon,
-  PinIcon,
-  SearchIcon,
-} from 'lucide-react';
+import { WarningCircle, NotePencil, PushPin, MagnifyingGlass } from '@phosphor-icons/react'
 import { getNotes } from '@/api';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -94,7 +89,7 @@ export function NotesPickerDialog({
         </DialogHeader>
 
         <div className="relative">
-          <SearchIcon
+          <MagnifyingGlass
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
           />
@@ -116,7 +111,7 @@ export function NotesPickerDialog({
           </div>
         ) : status === 'error' ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load Notes</AlertTitle>
             <AlertDescription>{error ?? 'Unable to load Notes.'}</AlertDescription>
           </Alert>
@@ -138,12 +133,12 @@ export function NotesPickerDialog({
                 className="flex w-full items-start gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left transition-colors hover:border-primary/30 hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50"
               >
                 {note.pinned ? (
-                  <PinIcon
+                  <PushPin
                     className="mt-0.5 size-4 shrink-0 fill-current text-primary"
                     aria-hidden="true"
                   />
                 ) : (
-                  <NotebookPenIcon
+                  <NotePencil
                     className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />

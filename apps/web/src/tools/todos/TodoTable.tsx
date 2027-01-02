@@ -18,18 +18,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  BookCheckIcon,
-  ChevronsUpDownIcon,
-  GripVerticalIcon,
-  ListTodoIcon,
-  PencilIcon,
-  PlusIcon,
-  SearchXIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpenText, CaretUpDown, DotsSixVertical, ListChecks, PencilSimple, Plus, MagnifyingGlassMinus, Trash } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -106,12 +95,12 @@ function SortHeader({
         {label}
         {active ? (
           sort.direction === 'asc' ? (
-            <ArrowUpIcon className="size-3.5" />
+            <ArrowUp className="size-3.5" />
           ) : (
-            <ArrowDownIcon className="size-3.5" />
+            <ArrowDown className="size-3.5" />
           )
         ) : (
-          <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
+          <CaretUpDown className="size-3.5 text-muted-foreground" />
         )}
       </button>
     </TableHead>
@@ -189,7 +178,7 @@ function SortableTodoRow({
             title={draggable ? 'Drag to reorder' : 'Switch to Manual sort to reorder'}
             className="inline-flex size-7 touch-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-35 aria-disabled:cursor-not-allowed aria-disabled:opacity-35 cursor-grab active:cursor-grabbing"
           >
-            <GripVerticalIcon className="size-4" />
+            <DotsSixVertical className="size-4" />
           </button>
         </TableCell>
       )}
@@ -279,7 +268,7 @@ function SortableTodoRow({
             title="Edit Task"
             onClick={() => onEdit(todo)}
           >
-            <PencilIcon />
+            <PencilSimple />
           </Button>
           <Button
             type="button"
@@ -290,7 +279,7 @@ function SortableTodoRow({
             onClick={() => onDelete(todo)}
             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2Icon />
+            <Trash />
           </Button>
         </div>
       </TableCell>
@@ -398,7 +387,7 @@ export function TodoTable({
                   <TableCell colSpan={9} className="py-14 text-center whitespace-normal">
                     {hasAnyTodos ? (
                       <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
-                        <SearchXIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
+                        <MagnifyingGlassMinus className="size-9 text-muted-foreground" />
                         <p className="m-0 text-base font-semibold text-foreground">No Tasks Found</p>
                         <p className="m-0 text-sm text-muted-foreground">
                           Try adjusting your search or filters.
@@ -411,7 +400,7 @@ export function TodoTable({
                       </div>
                     ) : isLogbook ? (
                       <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
-                        <BookCheckIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
+                        <BookOpenText className="size-9 text-muted-foreground" />
                         <p className="m-0 text-base font-semibold text-foreground">
                           No Completed Tasks Yet
                         </p>
@@ -421,7 +410,7 @@ export function TodoTable({
                       </div>
                     ) : hasCompletedTodos ? (
                       <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
-                        <ListTodoIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
+                        <ListChecks className="size-9 text-muted-foreground" />
                         <p className="m-0 text-base font-semibold text-foreground">No Active Tasks</p>
                         <p className="m-0 text-sm text-muted-foreground">
                           Completed tasks are in the Logbook.
@@ -429,13 +418,13 @@ export function TodoTable({
                       </div>
                     ) : (
                       <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
-                        <ListTodoIcon className="size-9 text-muted-foreground" strokeWidth={1.5} />
+                        <ListChecks className="size-9 text-muted-foreground" />
                         <p className="m-0 text-base font-semibold text-foreground">No Tasks Yet</p>
                         <p className="m-0 text-sm text-muted-foreground">
                           Create your first task to get started.
                         </p>
                         <Button type="button" size="sm" className="mt-2" onClick={onNewTask}>
-                          <PlusIcon />
+                          <Plus />
                           New Task
                         </Button>
                       </div>

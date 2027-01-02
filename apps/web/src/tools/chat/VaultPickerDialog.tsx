@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { VaultFile } from '@supertools/shared';
-import { CircleAlertIcon, FileTextIcon, SearchIcon, StarIcon } from 'lucide-react';
+import { WarningCircle, FileText, MagnifyingGlass, Star } from '@phosphor-icons/react'
 import { getVaultFiles } from '@/api';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -93,7 +93,7 @@ export function VaultPickerDialog({
         </DialogHeader>
 
         <div className="relative">
-          <SearchIcon
+          <MagnifyingGlass
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
           />
@@ -115,7 +115,7 @@ export function VaultPickerDialog({
           </div>
         ) : status === 'error' ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load Vault Files</AlertTitle>
             <AlertDescription>{error ?? 'Unable to load Vault files.'}</AlertDescription>
           </Alert>
@@ -139,12 +139,12 @@ export function VaultPickerDialog({
                   className="flex w-full items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left transition-colors hover:border-primary/30 hover:bg-muted/50 disabled:pointer-events-none disabled:opacity-50"
                 >
                   {file.favorite ? (
-                    <StarIcon
+                    <Star
                       className="size-4 shrink-0 fill-current text-warning"
                       aria-hidden="true"
                     />
                   ) : (
-                    <FileTextIcon
+                    <FileText
                       className="size-4 shrink-0 text-muted-foreground"
                       aria-hidden="true"
                     />

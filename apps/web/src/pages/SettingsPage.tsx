@@ -34,31 +34,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import {
-  CircleAlertIcon,
-  CircleCheckIcon,
-  ClockIcon,
-  CloudDownloadIcon,
-  CommandIcon,
-  DatabaseBackupIcon,
-  DownloadIcon,
-  ExternalLinkIcon,
-  GlobeIcon,
-  GripVerticalIcon,
-  ImageIcon,
-  KeyboardIcon,
-  KeyRoundIcon,
-  LoaderCircleIcon,
-  PackageIcon,
-  PanelLeftIcon,
-  PlusIcon,
-  RefreshCwIcon,
-  SaveIcon,
-  SparklesIcon,
-  SunMoonIcon,
-  Trash2Icon,
-  UploadIcon,
-} from 'lucide-react';
+import { WarningCircle, CheckCircle, Clock, CloudArrowDown, Command, Database, DownloadSimple, ArrowSquareOut, Globe, DotsSixVertical, Image, Keyboard, Key, SpinnerGap, Package, SidebarSimple, Plus, ArrowsClockwise, FloppyDisk, Sparkle, CircleHalf, Trash, UploadSimple } from '@phosphor-icons/react'
 import {
   ApiError,
   changeAdminPassword,
@@ -338,7 +314,7 @@ function ChangePasswordCard() {
 
             {formError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Change Password</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
@@ -346,7 +322,7 @@ function ChangePasswordCard() {
 
             {success && (
               <Alert>
-                <CircleCheckIcon />
+                <CheckCircle />
                 <AlertTitle>Password Updated</AlertTitle>
                 <AlertDescription>{success}</AlertDescription>
               </Alert>
@@ -521,7 +497,7 @@ function LoginBackgroundCard() {
     <Card>
       <CardHeader className="gap-1">
         <div className="flex items-center gap-2">
-          <ImageIcon
+          <Image
             aria-hidden="true"
             className="size-4 text-muted-foreground"
           />
@@ -541,7 +517,7 @@ function LoginBackgroundCard() {
           </div>
         ) : settings === null ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load Login Image</AlertTitle>
             <AlertDescription>
               {loadError ?? 'Unable to load login image settings.'}
@@ -614,7 +590,7 @@ function LoginBackgroundCard() {
 
             {formError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Save Login Image</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
@@ -622,7 +598,7 @@ function LoginBackgroundCard() {
 
             {success && (
               <Alert>
-                <CircleCheckIcon />
+                <CheckCircle />
                 <AlertTitle>Login Image Updated</AlertTitle>
                 <AlertDescription>{success}</AlertDescription>
               </Alert>
@@ -639,7 +615,7 @@ function LoginBackgroundCard() {
                 }
                 onClick={() => void handleSaveImage()}
               >
-                <SaveIcon data-icon="inline-start" />
+                <FloppyDisk data-icon="inline-start" />
                 {saving ? 'Saving…' : 'Save Image'}
               </Button>
               {selectedFile && (
@@ -668,7 +644,7 @@ function LoginBackgroundCard() {
                 }
                 onClick={() => void handleResetImage()}
               >
-                <RefreshCwIcon data-icon="inline-start" />
+                <ArrowsClockwise data-icon="inline-start" />
                 {resetting ? 'Resetting…' : 'Reset to Default'}
               </Button>
             </div>
@@ -721,10 +697,10 @@ function SortableAppRow({
         title="Drag to reorder"
         className="inline-flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
       >
-        <GripVerticalIcon className="size-4" />
+        <DotsSixVertical className="size-4" />
       </button>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <PackageIcon className="size-4" />
+        <Package className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="m-0 truncate text-sm font-medium text-foreground">
@@ -832,7 +808,7 @@ function AppsSettingsCard() {
           </div>
         ) : status === 'error' ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load Apps</AlertTitle>
             <AlertDescription>{error ?? 'Unable to load apps.'}</AlertDescription>
             <AlertAction>
@@ -843,7 +819,7 @@ function AppsSettingsCard() {
           </Alert>
         ) : orderedTools.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border px-4 py-8 text-center">
-            <PackageIcon className="size-6 text-muted-foreground" />
+            <Package className="size-6 text-muted-foreground" />
             <p className="m-0 text-sm font-medium text-foreground">No Apps Yet</p>
             <p className="m-0 text-sm text-muted-foreground">
               Installed apps will appear here once they are available.
@@ -853,14 +829,14 @@ function AppsSettingsCard() {
           <div className="flex flex-col gap-4">
             {toggleError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Update App</AlertTitle>
                 <AlertDescription>{toggleError}</AlertDescription>
               </Alert>
             )}
             {orderError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Reorder Apps</AlertTitle>
                 <AlertDescription>{orderError}</AlertDescription>
               </Alert>
@@ -1180,7 +1156,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
           </div>
         ) : settings === null ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load Chat Provider Settings</AlertTitle>
             <AlertDescription>
               {loadError ?? 'Unable to load chat provider settings.'}
@@ -1196,7 +1172,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
             <FieldGroup className="gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                  <SparklesIcon className="size-3" aria-hidden="true" />
+                  <Sparkle className="size-3" aria-hidden="true" />
                   {selectedConfigured ? 'Configured' : 'Not configured'}
                 </span>
               </div>
@@ -1234,7 +1210,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
 
               {provider === 'deepseek' ? (
                 <Alert>
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Using DeepSeek</AlertTitle>
                   <AlertDescription>
                     {settings.deepseekConfigured
@@ -1244,7 +1220,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
                 </Alert>
               ) : (
                 <Alert>
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Using the OpenRouter Card</AlertTitle>
                   <AlertDescription>
                     {settings.openaiCompatible.configured
@@ -1256,7 +1232,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
 
               {formError && (
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Chat Provider Request Failed</AlertTitle>
                   <AlertDescription>{formError}</AlertDescription>
                 </Alert>
@@ -1264,7 +1240,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
 
               {success && (
                 <Alert>
-                  <CircleCheckIcon />
+                  <CheckCircle />
                   <AlertTitle>Chat Provider Settings</AlertTitle>
                   <AlertDescription>{success}</AlertDescription>
                 </Alert>
@@ -1276,7 +1252,7 @@ function ChatProviderCard({ refreshToken }: { refreshToken: number }) {
                   disabled={saving}
                   title="Save chat provider settings"
                 >
-                  <SaveIcon data-icon="inline-start" />
+                  <FloppyDisk data-icon="inline-start" />
                   {saving ? 'Saving…' : 'Save'}
                 </Button>
                 {provider === 'openai_compatible' && (
@@ -1437,7 +1413,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
           </div>
         ) : settings === null ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load OpenRouter Settings</AlertTitle>
             <AlertDescription>
               {loadError ?? 'Unable to load OpenRouter settings.'}
@@ -1453,7 +1429,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
             <FieldGroup className="gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                  <SparklesIcon className="size-3" aria-hidden="true" />
+                  <Sparkle className="size-3" aria-hidden="true" />
                   {settings.configured ? 'Configured' : 'Not configured'}
                 </span>
                 {settings.apiKeyConfigured && settings.apiKeyMasked && (
@@ -1584,7 +1560,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
 
               {formError && (
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>OpenRouter Request Failed</AlertTitle>
                   <AlertDescription>{formError}</AlertDescription>
                 </Alert>
@@ -1592,7 +1568,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
 
               {success && (
                 <Alert>
-                  <CircleCheckIcon />
+                  <CheckCircle />
                   <AlertTitle>OpenRouter Settings</AlertTitle>
                   <AlertDescription>{success}</AlertDescription>
                 </Alert>
@@ -1604,7 +1580,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                   disabled={saving}
                   title="Save OpenRouter settings"
                 >
-                  <SaveIcon data-icon="inline-start" />
+                  <FloppyDisk data-icon="inline-start" />
                   {saving ? 'Saving…' : 'Save'}
                 </Button>
                 <Button
@@ -1623,7 +1599,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                   title="Queue re-embedding for all notes using the current model"
                   onClick={() => void handleReembed()}
                 >
-                  <RefreshCwIcon
+                  <ArrowsClockwise
                     data-icon="inline-start"
                     className={reembedding ? 'animate-spin' : undefined}
                   />
@@ -1748,7 +1724,7 @@ function DeepSeekSettingsCard() {
           </div>
         ) : settings === null ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load DeepSeek Settings</AlertTitle>
             <AlertDescription>
               {loadError ?? 'Unable to load DeepSeek settings.'}
@@ -1764,7 +1740,7 @@ function DeepSeekSettingsCard() {
             <FieldGroup className="gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                  <SparklesIcon className="size-3" aria-hidden="true" />
+                  <Sparkle className="size-3" aria-hidden="true" />
                   {settings.configured ? 'Configured' : 'Not configured'}
                 </span>
                 {settings.apiKeyConfigured && settings.apiKeyMasked && (
@@ -1873,7 +1849,7 @@ function DeepSeekSettingsCard() {
 
               {formError && (
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>DeepSeek Request Failed</AlertTitle>
                   <AlertDescription>{formError}</AlertDescription>
                 </Alert>
@@ -1881,7 +1857,7 @@ function DeepSeekSettingsCard() {
 
               {success && (
                 <Alert>
-                  <CircleCheckIcon />
+                  <CheckCircle />
                   <AlertTitle>DeepSeek Settings</AlertTitle>
                   <AlertDescription>{success}</AlertDescription>
                 </Alert>
@@ -1893,7 +1869,7 @@ function DeepSeekSettingsCard() {
                   disabled={saving}
                   title="Save DeepSeek settings"
                 >
-                  <SaveIcon data-icon="inline-start" />
+                  <FloppyDisk data-icon="inline-start" />
                   {saving ? 'Saving…' : 'Save'}
                 </Button>
                 <Button
@@ -2020,7 +1996,7 @@ function WebSearchSettingsCard() {
     <Card>
       <CardHeader className="gap-1">
         <div className="flex items-center gap-2">
-          <GlobeIcon
+          <Globe
             aria-hidden="true"
             className="size-4 text-muted-foreground"
           />
@@ -2042,7 +2018,7 @@ function WebSearchSettingsCard() {
           </div>
         ) : settings === null ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load Web Search Settings</AlertTitle>
             <AlertDescription>
               {loadError ?? 'Unable to load Web Search settings.'}
@@ -2189,7 +2165,7 @@ function WebSearchSettingsCard() {
 
               {formError && (
                 <Alert variant="destructive">
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Web Search Request Failed</AlertTitle>
                   <AlertDescription>{formError}</AlertDescription>
                 </Alert>
@@ -2197,7 +2173,7 @@ function WebSearchSettingsCard() {
 
               {success && (
                 <Alert>
-                  <CircleCheckIcon />
+                  <CheckCircle />
                   <AlertTitle>Web Search Settings</AlertTitle>
                   <AlertDescription>{success}</AlertDescription>
                 </Alert>
@@ -2209,7 +2185,7 @@ function WebSearchSettingsCard() {
                   disabled={saving}
                   title="Save Web Search settings"
                 >
-                  <SaveIcon data-icon="inline-start" />
+                  <FloppyDisk data-icon="inline-start" />
                   {saving ? 'Saving…' : 'Save'}
                 </Button>
                 <Button
@@ -2326,7 +2302,7 @@ function BackupCard() {
       <Card>
         <CardHeader className="gap-1">
           <div className="flex items-center gap-2">
-            <DatabaseBackupIcon
+            <Database
               aria-hidden="true"
               className="size-4 text-muted-foreground"
             />
@@ -2356,20 +2332,20 @@ function BackupCard() {
                 disabled={downloading}
                 title="Download a consistent SQLite backup of all SuperTools data"
               >
-                <DownloadIcon data-icon="inline-start" />
+                <DownloadSimple data-icon="inline-start" />
                 {downloading ? 'Preparing…' : 'Download Backup'}
               </Button>
             </div>
             {downloadError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Download Backup</AlertTitle>
                 <AlertDescription>{downloadError}</AlertDescription>
               </Alert>
             )}
             {downloadSuccess && (
               <Alert>
-                <CircleCheckIcon />
+                <CheckCircle />
                 <AlertTitle>Backup Ready</AlertTitle>
                 <AlertDescription>{downloadSuccess}</AlertDescription>
               </Alert>
@@ -2392,7 +2368,7 @@ function BackupCard() {
             </div>
 
             <Alert>
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Replace All Current Data</AlertTitle>
               <AlertDescription>
                 Restoring replaces all current tools, settings, credentials,
@@ -2443,13 +2419,13 @@ function BackupCard() {
                 disabled={!selectedFile || restoring}
                 title="Restore the selected SQLite backup file (replaces current data)"
               >
-                <UploadIcon data-icon="inline-start" />
+                <UploadSimple data-icon="inline-start" />
                 Restore Backup
               </Button>
             </div>
             {restoreSuccess && (
               <Alert>
-                <CircleCheckIcon />
+                <CheckCircle />
                 <AlertTitle>Backup Restored</AlertTitle>
                 <AlertDescription>{restoreSuccess}</AlertDescription>
               </Alert>
@@ -2477,7 +2453,7 @@ function BackupCard() {
           </AlertDialogHeader>
           {restoreError && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Restore Backup</AlertTitle>
               <AlertDescription>{restoreError}</AlertDescription>
             </Alert>
@@ -2704,7 +2680,7 @@ function WorldClocksCard() {
     <Card>
       <CardHeader className="gap-1">
         <div className="flex items-center gap-2">
-          <ClockIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          <Clock aria-hidden="true" className="size-4 text-muted-foreground" />
           <CardTitle>World Clocks</CardTitle>
         </div>
         <CardDescription>
@@ -2722,7 +2698,7 @@ function WorldClocksCard() {
           </div>
         ) : status === 'error' ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load World Clocks</AlertTitle>
             <AlertDescription>
               {loadError ?? 'Unable to load world clock settings.'}
@@ -2756,7 +2732,7 @@ function WorldClocksCard() {
                 }
                 onClick={handleAddClock}
               >
-                <PlusIcon aria-hidden="true" className="size-4" />
+                <Plus aria-hidden="true" className="size-4" />
                 Add Timezone
               </Button>
             </div>
@@ -2838,7 +2814,7 @@ function WorldClocksCard() {
                       title={`Remove ${draft.label.trim() || 'world clock'}`}
                       onClick={() => removeDraft(index)}
                     >
-                      <Trash2Icon aria-hidden="true" className="size-4" />
+                      <Trash aria-hidden="true" className="size-4" />
                     </Button>
                   </div>
                 ))}
@@ -2853,7 +2829,7 @@ function WorldClocksCard() {
 
             {saveError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Save World Clocks</AlertTitle>
                 <AlertDescription>{saveError}</AlertDescription>
               </Alert>
@@ -2861,7 +2837,7 @@ function WorldClocksCard() {
 
             {success && (
               <Alert>
-                <CircleCheckIcon />
+                <CheckCircle />
                 <AlertTitle>World Clocks Updated</AlertTitle>
                 <AlertDescription>{success}</AlertDescription>
               </Alert>
@@ -2904,7 +2880,7 @@ function WorldClocksCard() {
                     'Saving…'
                   ) : (
                     <>
-                      <SaveIcon aria-hidden="true" className="size-4" />
+                      <FloppyDisk aria-hidden="true" className="size-4" />
                       Save Changes
                     </>
                   )}
@@ -2924,25 +2900,25 @@ const SHORTCUT_ACTIONS: {
   key: ShortcutActionKey;
   label: string;
   description: string;
-  icon: typeof PanelLeftIcon;
+  icon: typeof SidebarSimple;
 }[] = [
   {
     key: 'sidebar',
     label: 'Toggle Sidebar',
     description: 'Expand or collapse the app sidebar.',
-    icon: PanelLeftIcon,
+    icon: SidebarSimple,
   },
   {
     key: 'theme',
     label: 'Toggle Light/Dark Mode',
     description: 'Switch between the light and dark theme.',
-    icon: SunMoonIcon,
+    icon: CircleHalf,
   },
   {
     key: 'commandMenu',
     label: 'Command Menu',
     description: 'Open the command menu from anywhere in the app.',
-    icon: CommandIcon,
+    icon: Command,
   },
 ];
 
@@ -3078,7 +3054,7 @@ function ShortcutsCard() {
     <Card>
       <CardHeader className="gap-1">
         <div className="flex items-center gap-2">
-          <KeyboardIcon
+          <Keyboard
             aria-hidden="true"
             className="size-4 text-muted-foreground"
           />
@@ -3099,7 +3075,7 @@ function ShortcutsCard() {
           </div>
         ) : status === 'error' ? (
           <Alert variant="destructive">
-            <CircleAlertIcon />
+            <WarningCircle />
             <AlertTitle>Unable to Load Shortcuts</AlertTitle>
             <AlertDescription>
               {error ?? 'Unable to load shortcut settings.'}
@@ -3192,7 +3168,7 @@ function ShortcutsCard() {
 
             {recordError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Shortcut Not Saved</AlertTitle>
                 <AlertDescription>{recordError}</AlertDescription>
               </Alert>
@@ -3200,7 +3176,7 @@ function ShortcutsCard() {
 
             {globalError && (
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>Unable to Save Shortcuts</AlertTitle>
                 <AlertDescription>{globalError}</AlertDescription>
               </Alert>
@@ -3208,7 +3184,7 @@ function ShortcutsCard() {
 
             {success && (
               <Alert>
-                <CircleCheckIcon />
+                <CheckCircle />
                 <AlertTitle>Shortcuts Updated</AlertTitle>
                 <AlertDescription>{success}</AlertDescription>
               </Alert>
@@ -3471,7 +3447,7 @@ function UpdatesCard() {
       <Card>
         <CardHeader className="gap-1">
           <div className="flex items-center gap-2">
-            <CloudDownloadIcon
+            <CloudArrowDown
               aria-hidden="true"
               className="size-4 text-muted-foreground"
             />
@@ -3486,7 +3462,7 @@ function UpdatesCard() {
         <CardContent className="flex flex-col gap-4">
           {reloadNotice && (
             <Alert>
-              <CircleCheckIcon />
+              <CheckCircle />
               <AlertTitle>App Updated</AlertTitle>
               <AlertDescription>{reloadNotice}</AlertDescription>
             </Alert>
@@ -3515,7 +3491,7 @@ function UpdatesCard() {
               title="Check GitHub Releases for a newer SuperTools version"
               onClick={() => void refreshCheck(true)}
             >
-              <RefreshCwIcon
+              <ArrowsClockwise
                 data-icon="inline-start"
                 className={checking ? 'animate-spin' : undefined}
               />
@@ -3525,7 +3501,7 @@ function UpdatesCard() {
 
           {checkError && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Unable to Check for Updates</AlertTitle>
               <AlertDescription>{checkError}</AlertDescription>
               <AlertAction>
@@ -3550,7 +3526,7 @@ function UpdatesCard() {
 
           {updateErrorText && (
             <Alert variant="destructive">
-              <CircleAlertIcon />
+              <WarningCircle />
               <AlertTitle>Update Failed</AlertTitle>
               <AlertDescription>{updateErrorText}</AlertDescription>
             </Alert>
@@ -3560,7 +3536,7 @@ function UpdatesCard() {
             <section className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="m-0 flex items-center gap-2 text-sm font-medium text-foreground">
-                  <LoaderCircleIcon
+                  <SpinnerGap
                     aria-hidden="true"
                     className="size-4 animate-spin text-primary"
                   />
@@ -3600,7 +3576,7 @@ function UpdatesCard() {
           {!checkError && !checking && check && !check.updateAvailable && (
             check.latestVersion === null ? (
               <Alert>
-                <CircleAlertIcon />
+                <WarningCircle />
                 <AlertTitle>No Releases Published</AlertTitle>
                 <AlertDescription>
                   No GitHub Releases have been published for
@@ -3609,7 +3585,7 @@ function UpdatesCard() {
               </Alert>
             ) : (
               <Alert>
-                <CircleCheckIcon />
+                <CheckCircle />
                 <AlertTitle>Up to Date</AlertTitle>
                 <AlertDescription>
                   SuperTools v{check.currentVersion} is the latest available
@@ -3638,7 +3614,7 @@ function UpdatesCard() {
                   className={buttonVariants({ variant: 'outline', size: 'sm' })}
                 >
                   View on GitHub
-                  <ExternalLinkIcon data-icon="inline-end" />
+                  <ArrowSquareOut data-icon="inline-end" />
                 </a>
               </div>
 
@@ -3659,7 +3635,7 @@ function UpdatesCard() {
 
               {!release.assetName && (
                 <Alert>
-                  <CircleAlertIcon />
+                  <WarningCircle />
                   <AlertTitle>Manual Update Required</AlertTitle>
                   <AlertDescription>
                     This release does not include the{' '}
@@ -3677,7 +3653,7 @@ function UpdatesCard() {
                   title={`Download, verify, and install SuperTools v${release.version}`}
                   onClick={() => setConfirmOpen(true)}
                 >
-                  <CloudDownloadIcon data-icon="inline-start" />
+                  <CloudArrowDown data-icon="inline-start" />
                   {installActive ? 'Updating…' : 'Update Now'}
                 </Button>
               </div>
@@ -3769,7 +3745,7 @@ export default function SettingsPage() {
           group: 'Settings',
           label: 'My Settings',
           description: 'Change the admin password',
-          icon: KeyRoundIcon,
+          icon: Key,
           keywords: ['password', 'account', 'credentials'],
           run: () => openSettingsTab('my-settings'),
         },
@@ -3778,7 +3754,7 @@ export default function SettingsPage() {
           group: 'Settings',
           label: 'Apps',
           description: 'Enable, disable, and reorder apps',
-          icon: PackageIcon,
+          icon: Package,
           keywords: ['tools', 'visibility', 'order'],
           run: () => openSettingsTab('apps'),
         },
@@ -3787,7 +3763,7 @@ export default function SettingsPage() {
           group: 'Settings',
           label: 'AI',
           description: 'Configure OpenRouter and DeepSeek AI providers',
-          icon: SparklesIcon,
+          icon: Sparkle,
           keywords: [
             'embedding',
             'openai',
@@ -3803,7 +3779,7 @@ export default function SettingsPage() {
           group: 'Settings',
           label: 'Shortcuts',
           description: 'Customize keyboard shortcuts',
-          icon: KeyboardIcon,
+          icon: Keyboard,
           keywords: ['keyboard', 'hotkeys', 'keys'],
           run: () => openSettingsTab('shortcuts'),
         },
@@ -3812,7 +3788,7 @@ export default function SettingsPage() {
           group: 'Settings',
           label: 'World Clocks',
           description: 'Choose up to 5 timezones for the Dashboard',
-          icon: ClockIcon,
+          icon: Clock,
           keywords: ['time', 'timezone', 'clocks', 'pst', 'est', 'gmt'],
           run: () => openSettingsTab('world-clocks'),
         },
@@ -3821,7 +3797,7 @@ export default function SettingsPage() {
           group: 'Settings',
           label: 'Updates',
           description: 'Check for and install app updates',
-          icon: CloudDownloadIcon,
+          icon: CloudArrowDown,
           keywords: ['github', 'release', 'version', 'upgrade'],
           run: () => openSettingsTab('updates'),
         },
@@ -3830,7 +3806,7 @@ export default function SettingsPage() {
           group: 'Settings',
           label: 'Backup',
           description: 'Download or restore a SQLite database backup',
-          icon: DatabaseBackupIcon,
+          icon: Database,
           keywords: ['restore', 'download', 'database', 'sqlite'],
           run: () => openSettingsTab('backup'),
         },

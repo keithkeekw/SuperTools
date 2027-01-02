@@ -5,18 +5,7 @@ import type {
   TodoPriority,
   UpdateTodoRequest,
 } from '@supertools/shared';
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  BookCheckIcon,
-  CircleAlertIcon,
-  Columns3Icon,
-  ListTodoIcon,
-  PlusIcon,
-  SearchIcon,
-  Table2Icon,
-  XIcon,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpenText, WarningCircle, Columns, ListChecks, Plus, MagnifyingGlass, Table, X } from '@phosphor-icons/react'
 import { useSearchParams } from 'react-router-dom';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -217,7 +206,7 @@ export default function TodosTool() {
 
   const searchField = (
     <div className="relative min-w-52 flex-1">
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+      <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         type="search"
         value={search}
@@ -235,7 +224,7 @@ export default function TodosTool() {
           title="Clear Search"
           className="absolute top-1/2 right-2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <XIcon className="size-3.5" />
+          <X className="size-3.5" />
         </button>
       )}
     </div>
@@ -314,7 +303,7 @@ export default function TodosTool() {
           aria-label={sort.direction === 'asc' ? 'Sort Descending' : 'Sort Ascending'}
           title={sort.direction === 'asc' ? 'Sort Descending' : 'Sort Ascending'}
         >
-          {sort.direction === 'asc' ? <ArrowUpIcon /> : <ArrowDownIcon />}
+          {sort.direction === 'asc' ? <ArrowUp /> : <ArrowDown />}
         </Button>
         {showDragHint && sort.key !== 'manual' && (
           <span className="text-xs text-muted-foreground">
@@ -327,7 +316,7 @@ export default function TodosTool() {
 
   const mutationAlert = mutationError ? (
     <Alert variant="destructive" className="mb-4">
-      <CircleAlertIcon />
+      <WarningCircle />
       <AlertTitle>Unable to Update Task</AlertTitle>
       <AlertDescription>{mutationError}</AlertDescription>
       <AlertAction>
@@ -353,7 +342,7 @@ export default function TodosTool() {
           disabled={status === 'loading'}
           title="Create a new task"
         >
-          <PlusIcon />
+          <Plus />
           New Task
         </Button>
       </header>
@@ -386,7 +375,7 @@ export default function TodosTool() {
         </div>
       ) : status === 'error' ? (
         <Alert variant="destructive">
-          <CircleAlertIcon />
+          <WarningCircle />
           <AlertTitle>Unable to Load Tasks</AlertTitle>
           <AlertDescription>{error ?? 'Unable to load tasks.'}</AlertDescription>
           <AlertAction>
@@ -412,7 +401,7 @@ export default function TodosTool() {
                 className="gap-1.5 px-4"
                 title="Show active tasks"
               >
-                <ListTodoIcon />
+                <ListChecks />
                 Tasks{' '}
                 <span className="tabular-nums opacity-70">
                   ({activeTodos.length})
@@ -423,7 +412,7 @@ export default function TodosTool() {
                 className="gap-1.5 px-4"
                 title="Show completed tasks in the Logbook"
               >
-                <BookCheckIcon />
+                <BookOpenText />
                 Logbook{' '}
                 <span className="tabular-nums opacity-70">
                   ({doneTodos.length})
@@ -450,7 +439,7 @@ export default function TodosTool() {
                       title="Show tasks as a table"
                       className={view === 'table' ? 'bg-accent text-accent-foreground' : ''}
                     >
-                      <Table2Icon />
+                      <Table />
                       Table
                     </Button>
                     <Button
@@ -462,7 +451,7 @@ export default function TodosTool() {
                       title="Show tasks as a board grouped by progress"
                       className={view === 'board' ? 'bg-accent text-accent-foreground' : ''}
                     >
-                      <Columns3Icon />
+                      <Columns />
                       Board
                     </Button>
                   </div>
