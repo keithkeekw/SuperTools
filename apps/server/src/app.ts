@@ -575,6 +575,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     async (request, reply) => {
       try {
         const saved = saveAiSettings(app.db, request.body);
+        app.embeddings.enqueueAllProjects();
         return toAiSettings(
           saved,
           getStoredAiChatSettings(app.db)?.openaiChatModel,
@@ -605,7 +606,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   );
 
   app.post('/api/ai/reembed', async (): Promise<ReembedAllResponse> => {
-    return { queued: app.embeddings.reembedAll() };
+    return app.embeddings.reembedAll();
   });
 
   // --- DeepSeek settings -----------------------------------------------------

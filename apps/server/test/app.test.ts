@@ -205,6 +205,9 @@ describe('database migrations', () => {
       '0037_project_start_date.sql',
       '0038_project_task_status.sql',
       '0039_project_archive.sql',
+      '0040_project_objectives.sql',
+      '0041_project_notes.sql',
+      '0042_project_ask.sql',
     ]);
 
     const meta = first.prepare("SELECT value FROM app_meta WHERE key = 'schema_created_at'").get() as
@@ -257,6 +260,9 @@ describe('database migrations', () => {
       '0037_project_start_date.sql',
       '0038_project_task_status.sql',
       '0039_project_archive.sql',
+      '0040_project_objectives.sql',
+      '0041_project_notes.sql',
+      '0042_project_ask.sql',
     ]);
     second.close();
   });
@@ -3344,6 +3350,7 @@ describe('projects tool', () => {
         payload: {
           title: 'Website Launch',
           description: 'Launch the new website.',
+          objectives: 'Increase signups by 20%.',
           startDate: '2027-05-01',
           dueDate: '2027-06-30',
           stakeholders: ['Alice Example', 'Bob Example', 'alice example'],
@@ -3361,6 +3368,7 @@ describe('projects tool', () => {
       expect(project).toMatchObject({
         title: 'Website Launch',
         description: 'Launch the new website.',
+        objectives: 'Increase signups by 20%.',
         startDate: '2027-05-01',
         dueDate: '2027-06-30',
         status: 'initiate',
@@ -3373,12 +3381,13 @@ describe('projects tool', () => {
       const updatedStakeholders = await app.inject({
         method: 'PATCH',
         url: `/api/tools/projects/${project.id}`,
-        payload: { stakeholders: ['Carol Stakeholder'] },
+        payload: { stakeholders: ['Carol Stakeholder'], objectives: 'Ship v2.' },
       });
       expect(updatedStakeholders.statusCode).toBe(200);
       expect(updatedStakeholders.json().stakeholders).toEqual([
         'Carol Stakeholder',
       ]);
+      expect(updatedStakeholders.json().objectives).toBe('Ship v2.');
 
       const invalidProjectDates = await app.inject({
         method: 'PATCH',
@@ -3578,6 +3587,71 @@ describe('projects tool', () => {
         progress: 100,
       });
 
+      const noteResponse = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/notes`,
+        payload: { date: '2026-05-10', text: 'Kicked off the project.' },
+      });
+      expect(noteResponse.statusCode).toBe(201);
+      const note = noteResponse.json();
+      expect(note).toMatchObject({
+        projectId: project.id,
+        date: '2026-05-10',
+        text: 'Kicked off the project.',
+      });
+
+      const invalidNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/notes`,
+        payload: { date: '2026-05-10', text: '   ' },
+      });
+      expect(invalidNote.statusCode).toBe(400);
+
+      const futureNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/notes`,
+        payload: { date: '2999-01-01', text: 'Future note.' },
+      });
+      expect(futureNote.statusCode).toBe(400);
+      expect(futureNote.json()).toMatchObject({
+        message: 'Note date cannot be in the future.',
+      });
+
+      const updatedNote = await app.inject({
+        method: 'PATCH',
+        url: `/api/tools/projects/${project.id}/notes/${note.id}`,
+        payload: { date: '2026-05-11', text: 'Updated note text.' },
+      });
+      expect(updatedNote.statusCode).toBe(200);
+      expect(updatedNote.json()).toMatchObject({
+        date: '2026-05-10',
+        text: 'Updated note text.',
+      });
+
+      detail = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}`,
+      });
+      expect(detail.json().notes).toHaveLength(1);
+      expect(detail.json().notes[0]).toMatchObject({
+        id: note.id,
+        date: '2026-05-10',
+        text: 'Updated note text.',
+      });
+
+      const deletedNote = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/projects/${project.id}/notes/${note.id}`,
+      });
+      expect(deletedNote.statusCode).toBe(204);
+
+      const secondNote = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/notes`,
+        payload: { date: '2026-05-12', text: 'Cascade check.' },
+      });
+      expect(secondNote.statusCode).toBe(201);
+
       const archived = await app.inject({
         method: 'POST',
         url: `/api/tools/projects/${project.id}/archive`,
@@ -3607,21 +3681,553 @@ describe('projects tool', () => {
              (SELECT COUNT(*) FROM project_tasks WHERE project_id = ?) AS tasks,
              (SELECT COUNT(*) FROM project_milestones WHERE project_id = ?) AS milestones,
              (SELECT COUNT(*) FROM project_attachments WHERE project_id = ?) AS attachments,
-             (SELECT COUNT(*) FROM project_stakeholders WHERE project_id = ?) AS stakeholders`,
+             (SELECT COUNT(*) FROM project_stakeholders WHERE project_id = ?) AS stakeholders,
+             (SELECT COUNT(*) FROM project_notes WHERE project_id = ?) AS notes`,
         )
-        .get(project.id, project.id, project.id, project.id) as {
+        .get(project.id, project.id, project.id, project.id, project.id) as {
         tasks: number;
         milestones: number;
         attachments: number;
         stakeholders: number;
+        notes: number;
       };
       expect(counts).toEqual({
         tasks: 0,
         milestones: 0,
         attachments: 0,
         stakeholders: 0,
+        notes: 0,
       });
     } finally {
+      await app.close();
+    }
+  });
+  it('manages project Ask threads with validation, archived access, and cascade delete', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const projectResponse = await app.inject({
+        method: 'POST',
+        url: '/api/tools/projects',
+        payload: {
+          title: 'Ask Thread Project',
+          startDate: '2027-05-01',
+          dueDate: '2027-06-30',
+        },
+      });
+      expect(projectResponse.statusCode).toBe(201);
+      const project = projectResponse.json();
+
+      const missingProject = await app.inject({
+        method: 'GET',
+        url: '/api/tools/projects/missing/ask/threads',
+      });
+      expect(missingProject.statusCode).toBe(404);
+
+      const initial = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}/ask/threads`,
+      });
+      expect(initial.statusCode).toBe(200);
+      expect(initial.json()).toEqual([]);
+
+      const badTitle = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads`,
+        payload: { title: 'x'.repeat(121) },
+      });
+      expect(badTitle.statusCode).toBe(400);
+
+      const created = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads`,
+        payload: { title: 'Planning questions' },
+      });
+      expect(created.statusCode).toBe(201);
+      const thread = created.json();
+      expect(thread).toMatchObject({
+        projectId: project.id,
+        title: 'Planning questions',
+        messageCount: 0,
+        messages: [],
+      });
+
+      const defaultThread = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads`,
+        payload: {},
+      });
+      expect(defaultThread.statusCode).toBe(201);
+      expect(defaultThread.json().title).toBe('New Chat');
+
+      const archive = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/archive`,
+      });
+      expect(archive.statusCode).toBe(200);
+
+      const archivedThread = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}/ask/threads/${thread.id}`,
+      });
+      expect(archivedThread.statusCode).toBe(200);
+      expect(archivedThread.json().title).toBe('Planning questions');
+
+      const deleted = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/projects/${project.id}/ask/threads/${thread.id}`,
+      });
+      expect(deleted.statusCode).toBe(204);
+
+      const missingThread = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}/ask/threads/${thread.id}`,
+      });
+      expect(missingThread.statusCode).toBe(404);
+
+      const deleteProject = await app.inject({
+        method: 'DELETE',
+        url: `/api/tools/projects/${project.id}`,
+      });
+      expect(deleteProject.statusCode).toBe(204);
+
+      const threadCount = app.db
+        .prepare('SELECT COUNT(*) AS count FROM project_ask_threads WHERE project_id = ?')
+        .get(project.id) as { count: number };
+      expect(threadCount.count).toBe(0);
+      const messageCount = app.db
+        .prepare('SELECT COUNT(*) AS count FROM project_ask_messages')
+        .get() as { count: number };
+      expect(messageCount.count).toBe(0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('requires chat and embeddings configuration before project Ask can answer', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+
+    try {
+      const projectResponse = await app.inject({
+        method: 'POST',
+        url: '/api/tools/projects',
+        payload: {
+          title: 'Config Project',
+          startDate: '2027-05-01',
+          dueDate: '2027-06-30',
+        },
+      });
+      const project = projectResponse.json();
+      const thread = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads`,
+        payload: {},
+      });
+      const threadId = thread.json().id as string;
+
+      const missingChat = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads/${threadId}/messages`,
+        payload: { message: 'What is the status?' },
+      });
+      expect(missingChat.statusCode).toBe(400);
+      expect(missingChat.json().message).toContain('DeepSeek is not configured');
+
+      const deepseek = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://api.deepseek.com',
+          apiKey: 'test-key',
+          model: 'deepseek-chat',
+        },
+      });
+      expect(deepseek.statusCode).toBe(200);
+
+      const missingEmbeddings = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads/${threadId}/messages`,
+        payload: { message: 'What is the status?' },
+      });
+      expect(missingEmbeddings.statusCode).toBe(400);
+      expect(missingEmbeddings.json().message).toContain(
+        'Embeddings provider is not configured',
+      );
+
+      const embeddings = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'http://mock.local/v1',
+          apiKey: 'embed-key',
+          embeddingModel: 'model-a',
+        },
+      });
+      expect(embeddings.statusCode).toBe(200);
+
+      app.db
+        .prepare('DELETE FROM project_chunks WHERE project_id = ?')
+        .run(project.id);
+      const missingChunks = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads/${threadId}/messages`,
+        payload: { message: 'What is the status?' },
+      });
+      expect(missingChunks.statusCode).toBe(400);
+      expect(missingChunks.json().message).toContain(
+        'No embedded project data is available',
+      );
+
+      const emptyQuestion = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads/${threadId}/messages`,
+        payload: { message: '   ' },
+      });
+      expect(emptyQuestion.statusCode).toBe(400);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('indexes project data and streams grounded project-scoped Ask answers with typed sources', async () => {
+    const dir = makeTempDir();
+    const app = await buildApp({ dbPath: join(dir, 'test.db'), logger: false });
+    const originalFetch = globalThis.fetch;
+    const captured: {
+      url: string;
+      body: Record<string, unknown>;
+      authorization: string | null;
+    }[] = [];
+
+    globalThis.fetch = (async (input, init) => {
+      const url = String(input);
+      const body = init?.body
+        ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+        : {};
+      const headers = new Headers(init?.headers);
+      captured.push({
+        url,
+        body,
+        authorization: headers.get('Authorization'),
+      });
+
+      if (url.endsWith('/embeddings')) {
+        const inputs = Array.isArray(body.input)
+          ? body.input.map((value) => String(value))
+          : [String(body.input ?? '')];
+        const data = inputs.map((text, index) => {
+          const lower = text.toLowerCase();
+          const embedding = lower.includes('zephyr') ? [1, 0] : [0, 1];
+          return { index, embedding };
+        });
+        return new Response(JSON.stringify({ data }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.endsWith('/chat/completions')) {
+        if (body.stream === true) {
+          const sse = [
+            'data: {"choices":[{"delta":{"content":"Based only on "}}]}\n\n',
+            'data: {"choices":[{"delta":{"content":"project data, zephyr is on track."}}]}\n\n',
+            'data: [DONE]\n\n',
+          ].join('');
+          return new Response(sse, {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  role: 'assistant',
+                  content:
+                    '["What are the open zephyr tasks?","Summarize zephyr notes","When is the zephyr milestone?"]',
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    try {
+      const embeddings = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/settings',
+        payload: {
+          baseUrl: 'http://mock.local/v1',
+          apiKey: 'embed-secret',
+          embeddingModel: 'model-a',
+          aiModel: 'chat-model-x',
+        },
+      });
+      expect(embeddings.statusCode).toBe(200);
+
+      const deepseek = await app.inject({
+        method: 'PUT',
+        url: '/api/ai/deepseek/settings',
+        payload: {
+          baseUrl: 'https://deepseek.mock/v1',
+          apiKey: 'deepseek-secret',
+          model: 'deepseek-chat',
+        },
+      });
+      expect(deepseek.statusCode).toBe(200);
+
+      const projectResponse = await app.inject({
+        method: 'POST',
+        url: '/api/tools/projects',
+        payload: {
+          title: 'Zephyr Launch',
+          description: 'Launch the zephyr website.',
+          objectives: 'Expand zephyr reach by 40%.',
+          startDate: '2027-05-01',
+          dueDate: '2027-06-30',
+          stakeholders: ['Zephyr Owner'],
+          attachments: [
+            {
+              name: 'zephyr-brief.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from('Zephyr attachment brief content.').toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(projectResponse.statusCode).toBe(201);
+      const project = projectResponse.json();
+
+      const otherProjectResponse = await app.inject({
+        method: 'POST',
+        url: '/api/tools/projects',
+        payload: {
+          title: 'OTHER_PROJECT_SECRET_THETA',
+          description: 'CONFIDENTIAL_OTHER_PROJECT_DATA',
+          startDate: '2027-05-01',
+          dueDate: '2027-06-30',
+        },
+      });
+      expect(otherProjectResponse.statusCode).toBe(201);
+
+      const taskResponse = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/tasks`,
+        payload: {
+          title: 'Zephyr rollout task',
+          category: 'Launch',
+          status: 'ongoing',
+          startDate: '2027-05-02',
+          dueDate: '2027-05-20',
+          progress: 40,
+          notes: 'Zephyr task notes with rollout details.',
+          attachments: [
+            {
+              name: 'task-plan.txt',
+              mimeType: 'text/plain',
+              dataBase64: Buffer.from('Zephyr task attachment plan.').toString('base64'),
+            },
+          ],
+        },
+      });
+      expect(taskResponse.statusCode).toBe(201);
+
+      const milestoneResponse = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/milestones`,
+        payload: { title: 'Zephyr Milestone', date: '2027-06-01' },
+      });
+      expect(milestoneResponse.statusCode).toBe(201);
+
+      const noteResponse = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/notes`,
+        payload: { date: '2026-12-31', text: 'Zephyr note content with decisions.' },
+      });
+      expect(noteResponse.statusCode).toBe(201);
+
+      const archive = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/archive`,
+      });
+      expect(archive.statusCode).toBe(200);
+
+      await waitFor(() => {
+        const rows = app.db
+          .prepare('SELECT COUNT(*) AS count FROM project_chunks WHERE project_id = ?')
+          .get(project.id) as { count: number };
+        const otherRows = app.db
+          .prepare('SELECT COUNT(*) AS count FROM project_chunks WHERE project_id = ?')
+          .get(otherProjectResponse.json().id) as { count: number };
+        return rows.count >= 5 && otherRows.count >= 1;
+      });
+
+      const thread = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads`,
+        payload: {},
+      });
+      const threadId = thread.json().id as string;
+      const question = 'What does the zephyr project say about reach and rollout?';
+
+      const streamed = await app.inject({
+        method: 'POST',
+        url: `/api/tools/projects/${project.id}/ask/threads/${threadId}/messages`,
+        payload: { message: question },
+      });
+      expect(streamed.statusCode).toBe(200);
+      expect(streamed.headers['content-type']).toContain('text/event-stream');
+
+      const events = streamed.body
+        .split('\n\n')
+        .map((block) => block.trim())
+        .filter((block) => block.startsWith('data:'))
+        .map(
+          (block) =>
+            JSON.parse(block.slice(5).trim()) as {
+              type: string;
+              [key: string]: unknown;
+            },
+        );
+      const types = events.map((event) => event.type);
+      expect(types).toEqual(
+        expect.arrayContaining([
+          'steps',
+          'sources',
+          'delta',
+          'suggestions',
+          'done',
+        ]),
+      );
+      const deltas = events
+        .filter((event) => event.type === 'delta')
+        .map((event) => String(event.delta ?? ''))
+        .join('');
+      expect(deltas).toBe('Based only on project data, zephyr is on track.');
+      const doneEvent = events.find((event) => event.type === 'done');
+      const assistantMessage = doneEvent?.message as {
+        content: string;
+        steps: { key: string; status: string }[];
+        sources: { id: string; kind: string; title: string; subtitle: string }[];
+        suggestions: string[];
+      };
+      expect(assistantMessage.content).toBe(
+        'Based only on project data, zephyr is on track.',
+      );
+      const kinds = new Set(assistantMessage.sources.map((source) => source.kind));
+      expect(kinds.has('project')).toBe(true);
+      expect(kinds.has('task')).toBe(true);
+      expect(kinds.has('milestone')).toBe(true);
+      expect(kinds.has('note')).toBe(true);
+      expect(kinds.has('attachment')).toBe(true);
+      expect(
+        assistantMessage.sources.some(
+          (source) =>
+            source.kind === 'milestone' &&
+            source.title === 'Zephyr Milestone' &&
+            source.subtitle.includes('01/06/2027'),
+        ),
+      ).toBe(true);
+      expect(
+        assistantMessage.sources.some(
+          (source) =>
+            source.kind === 'note' &&
+            source.subtitle.includes('31/12/2026'),
+        ),
+      ).toBe(true);
+      expect(
+        assistantMessage.sources.some(
+          (source) =>
+            source.kind === 'attachment' &&
+            source.title === 'zephyr-brief.txt' &&
+            source.subtitle === 'Project attachment',
+        ),
+      ).toBe(true);
+      expect(
+        assistantMessage.sources.some(
+          (source) =>
+            source.kind === 'attachment' &&
+            source.title === 'task-plan.txt' &&
+            source.subtitle.includes('Zephyr rollout task'),
+        ),
+      ).toBe(true);
+      expect(assistantMessage.suggestions).toEqual([
+        'What are the open zephyr tasks?',
+        'Summarize zephyr notes',
+        'When is the zephyr milestone?',
+      ]);
+      expect(assistantMessage.steps.every((step) => step.status === 'done')).toBe(
+        true,
+      );
+
+      const streamRequest = captured.find(
+        (item) =>
+          item.url.endsWith('/chat/completions') && item.body.stream === true,
+      );
+      expect(streamRequest).toBeDefined();
+      expect(streamRequest?.url).toBe(
+        'https://deepseek.mock/v1/chat/completions',
+      );
+      expect(streamRequest?.authorization).toBe('Bearer deepseek-secret');
+      const messages = streamRequest?.body.messages as {
+        role: string;
+        content: string;
+      }[];
+      const systemPrompt = messages.find(
+        (message) => message.role === 'system',
+      )?.content;
+      expect(systemPrompt).toContain('Do not use outside knowledge');
+      expect(systemPrompt).toContain(
+        "I'm not sure based on this project's details and data.",
+      );
+      expect(systemPrompt).toContain('PROJECT DETAILS:');
+      expect(systemPrompt).toContain('Title: Zephyr Launch');
+      expect(systemPrompt).toContain('Project Objectives: Expand zephyr reach by 40%.');
+      expect(systemPrompt).toContain('Archived: Yes');
+      expect(systemPrompt).toContain('Zephyr rollout task');
+      expect(systemPrompt).toContain('Zephyr Milestone');
+      expect(systemPrompt).toContain('Zephyr note content');
+      expect(systemPrompt).not.toContain('OTHER_PROJECT_SECRET_THETA');
+      expect(systemPrompt).not.toContain('CONFIDENTIAL_OTHER_PROJECT_DATA');
+      expect(messages[messages.length - 1]).toEqual({
+        role: 'user',
+        content: question,
+      });
+
+      const threadAfter = await app.inject({
+        method: 'GET',
+        url: `/api/tools/projects/${project.id}/ask/threads/${threadId}`,
+      });
+      expect(threadAfter.statusCode).toBe(200);
+      expect(threadAfter.json()).toMatchObject({
+        title: question,
+        messageCount: 2,
+      });
+
+      const reembed = await app.inject({
+        method: 'POST',
+        url: '/api/ai/reembed',
+      });
+      expect(reembed.statusCode).toBe(200);
+      expect(reembed.json()).toEqual({ queued: 0, queuedProjects: 2 });
+
+      await waitFor(() => {
+        const row = captured.find(
+          (item) =>
+            item.url.endsWith('/embeddings') &&
+            JSON.stringify(item.body).includes('OTHER_PROJECT_SECRET_THETA'),
+        );
+        return row !== undefined;
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
       await app.close();
     }
   });
@@ -6279,7 +6885,7 @@ describe('AI settings and EMS notes', () => {
         url: '/api/ai/reembed',
       });
       expect(reembed.statusCode).toBe(200);
-      expect(reembed.json()).toEqual({ queued: 2 });
+      expect(reembed.json()).toEqual({ queued: 2, queuedProjects: 0 });
 
       await waitFor(async () => {
         const response = await app.inject({

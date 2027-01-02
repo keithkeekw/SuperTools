@@ -6,6 +6,7 @@ import type {
   ProjectAttachment,
   ProjectDetail,
   ProjectMilestone,
+  ProjectNote,
   ProjectStatus,
   ProjectTask,
   ProjectTaskStatus,
@@ -25,6 +26,7 @@ export const MAX_PROJECT_ATTACHMENTS = 5;
 export const MAX_PROJECT_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 50_000;
+const MAX_OBJECTIVES_LENGTH = 50_000;
 const MAX_NOTES_LENGTH = 50_000;
 const MAX_CATEGORY_LENGTH = 80;
 const MAX_STAKEHOLDERS = 20;
@@ -34,6 +36,7 @@ interface ProjectRow {
   id: string;
   title: string;
   description: string | null;
+  objectives: string | null;
   start_date: string;
   due_date: string;
   status: ProjectStatus;
@@ -67,6 +70,15 @@ interface ProjectMilestoneRow {
   updated_at: string;
 }
 
+interface ProjectNoteRow {
+  id: string;
+  project_id: string;
+  note_date: string;
+  text: string;
+  created_at: string;
+  updated_at: string;
+}
+
 interface AttachmentRow {
   id: string;
   project_id?: string;
@@ -87,6 +99,24 @@ export interface ParsedAttachment {
 export interface ProjectAttachmentWithData {
   attachment: ProjectAttachment;
   data: Buffer;
+}
+
+export interface ProjectEmbeddingAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  data: Buffer;
+}
+
+export interface ProjectTaskEmbeddingAttachment extends ProjectEmbeddingAttachment {
+  taskId: string;
+  taskTitle: string;
+}
+
+export interface ProjectEmbeddingData {
+  project: ProjectDetail;
+  projectAttachments: ProjectEmbeddingAttachment[];
+  taskAttachments: ProjectTaskEmbeddingAttachment[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -157,6 +187,16 @@ function normalizeIsoDate(value: unknown, label: string): string {
     throw new ProjectError(400, `${label} must be a valid date.`);
   }
   return trimmed;
+}
+
+function normalizeNoteDate(value: unknown): string {
+  const date = normalizeIsoDate(value, 'Note date');
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (date > today) {
+    throw new ProjectError(400, 'Note date cannot be in the future.');
+  }
+  return date;
 }
 
 function normalizeProgress(value: unknown): number {
@@ -452,6 +492,7 @@ function rowToProject(
     id: row.id,
     title: row.title,
     description: row.description,
+    objectives: row.objectives ?? null,
     startDate: row.start_date,
     dueDate: row.due_date,
     status: row.status,
@@ -497,6 +538,17 @@ function rowToMilestone(row: ProjectMilestoneRow): ProjectMilestone {
     projectId: row.project_id,
     title: row.title,
     date: row.date,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function rowToProjectNote(row: ProjectNoteRow): ProjectNote {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    date: row.note_date,
+    text: row.text,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -555,10 +607,17 @@ export function getProjectDetail(
        ORDER BY date ASC, created_at ASC, rowid ASC`,
     )
     .all(id) as unknown as ProjectMilestoneRow[];
+  const noteRows = db
+    .prepare(
+      `SELECT * FROM project_notes WHERE project_id = ?
+       ORDER BY note_date DESC, created_at DESC, rowid DESC`,
+    )
+    .all(id) as unknown as ProjectNoteRow[];
   return {
     ...project,
     tasks: taskRows.map((task) => rowToTask(db, task)),
     milestones: milestoneRows.map(rowToMilestone),
+    notes: noteRows.map(rowToProjectNote),
   };
 }
 
@@ -572,6 +631,11 @@ export function createProject(db: DatabaseSync, input: unknown): Project {
     'Description',
     MAX_DESCRIPTION_LENGTH,
   );
+  const objectives = normalizeNullableText(
+    input.objectives,
+    'Project Objectives',
+    MAX_OBJECTIVES_LENGTH,
+  );
   const startDate = normalizeIsoDate(input.startDate, 'Start Date');
   const dueDate = normalizeIsoDate(input.dueDate, 'Due Date');
   if (startDate > dueDate) {
@@ -584,9 +648,9 @@ export function createProject(db: DatabaseSync, input: unknown): Project {
   const now = new Date().toISOString();
   inTransaction(db, () => {
     db.prepare(
-      `INSERT INTO projects (id, title, description, start_date, due_date, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, title, description, startDate, dueDate, onHold ? 'on_hold' : 'initiate', now, now);
+      `INSERT INTO projects (id, title, description, objectives, start_date, due_date, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, title, description, objectives, startDate, dueDate, onHold ? 'on_hold' : 'initiate', now, now);
     replaceProjectStakeholders(db, id, stakeholders);
     insertProjectAttachments(db, id, attachments, now);
   });
@@ -611,6 +675,10 @@ export function updateProject(
     'description' in input
       ? normalizeNullableText(input.description, 'Description', MAX_DESCRIPTION_LENGTH)
       : current.description;
+  const objectives =
+    'objectives' in input
+      ? normalizeNullableText(input.objectives, 'Project Objectives', MAX_OBJECTIVES_LENGTH)
+      : (current.objectives ?? null);
   const startDate =
     'startDate' in input
       ? normalizeIsoDate(input.startDate, 'Start Date')
@@ -655,9 +723,9 @@ export function updateProject(
     insertProjectAttachments(db, id, attachments, now);
     db.prepare(
       `UPDATE projects
-       SET title = ?, description = ?, start_date = ?, due_date = ?, updated_at = ?
+       SET title = ?, description = ?, objectives = ?, start_date = ?, due_date = ?, updated_at = ?
        WHERE id = ?`,
-    ).run(title, description, startDate, dueDate, now, id);
+    ).run(title, description, objectives, startDate, dueDate, now, id);
     replaceProjectStakeholders(db, id, stakeholders);
     if (onHold) {
       db.prepare("UPDATE projects SET status = 'on_hold' WHERE id = ?").run(id);
@@ -718,6 +786,65 @@ export function getProjectTaskAttachment(
     .get(projectId, taskId, attachmentId) as AttachmentRow | undefined;
   if (!row) return null;
   return { attachment: attachmentFromRow(row), data: Buffer.from(row.data) };
+}
+
+export function getProjectEmbeddingData(
+  db: DatabaseSync,
+  projectId: string,
+): ProjectEmbeddingData | null {
+  const project = getProjectDetail(db, projectId);
+  if (!project) return null;
+  const projectAttachmentRows = db
+    .prepare(
+      `SELECT id, file_name, mime_type, data
+       FROM project_attachments WHERE project_id = ? ORDER BY created_at ASC, rowid ASC`,
+    )
+    .all(projectId) as unknown as {
+    id: string;
+    file_name: string;
+    mime_type: string;
+    data: Uint8Array;
+  }[];
+  const taskAttachmentRows = db
+    .prepare(
+      `SELECT a.id, a.task_id, t.title AS task_title, a.file_name, a.mime_type, a.data
+       FROM project_task_attachments a
+       JOIN project_tasks t ON t.id = a.task_id
+       WHERE t.project_id = ?
+       ORDER BY t.created_at ASC, a.created_at ASC, a.rowid ASC`,
+    )
+    .all(projectId) as unknown as {
+    id: string;
+    task_id: string;
+    task_title: string;
+    file_name: string;
+    mime_type: string;
+    data: Uint8Array;
+  }[];
+  return {
+    project,
+    projectAttachments: projectAttachmentRows.map((row) => ({
+      id: row.id,
+      name: row.file_name,
+      mimeType: row.mime_type,
+      data: Buffer.from(row.data),
+    })),
+    taskAttachments: taskAttachmentRows.map((row) => ({
+      id: row.id,
+      taskId: row.task_id,
+      taskTitle: row.task_title,
+      name: row.file_name,
+      mimeType: row.mime_type,
+      data: Buffer.from(row.data),
+    })),
+  };
+}
+
+export function listAllProjectIds(db: DatabaseSync): string[] {
+  const rows = db
+    .prepare('SELECT id FROM projects ORDER BY created_at ASC, id ASC')
+    .all() as unknown as { id: string }[];
+  return rows.map((row) => row.id);
 }
 
 const PROJECT_TASK_STATUSES: readonly ProjectTaskStatus[] = [
@@ -1146,6 +1273,81 @@ export function deleteProjectTaskDependency(
     const now = new Date().toISOString();
     db.prepare('UPDATE project_tasks SET updated_at = ? WHERE id = ?').run(now, taskId);
     db.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(now, projectId);
+    return true;
+  }
+  return false;
+}
+
+export function createProjectNote(
+  db: DatabaseSync,
+  projectId: string,
+  input: unknown,
+): ProjectNote {
+  if (!getProjectRow(db, projectId)) {
+    throw new ProjectError(404, 'Project not found.');
+  }
+  if (!isRecord(input)) {
+    throw new ProjectError(400, 'Note details are required.');
+  }
+  const date = normalizeNoteDate(input.date);
+  const text = normalizeText(input.text, 'Note text', MAX_NOTES_LENGTH, true);
+  const id = randomUUID();
+  const now = new Date().toISOString();
+  inTransaction(db, () => {
+    db.prepare(
+      `INSERT INTO project_notes (id, project_id, note_date, text, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(id, projectId, date, text, now, now);
+    db.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(now, projectId);
+  });
+  return rowToProjectNote(
+    db.prepare('SELECT * FROM project_notes WHERE id = ?').get(id) as unknown as ProjectNoteRow,
+  );
+}
+
+export function updateProjectNote(
+  db: DatabaseSync,
+  projectId: string,
+  noteId: string,
+  input: unknown,
+): ProjectNote | null {
+  const row = db
+    .prepare('SELECT * FROM project_notes WHERE id = ? AND project_id = ?')
+    .get(noteId, projectId) as ProjectNoteRow | undefined;
+  if (!row) return null;
+  if (!isRecord(input)) {
+    throw new ProjectError(400, 'Note details are required.');
+  }
+  const text =
+    'text' in input
+      ? normalizeText(input.text, 'Note text', MAX_NOTES_LENGTH, true)
+      : row.text;
+  const now = new Date().toISOString();
+  inTransaction(db, () => {
+    db.prepare(
+      `UPDATE project_notes SET text = ?, updated_at = ?
+       WHERE id = ? AND project_id = ?`,
+    ).run(text, now, noteId, projectId);
+    db.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(now, projectId);
+  });
+  return rowToProjectNote(
+    db.prepare('SELECT * FROM project_notes WHERE id = ?').get(noteId) as unknown as ProjectNoteRow,
+  );
+}
+
+export function deleteProjectNote(
+  db: DatabaseSync,
+  projectId: string,
+  noteId: string,
+): boolean {
+  const result = db
+    .prepare('DELETE FROM project_notes WHERE id = ? AND project_id = ?')
+    .run(noteId, projectId);
+  if (Number(result.changes) > 0) {
+    db.prepare('UPDATE projects SET updated_at = ? WHERE id = ?').run(
+      new Date().toISOString(),
+      projectId,
+    );
     return true;
   }
   return false;

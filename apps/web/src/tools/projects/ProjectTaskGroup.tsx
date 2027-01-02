@@ -41,7 +41,7 @@ export function ProjectTaskGroup({
       onOpenChange={setOpen}
       className="rounded-2xl border border-border bg-card"
     >
-      <div className="flex items-center gap-2 p-4">
+      <div className="flex items-center gap-2 px-3 py-2">
         <CollapsibleTrigger
           type="button"
           title={open ? 'Collapse category' : 'Expand category'}
@@ -54,23 +54,23 @@ export function ProjectTaskGroup({
               !open && '-rotate-90',
             )}
           />
-          <h2 className="m-0 truncate font-heading text-base font-semibold">
+          <h2 className="m-0 truncate font-heading text-sm font-semibold">
             {category}
           </h2>
           <Badge variant="secondary">{tasks.length}</Badge>
         </CollapsibleTrigger>
       </div>
       <CollapsibleContent>
-        <div className="flex flex-col gap-3 p-4 pt-0">
+        <div className="flex flex-col gap-2 px-3 pb-3">
           {tasks.map((task) => (
             <div
               key={task.id}
-              className="rounded-xl border border-border bg-background p-3"
+              className="rounded-lg border border-border bg-background p-2.5"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-foreground">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-medium text-foreground">
                       {task.title}
                     </span>
                     <Badge
@@ -83,7 +83,7 @@ export function ProjectTaskGroup({
                       <Badge variant="outline">Milestone</Badge>
                     )}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <CalendarBlank className="size-3.5" />
                       {formatProjectDate(task.startDate)} →{' '}
@@ -123,14 +123,14 @@ export function ProjectTaskGroup({
                   </Button>
                 </div>
               </div>
-              <ProjectProgress value={task.progress} className="mt-3 w-full" />
+              <ProjectProgress value={task.progress} className="mt-2 w-full" />
               {task.notes && (
-                <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
+                <p className="m-0 mt-1.5 whitespace-pre-wrap text-sm text-muted-foreground">
                   {task.notes}
                 </p>
               )}
               {task.attachments.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {task.attachments.map((attachment) => (
                     <a
                       key={attachment.id}

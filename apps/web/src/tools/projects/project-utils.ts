@@ -168,7 +168,7 @@ export function filterAndSortProjects(
     }
     if (query.length > 0) {
       const haystack =
-        `${project.title}\n${project.description ?? ''}\n${project.stakeholders.join(' ')}`.toLocaleLowerCase();
+        `${project.title}\n${project.description ?? ''}\n${project.objectives ?? ''}\n${project.stakeholders.join(' ')}`.toLocaleLowerCase();
       if (!haystack.includes(query)) {
         return false;
       }

@@ -7,8 +7,8 @@ import type {
   ProjectTask,
   UpdateProjectTaskRequest,
 } from '@supertools/shared';
-import { Archive, ArrowLeft, ChartBarHorizontal, WarningCircle, Columns, DownloadSimple, ListChecks, Paperclip, PencilSimple, Plus, ArrowCounterClockwise } from '@phosphor-icons/react'
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Archive, ArrowLeft, CaretDown, ChartBarHorizontal, WarningCircle, Columns, DownloadSimple, ListChecks, NotePencil, Paperclip, PencilSimple, Plus, ArrowCounterClockwise, Sparkle, Trash } from '@phosphor-icons/react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
   AlertAction,
@@ -28,6 +28,11 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -35,6 +40,7 @@ import {
   archiveProject,
   createProjectMilestone,
   createProjectTask,
+  deleteProject,
   deleteProjectMilestone,
   deleteProjectTask,
   deleteProjectTaskDependency,
@@ -45,6 +51,7 @@ import {
   updateProjectMilestone,
   updateProjectTask,
 } from '@/api';
+import { ProjectAskDrawer } from './ProjectAskDrawer';
 import { ProjectExportDialog } from './ProjectExportDialog';
 import {
   ProjectFormDialog,
@@ -54,6 +61,7 @@ import { ProjectGantt } from './ProjectGantt';
 import { ProjectKanban } from './ProjectKanban';
 import { ProjectTaskGroup } from './ProjectTaskGroup';
 import { ProjectMilestoneDialog } from './ProjectMilestoneDialog';
+import { ProjectNotesTab } from './ProjectNotesTab';
 import { ProjectProgress } from './ProjectProgress';
 import {
   ProjectTaskDialog,
@@ -75,6 +83,7 @@ import {
 
 export default function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -88,7 +97,12 @@ export default function ProjectDetailPage() {
   const [deleteTaskPending, setDeleteTaskPending] = useState(false);
   const [deleteTaskError, setDeleteTaskError] = useState<string | null>(null);
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const [deleteProjectOpen, setDeleteProjectOpen] = useState(false);
+  const [deleteProjectPending, setDeleteProjectPending] = useState(false);
+  const [deleteProjectError, setDeleteProjectError] = useState<string | null>(null);
   const [milestoneDialogOpen, setMilestoneDialogOpen] = useState(false);
   const [editingMilestone, setEditingMilestone] =
     useState<ProjectMilestone | null>(null);
@@ -104,7 +118,9 @@ export default function ProjectDetailPage() {
       ? 'gantt'
       : tabValue === 'kanban'
         ? 'kanban'
-        : 'tasks';
+        : tabValue === 'notes'
+          ? 'notes'
+          : 'tasks';
 
   const loadProject = useCallback(
     async (showLoading: boolean) => {
@@ -132,7 +148,7 @@ export default function ProjectDetailPage() {
     [project?.tasks],
   );
 
-  function setTab(next: 'tasks' | 'gantt' | 'kanban') {
+  function setTab(next: 'tasks' | 'gantt' | 'kanban' | 'notes') {
     setSearchParams(
       (current) => {
         const params = new URLSearchParams(current);
@@ -227,6 +243,7 @@ export default function ProjectDetailPage() {
     await updateProject(existing.id, {
       title: values.title,
       description: values.description.length > 0 ? values.description : null,
+      objectives: values.objectives.length > 0 ? values.objectives : null,
       startDate: values.startDate,
       dueDate: values.dueDate,
       onHold: values.onHold,
@@ -329,6 +346,21 @@ export default function ProjectDetailPage() {
     }
   }
 
+  async function handleDeleteProject() {
+    if (!project) return;
+    setDeleteProjectPending(true);
+    setDeleteProjectError(null);
+    try {
+      await deleteProject(project.id);
+      navigate(project.archived ? '/tools/projects?tab=archived' : '/tools/projects', {
+        replace: true,
+      });
+    } catch (deleteFailure) {
+      setDeleteProjectError(errorMessage(deleteFailure));
+      setDeleteProjectPending(false);
+    }
+  }
+
   if (status === 'loading') {
     return (
       <section className="flex flex-col gap-4" role="status">
@@ -405,10 +437,32 @@ export default function ProjectDetailPage() {
           <Button
             type="button"
             variant="outline"
+            onClick={() => setAskOpen(true)}
+            title="Ask AI about this project's details, tasks, milestones, notes, and attachments"
+          >
+            <Sparkle data-icon="inline-start" />
+            Ask
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => setProjectDialogOpen(true)}
           >
             <PencilSimple data-icon="inline-start" />
             Edit Project
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="text-destructive hover:text-destructive"
+            onClick={() => {
+              setDeleteProjectError(null);
+              setDeleteProjectOpen(true);
+            }}
+            title="Delete this project"
+          >
+            <Trash data-icon="inline-start" />
+            Delete Project
           </Button>
         </div>
       </header>
@@ -430,15 +484,22 @@ export default function ProjectDetailPage() {
         </Alert>
       )}
 
-      <Card className="mb-5 gap-3">
-        <CardHeader>
-          <CardTitle>Project Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-            <div className="grid gap-2 text-sm">
+      <Collapsible open={detailsOpen} onOpenChange={setDetailsOpen} className="mb-5">
+        <Card size="sm" className="gap-2">
+          <CardHeader>
+            <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 text-left">
+              <CardTitle>Project Details</CardTitle>
+              <CaretDown
+                className={`size-4 shrink-0 text-muted-foreground transition-transform ${detailsOpen ? 'rotate-180' : ''}`}
+              />
+            </CollapsibleTrigger>
+          </CardHeader>
+          <CollapsibleContent>
+            <CardContent>
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+            <div className="grid gap-1.5 text-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-muted-foreground">Status:</span>
+                <span className="font-semibold">Status:</span>
                 <Badge
                   variant="outline"
                   className={projectStatusBadgeClass(project.status)}
@@ -448,20 +509,20 @@ export default function ProjectDetailPage() {
                 {project.archived && <Badge variant="secondary">Archived</Badge>}
               </div>
               <div>
-                <span className="text-muted-foreground">Start Date: </span>
+                <span className="font-semibold">Start Date: </span>
                 {formatProjectDate(project.startDate)}
               </div>
               <div>
-                <span className="text-muted-foreground">Due Date: </span>
+                <span className="font-semibold">Due Date: </span>
                 {formatProjectDate(project.dueDate)}
               </div>
               <div>
-                <span className="text-muted-foreground">Tasks: </span>
+                <span className="font-semibold">Tasks: </span>
                 {project.taskCount}
               </div>
               {project.stakeholders.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-muted-foreground">Stakeholders:</span>
+                  <span className="font-semibold">Stakeholders:</span>
                   {project.stakeholders.map((name) => (
                     <Badge key={name} variant="secondary">
                       {name}
@@ -470,13 +531,16 @@ export default function ProjectDetailPage() {
                 </div>
               )}
               {project.description && (
-                <div className="whitespace-pre-wrap text-muted-foreground">
-                  {project.description}
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-semibold">Description:</span>
+                  <div className="whitespace-pre-wrap text-muted-foreground">
+                    {project.description}
+                  </div>
                 </div>
               )}
               {project.attachments.length > 0 && (
                 <div className="flex flex-col gap-1">
-                  <span className="text-muted-foreground">Attachments:</span>
+                  <span className="font-semibold">Attachments:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {project.attachments.map((attachment) => (
                       <a
@@ -497,32 +561,49 @@ export default function ProjectDetailPage() {
                 </div>
               )}
             </div>
-            <div className="flex flex-col justify-center gap-2 rounded-xl border border-border bg-muted/20 p-4">
-              <span className="text-xs font-medium text-muted-foreground">
-                Project Progress
-              </span>
-              <ProjectProgress value={project.progress} className="text-base" />
-              <span className="text-xs text-muted-foreground">
-                Average of {' '}
-                {project.tasks.length === 0
-                  ? '0 tasks'
-                  : `${project.tasks.length} task${project.tasks.length === 1 ? '' : 's'}`}
-              </span>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-0.5 text-sm">
+                <span className="font-semibold">
+                  Project Objectives:
+                </span>
+                <div className="whitespace-pre-wrap">
+                  {project.objectives || '—'}
+                </div>
+              </div>
+              <div className="flex flex-col justify-center gap-1.5 rounded-lg border border-border bg-muted/20 p-3">
+                <span className="text-xs font-semibold text-foreground">
+                  Project Progress
+                </span>
+                <ProjectProgress value={project.progress} className="text-base" />
+                <span className="text-xs text-muted-foreground">
+                  Average of {' '}
+                  {project.tasks.length === 0
+                    ? '0 tasks'
+                    : `${project.tasks.length} task${project.tasks.length === 1 ? '' : 's'}`}
+                </span>
+              </div>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+              </div>
+            </CardContent>
+          </CollapsibleContent>
+        </Card>
+      </Collapsible>
 
       <Tabs
         value={tab}
         onValueChange={(value) => {
-          if (value === 'tasks' || value === 'gantt' || value === 'kanban') {
+          if (
+            value === 'tasks' ||
+            value === 'gantt' ||
+            value === 'kanban' ||
+            value === 'notes'
+          ) {
             setTab(value);
           }
         }}
         className="mb-4"
       >
-        <TabsList className="h-9 w-full max-w-md p-1">
+        <TabsList className="h-9 w-full max-w-xl p-1">
           <TabsTrigger value="tasks" className="gap-1.5 px-4">
             <ListChecks className="size-3.5" />
             Tasks{' '}
@@ -537,6 +618,13 @@ export default function ProjectDetailPage() {
           <TabsTrigger value="kanban" className="gap-1.5 px-4">
             <Columns className="size-3.5" />
             Kanban board
+          </TabsTrigger>
+          <TabsTrigger value="notes" className="gap-1.5 px-4">
+            <NotePencil className="size-3.5" />
+            Notes{' '}
+            <span className="tabular-nums opacity-70">
+              ({project.notes.length})
+            </span>
           </TabsTrigger>
         </TabsList>
       </Tabs>
@@ -600,7 +688,7 @@ export default function ProjectDetailPage() {
             setDeleteMilestoneTarget(milestone);
           }}
         />
-      ) : (
+      ) : tab === 'kanban' ? (
         <ProjectKanban
           project={project}
           onUpdateTaskStatus={handleUpdateTaskStatus}
@@ -610,6 +698,13 @@ export default function ProjectDetailPage() {
             setDeleteTaskTarget(task);
           }}
           onAddTask={openCreateTask}
+        />
+      ) : (
+        <ProjectNotesTab
+          projectId={project.id}
+          notes={project.notes}
+          archived={project.archived}
+          onChanged={() => loadProject(false)}
         />
       )}
 
@@ -642,6 +737,12 @@ export default function ProjectDetailPage() {
         onSubmit={handleSaveMilestone}
       />
 
+      <ProjectAskDrawer
+        open={askOpen}
+        onOpenChange={setAskOpen}
+        project={project}
+      />
+
       <ProjectExportDialog
         open={exportOpen}
         title="Export Project"
@@ -652,6 +753,49 @@ export default function ProjectDetailPage() {
           downloadProjectDetailExport(project, format)
         }
       />
+
+      <AlertDialog
+        open={deleteProjectOpen}
+        onOpenChange={(open) => {
+          if (!open && !deleteProjectPending) {
+            setDeleteProjectOpen(false);
+            setDeleteProjectError(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Project?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {project
+                ? `\u201c${project.title}\u201d and all of its tasks, milestones, notes, attachments, dependencies, and Ask conversations will be permanently deleted.`
+                : 'This project will be permanently deleted.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteProjectError && (
+            <Alert variant="destructive">
+              <WarningCircle />
+              <AlertTitle>Unable to Delete Project</AlertTitle>
+              <AlertDescription>{deleteProjectError}</AlertDescription>
+            </Alert>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteProjectPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleteProjectPending}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDeleteProject();
+              }}
+            >
+              {deleteProjectPending ? 'Deleting…' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={deleteTaskTarget !== null}

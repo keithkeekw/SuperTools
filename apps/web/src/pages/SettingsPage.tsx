@@ -1346,7 +1346,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
       const saved = await updateAiSettings(currentInput());
       applySettings(saved);
       onSaved();
-      setSuccess('OpenRouter settings saved. New and updated notes will be embedded in the background.');
+      setSuccess('OpenRouter settings saved. New and updated notes and project data will be embedded in the background.');
     } catch (saveError) {
       setFormError(errorMessage(saveError));
     } finally {
@@ -1380,10 +1380,11 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
     setReembedding(true);
     try {
       const result = await reembedAllNotes();
+      const total = result.queued + result.queuedProjects;
       setSuccess(
-        result.queued === 0
-          ? 'There are no notes to re-embed.'
-          : `Queued ${result.queued} note${result.queued === 1 ? '' : 's'} for re-embedding.`,
+        total === 0
+          ? 'There are no notes or project data to re-embed.'
+          : `Queued ${result.queued} note${result.queued === 1 ? '' : 's'} and ${result.queuedProjects} project${result.queuedProjects === 1 ? '' : 's'} for re-embedding.`,
       );
     } catch (reembedError) {
       setFormError(errorMessage(reembedError));
@@ -1516,7 +1517,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                 id="ai-embedding-model"
                 name="embeddingModel"
                 label="Embedding Model"
-                description="Embedding model used for semantic search and note indexing. Changing the model makes existing embeddings incompatible; notes are marked as needing re-embed. Use Re-embed All Notes after changing models."
+                description="Embedding model used for semantic search, note indexing, and Project AI Chat indexing. Changing the model makes existing embeddings incompatible; notes and project data are marked as needing re-embed. Use Re-embed All after changing models."
                 placeholder="text-embedding-3-small"
                 value={embeddingModel}
                 onChange={(value) => {
@@ -1542,7 +1543,7 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                 id="ai-model"
                 name="aiModel"
                 label="AI Model"
-                description="Model used for Chat tool conversations and EMS Ask when Chat Provider is OpenRouter. Chat and Ask use the OpenRouter Base URL and API Key above with this model instead of the Embedding Model."
+                description="Model used for Chat tool conversations, EMS Ask, and Project Ask when Chat Provider is OpenRouter. Chat and Ask use the OpenRouter Base URL and API Key above with this model instead of the Embedding Model."
                 placeholder="gpt-4o-mini"
                 value={aiModel}
                 onChange={(value) => {
@@ -1596,14 +1597,14 @@ function AiSettingsCard({ onSaved }: { onSaved: () => void }) {
                   type="button"
                   variant="outline"
                   disabled={reembedding || saving}
-                  title="Queue re-embedding for all notes using the current model"
+                  title="Queue re-embedding for all notes and project data using the current model"
                   onClick={() => void handleReembed()}
                 >
                   <ArrowsClockwise
                     data-icon="inline-start"
                     className={reembedding ? 'animate-spin' : undefined}
                   />
-                  {reembedding ? 'Queuing…' : 'Re-embed All Notes'}
+                  {reembedding ? 'Queuing…' : 'Re-embed All'}
                 </Button>
               </div>
             </FieldGroup>

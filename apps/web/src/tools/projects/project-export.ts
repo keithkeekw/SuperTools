@@ -175,6 +175,7 @@ function buildProjectsRows(projects: readonly Project[]): string[][] {
       'Task Count',
       'Stakeholders',
       'Description',
+      'Objectives',
       'Attachments',
     ],
   ];
@@ -190,6 +191,7 @@ function buildProjectsRows(projects: readonly Project[]): string[][] {
       String(project.taskCount),
       project.stakeholders.join(', '),
       project.description ?? '',
+      project.objectives ?? '',
       project.attachments.map((attachment) => attachment.name).join(', '),
     ]);
   }
@@ -217,7 +219,7 @@ export function downloadProjectsTableExport(
     {
       name: 'Projects',
       rows: buildProjectsRows(projects),
-      widths: [28, 14, 14, 14, 12, 14, 14, 12, 32, 50, 36],
+      widths: [28, 14, 14, 14, 12, 14, 14, 12, 32, 50, 40, 36],
     },
   ]);
   triggerDownload(
@@ -236,6 +238,7 @@ function buildProjectDetailSheets(
     ['Field', 'Value'],
     ['Title', project.title],
     ['Description', project.description ?? ''],
+    ['Project Objectives', project.objectives ?? ''],
     ['Start Date', formatProjectDate(project.startDate)],
     ['Due Date', formatProjectDate(project.dueDate)],
     ['Status', projectStatusLabel(project.status)],
@@ -288,9 +291,14 @@ function buildProjectDetailSheets(
       task.attachments.map((attachment) => attachment.name).join(', '),
     ]);
   }
+  const noteRows: string[][] = [['Date', 'Note']];
+  for (const note of project.notes) {
+    noteRows.push([formatProjectDate(note.date), note.text]);
+  }
   return [
     { name: 'Project', rows: projectRows, widths: [20, 70] },
     { name: 'Tasks', rows: taskRows, widths: [28, 18, 14, 10, 14, 14, 11, 50, 30, 30] },
+    { name: 'Notes', rows: noteRows, widths: [16, 80] },
   ];
 }
 
@@ -310,10 +318,12 @@ export function downloadProjectDetailExport(
   const stamp = exportFileStamp();
   const segment = sanitizeFileSegment(project.title);
   if (format === 'csv') {
-    const taskRows = buildProjectDetailSheets(project)[1]!.rows;
+    const sheets = buildProjectDetailSheets(project);
+    const taskRows = sheets[1]!.rows;
+    const noteRows = sheets[2]!.rows;
     const blob = new Blob(
       [
-        `\uFEFFProject: ${project.title}\nDescription: ${project.description ?? ''}\nDue Date: ${formatProjectDate(project.dueDate)}\nStatus: ${projectStatusLabel(project.status)}\nProgress: ${project.progress}%\n\n${taskRows.map((row) => row.map(escapeCsvField).join(',')).join('\r\n')}\r\n`,
+        `\uFEFFProject: ${project.title}\nDescription: ${project.description ?? ''}\nProject Objectives: ${project.objectives ?? ''}\nDue Date: ${formatProjectDate(project.dueDate)}\nStatus: ${projectStatusLabel(project.status)}\nProgress: ${project.progress}%\n\nTasks\n${taskRows.map((row) => row.map(escapeCsvField).join(',')).join('\r\n')}\r\n\nNotes\n${noteRows.map((row) => row.map(escapeCsvField).join(',')).join('\r\n')}\r\n`,
       ],
       { type: 'text/csv;charset=utf-8' },
     );

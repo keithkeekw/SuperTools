@@ -705,6 +705,7 @@ export interface TestAiSettingsResponse {
 
 export interface ReembedAllResponse {
   queued: number;
+  queuedProjects: number;
 }
 
 export interface DeepSeekSettings {
@@ -899,6 +900,62 @@ export type AskStreamEvent =
   | { type: 'done'; message: AskMessage }
   | { type: 'error'; message: string };
 
+export type ProjectAskSourceKind =
+  | 'project'
+  | 'task'
+  | 'milestone'
+  | 'note'
+  | 'attachment';
+
+export interface ProjectAskSource {
+  id: string;
+  kind: ProjectAskSourceKind;
+  title: string;
+  subtitle: string;
+}
+
+export interface ProjectAskMessage {
+  id: string;
+  threadId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  steps: AskStep[];
+  sources: ProjectAskSource[];
+  suggestions: string[];
+  provider: string | null;
+  model: string | null;
+  createdAt: string;
+}
+
+export interface ProjectAskThreadSummary {
+  id: string;
+  projectId: string;
+  title: string;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectAskThread extends ProjectAskThreadSummary {
+  messages: ProjectAskMessage[];
+}
+
+export interface CreateProjectAskThreadRequest {
+  title?: string;
+}
+
+export interface ProjectAskMessageRequest {
+  message: string;
+}
+
+export type ProjectAskStreamEvent =
+  | { type: 'steps'; steps: AskStep[] }
+  | { type: 'sources'; sources: ProjectAskSource[] }
+  | { type: 'delta'; delta: string }
+  | { type: 'suggestions'; suggestions: string[] }
+  | { type: 'done'; message: ProjectAskMessage }
+  | { type: 'error'; message: string };
+
 export type ProjectStatus = 'initiate' | 'in_progress' | 'on_hold' | 'completed';
 
 export type ProjectTaskStatus =
@@ -926,6 +983,7 @@ export interface Project {
   id: string;
   title: string;
   description: string | null;
+  objectives: string | null;
   startDate: string;
   dueDate: string;
   status: ProjectStatus;
@@ -965,14 +1023,25 @@ export interface ProjectMilestone {
   updatedAt: string;
 }
 
+export interface ProjectNote {
+  id: string;
+  projectId: string;
+  date: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ProjectDetail extends Project {
   tasks: ProjectTask[];
   milestones: ProjectMilestone[];
+  notes: ProjectNote[];
 }
 
 export interface CreateProjectRequest {
   title: string;
   description?: string | null;
+  objectives?: string | null;
   startDate: string;
   dueDate: string;
   onHold?: boolean;
@@ -983,6 +1052,7 @@ export interface CreateProjectRequest {
 export interface UpdateProjectRequest {
   title?: string;
   description?: string | null;
+  objectives?: string | null;
   startDate?: string;
   dueDate?: string;
   onHold?: boolean;
@@ -1030,4 +1100,13 @@ export interface UpdateProjectMilestoneRequest {
 
 export interface CreateProjectDependencyRequest {
   dependsOnTaskId: string;
+}
+
+export interface CreateProjectNoteRequest {
+  date: string;
+  text: string;
+}
+
+export interface UpdateProjectNoteRequest {
+  text?: string;
 }

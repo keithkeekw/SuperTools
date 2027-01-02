@@ -46,11 +46,19 @@ import type {
   Project,
   ProjectDetail,
   ProjectMilestone,
+  ProjectNote,
   ProjectTask,
+  ProjectAskMessageRequest,
+  ProjectAskStreamEvent,
+  ProjectAskThread,
+  ProjectAskThreadSummary,
+  CreateProjectAskThreadRequest,
   CreateProjectMilestoneRequest,
+  CreateProjectNoteRequest,
   CreateProjectRequest,
   CreateProjectTaskRequest,
   UpdateProjectMilestoneRequest,
+  UpdateProjectNoteRequest,
   UpdateProjectRequest,
   UpdateProjectTaskRequest,
   ReembedAllResponse,
@@ -1360,6 +1368,179 @@ export function deleteProjectMilestone(
     `/api/tools/projects/${encodeURIComponent(projectId)}/milestones/${encodeURIComponent(milestoneId)}`,
     { method: 'DELETE' },
   );
+}
+
+export function createProjectNote(
+  projectId: string,
+  input: CreateProjectNoteRequest,
+): Promise<ProjectNote> {
+  return requestJson<ProjectNote>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/notes`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function updateProjectNote(
+  projectId: string,
+  noteId: string,
+  input: UpdateProjectNoteRequest,
+): Promise<ProjectNote> {
+  return requestJson<ProjectNote>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteProjectNote(
+  projectId: string,
+  noteId: string,
+): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/notes/${encodeURIComponent(noteId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function getProjectAskThreads(
+  projectId: string,
+): Promise<ProjectAskThreadSummary[]> {
+  return requestJson<ProjectAskThreadSummary[]>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/ask/threads`,
+  );
+}
+
+export function createProjectAskThread(
+  projectId: string,
+  title?: string,
+): Promise<ProjectAskThread> {
+  const payload: CreateProjectAskThreadRequest =
+    title !== undefined ? { title } : {};
+  return requestJson<ProjectAskThread>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/ask/threads`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function getProjectAskThread(
+  projectId: string,
+  threadId: string,
+): Promise<ProjectAskThread> {
+  return requestJson<ProjectAskThread>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/ask/threads/${encodeURIComponent(threadId)}`,
+  );
+}
+
+export function deleteProjectAskThread(
+  projectId: string,
+  threadId: string,
+): Promise<void> {
+  return requestJson<void>(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/ask/threads/${encodeURIComponent(threadId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export async function streamProjectAskMessage(
+  projectId: string,
+  threadId: string,
+  message: string,
+  options: {
+    signal?: AbortSignal;
+    onEvent: (event: ProjectAskStreamEvent) => void;
+  },
+): Promise<void> {
+  const response = await fetch(
+    `/api/tools/projects/${encodeURIComponent(projectId)}/ask/threads/${encodeURIComponent(threadId)}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'text/event-stream',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message } satisfies ProjectAskMessageRequest),
+      signal: options.signal,
+    },
+  );
+
+  if (!response.ok) {
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    let errorMessage = `Request failed: ${response.status} ${response.statusText}`;
+    if (
+      body &&
+      typeof body === 'object' &&
+      'message' in body &&
+      typeof (body as { message?: unknown }).message === 'string'
+    ) {
+      errorMessage = (body as { message: string }).message;
+    }
+    throw new ApiError(response.status, errorMessage);
+  }
+
+  if (!response.body) {
+    throw new ApiError(502, 'The Ask response stream was empty.');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  const processBlock = (block: string) => {
+    for (const rawLine of block.split('\n')) {
+      const line = rawLine.trim();
+      if (!line.startsWith('data:')) {
+        continue;
+      }
+      const data = line.slice(5).trim();
+      if (data.length === 0) {
+        continue;
+      }
+      try {
+        options.onEvent(JSON.parse(data) as ProjectAskStreamEvent);
+      } catch {
+        // Ignore malformed stream events.
+      }
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      let separator = buffer.indexOf('\n\n');
+      while (separator !== -1) {
+        processBlock(buffer.slice(0, separator));
+        buffer = buffer.slice(separator + 2);
+        separator = buffer.indexOf('\n\n');
+      }
+    }
+    buffer += decoder.decode().replace(/\r\n/g, '\n');
+    if (buffer.trim().length > 0) {
+      processBlock(buffer);
+    }
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // Ignore cancellation errors.
+    }
+  }
 }
 
 export function addProjectTaskDependency(

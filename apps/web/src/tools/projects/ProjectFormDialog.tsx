@@ -35,6 +35,7 @@ import {
 export interface ProjectFormValues {
   title: string;
   description: string;
+  objectives: string;
   startDate: string;
   dueDate: string;
   onHold: boolean;
@@ -58,6 +59,7 @@ export function ProjectFormDialog({
 }: ProjectFormDialogProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [objectives, setObjectives] = useState('');
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [onHold, setOnHold] = useState(false);
@@ -74,6 +76,7 @@ export function ProjectFormDialog({
     if (!open) return;
     setTitle(project?.title ?? '');
     setDescription(project?.description ?? '');
+    setObjectives(project?.objectives ?? '');
     setStartDate(project?.startDate ?? '');
     setDueDate(project?.dueDate ?? '');
     setOnHold(project?.status === 'on_hold');
@@ -183,6 +186,7 @@ export function ProjectFormDialog({
         {
           title: title.trim(),
           description: description.trim(),
+          objectives: objectives.trim(),
           startDate,
           dueDate,
           onHold,
@@ -237,6 +241,20 @@ export function ProjectFormDialog({
               {!titleFilled && title.length > 0 && (
                 <FieldError>Project title is required.</FieldError>
               )}
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="project-objectives">Project Objectives</FieldLabel>
+              <Textarea
+                id="project-objectives"
+                value={objectives}
+                onChange={(event) => {
+                  setObjectives(event.target.value);
+                  setFormError(null);
+                }}
+                placeholder="What should this project achieve?"
+                rows={3}
+              />
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
